@@ -906,7 +906,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         rotateY: glare.ry,
                       }}
                       transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                      className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
+                      className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
                       style={{ transformStyle: 'preserve-3d' }}
                     >
                       {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
@@ -1124,18 +1124,10 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         </div>
                       </div>
 
-                      {/* Card Left Content Area: Landscape-Adaptive Photo Frame + Clean Stats */}
-                      <div className="relative z-10 flex h-full flex-col justify-between pr-[52px] pl-3.5 pt-3.5 pb-4 text-white">
-                        {/* Curved Photo Showcase Frame (Object-Contain + Ambient Blur Fill for Landscape/Square Shots) */}
-                        <div
-                          className="relative w-full flex-1 min-h-0 overflow-hidden border border-white/45 bg-[#0F172A]/50 shadow-[0_14px_30px_rgba(15,23,42,0.42)]"
-                          style={{
-                            borderTopLeftRadius: '58px',
-                            borderTopRightRadius: '14px',
-                            borderBottomRightRadius: '14px',
-                            borderBottomLeftRadius: '14px',
-                          }}
-                        >
+                      {/* Card Left Content Area: Clean Frameless Photo with Rounded Corners + Stats */}
+                      <div className="relative z-10 flex h-full flex-col justify-between pr-[52px] pl-4 pt-6 pb-4 text-white">
+                        {/* Centered Photo with 4 Slightly Rounded Corners */}
+                        <div className="relative flex w-full flex-1 min-h-0 items-center justify-center">
                           <AnimatePresence mode="wait" initial={false}>
                             <motion.div
                               key={activePhoto.src}
@@ -1143,20 +1135,13 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: photoDir > 0 ? -18 : 18 }}
                               transition={{ duration: 0.22, ease: 'easeOut' }}
-                              className="relative h-full w-full"
+                              className="flex h-full w-full items-center justify-center"
                             >
-                              {/* Ambient same-photo blurred backdrop so landscape photos fit cleanly inside portrait card */}
-                              <img
-                                src={activePhoto.src}
-                                alt=""
-                                aria-hidden="true"
-                                className="absolute inset-0 h-full w-full object-cover scale-110 blur-lg opacity-65 select-none pointer-events-none"
-                              />
                               <img
                                 src={activePhoto.src}
                                 alt={`Khoảnh khắc Unicorn 2026 số ${activePhoto.order}`}
                                 draggable={false}
-                                className="relative z-10 h-full w-full object-contain select-none"
+                                className="h-auto w-auto max-h-full max-w-full rounded-2xl object-contain shadow-[0_12px_28px_rgba(15,23,42,0.38)] select-none"
                               />
                             </motion.div>
                           </AnimatePresence>

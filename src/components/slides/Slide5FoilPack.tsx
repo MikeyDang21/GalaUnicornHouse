@@ -332,7 +332,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   rotateY: glare.ry,
                 }}
                 transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
+                className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
                 style={{ transformStyle: 'preserve-3d' }}
               >
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
