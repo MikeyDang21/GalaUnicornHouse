@@ -4,9 +4,14 @@ import { ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
-import { ShareSlideModal } from './ShareSlideModal';
+import { ShareInitialPayload, ShareSlideModal } from './ShareSlideModal';
 import { unlockAudioContext } from '../utils/soundEffects';
-import { downloadSlidePng } from '../utils/slideExporter';
+import { renderSlidePngBlob } from '../utils/slideExporter';
+import {
+  createSlidePngFilename,
+  isIosDevice,
+  shareOrDownloadImageBlob,
+} from '../utils/mobileShare';
 import { Slide1Intro } from './slides/Slide1Intro';
 import { Slide2Days } from './slides/Slide2Days';
 import { Slide3Personality } from './slides/Slide3Personality';
@@ -68,6 +73,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 }) => {
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [shareInitialPayload, setShareInitialPayload] =
+    useState<ShareInitialPayload | null>(null);
   const [downloadState, setDownloadState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -79,20 +86,43 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     setDownloadState('idle');
   }, [slideIndex, onVariantChange, onShaderInteraction]);
 
-  const handleDownloadCurrentSlide = useCallback(
+  const openShareModalWithFallback = useCallback(
+    (blob: Blob, targetSlideIndex: number) => {
+      setShareInitialPayload({
+        blob,
+        slideIndex: targetSlideIndex,
+        feedbackText: isIosDevice()
+          ? 'Đã tải ảnh 9:16! Nhấn giữ vào ảnh ở trên để Lưu vào Ảnh (Photos).'
+          : 'Đã tải ảnh PNG 1080×1920 về máy của bạn!',
+      });
+      setIsShareOpen(true);
+    },
+    []
+  );
+
+  const handleSaveCurrentSlide = useCallback(
     async (e: React.MouseEvent) => {
       e.stopPropagation();
       if (downloadState === 'saving') return;
       setDownloadState('saving');
       try {
-        await downloadSlidePng(member, slideIndex);
+        const blob = await renderSlidePngBlob(member, slideIndex);
+        const filename = createSlidePngFilename(member.id, slideIndex);
+        const result = await shareOrDownloadImageBlob(blob, filename);
+        if (result === 'cancelled') {
+          setDownloadState('idle');
+          return;
+        }
         setDownloadState('saved');
         setTimeout(() => setDownloadState('idle'), 2200);
+        if (result === 'fallback-downloaded') {
+          openShareModalWithFallback(blob, slideIndex);
+        }
       } catch {
         setDownloadState('idle');
       }
     },
-    [downloadState, member, slideIndex]
+    [downloadState, member, openShareModalWithFallback, slideIndex]
   );
 
   const goToSlide = useCallback((nextIdx: number) => {
@@ -302,13 +332,17 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             {slideIndex === 5 && (
               <Slide6Poster
                 member={member}
-                onOpenShare={() => setIsShareOpen(true)}
+                onOpenShare={() => {
+                  setShareInitialPayload(null);
+                  setIsShareOpen(true);
+                }}
+                onFallbackPreview={(blob) => openShareModalWithFallback(blob, 5)}
               />
             )}
           </motion.div>
         </AnimatePresence>
 
-        {/* Bottom 3-Slot Bar on slides 0..4: Download PNG · Vuốt lên ↑ · Share Modal */}
+        {/* Bottom 3-Slot Bar on slides 0..4: Lưu ảnh · Vuốt lên ↑ · Chia sẻ */}
         {slideIndex < SLIDE_VARIANTS.length - 1 && (
           <div
             onClick={(e) => e.stopPropagation()}
@@ -321,13 +355,19 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             }}
             className="absolute right-0 left-0 z-30 flex items-center justify-between px-4 pointer-events-none"
           >
-            {/* Left: Direct 9:16 PNG Download for current slide */}
+            {/* Left: Native Web Share / PNG Save for current slide */}
             <button
               type="button"
-              onClick={handleDownloadCurrentSlide}
+              onClick={handleSaveCurrentSlide}
               disabled={downloadState === 'saving'}
-              aria-label="Tải ảnh slide này"
-              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 text-[11.5px] font-bold text-white backdrop-blur-md transition-colors hover:bg-black/65 active:scale-[0.97] cursor-pointer"
+              aria-label="Lưu ảnh slide này"
+              style={{
+                background: 'rgba(15, 15, 20, 0.82)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+              }}
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               {downloadState === 'saved' ? (
                 <>
@@ -337,7 +377,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               ) : (
                 <>
                   <Download className="h-3.5 w-3.5" />
-                  <span>{downloadState === 'saving' ? 'Đang xuất...' : 'Tải ảnh'}</span>
+                  <span>{downloadState === 'saving' ? 'Đang xuất...' : 'Lưu ảnh'}</span>
                 </>
               )}
             </button>
@@ -361,15 +401,22 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               </span>
             </motion.button>
 
-            {/* Right: Open Social Share Sheet (IG Story, FB Story, TikTok, FB) */}
+            {/* Right: Open High-Contrast Mobile Share Modal */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                setShareInitialPayload(null);
                 setIsShareOpen(true);
               }}
               aria-label="Chia sẻ slide này"
-              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/18 px-3 text-[11.5px] font-bold text-white backdrop-blur-md transition-colors hover:bg-white/28 active:scale-[0.97] cursor-pointer"
+              style={{
+                background: 'rgba(15, 15, 20, 0.82)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+              }}
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Chia sẻ</span>
@@ -380,10 +427,14 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 
       <ShareSlideModal
         isOpen={isShareOpen}
-        onClose={() => setIsShareOpen(false)}
+        onClose={() => {
+          setIsShareOpen(false);
+          setShareInitialPayload(null);
+        }}
         member={member}
         slideIndex={slideIndex}
         slideLabel={SLIDE_LABELS[slideIndex]}
+        initialPayload={shareInitialPayload}
       />
     </div>
   );

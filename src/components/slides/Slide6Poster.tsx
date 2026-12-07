@@ -4,28 +4,45 @@ import { Check, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
-import { downloadSlidePng } from '../../utils/slideExporter';
+import { renderSlidePngBlob } from '../../utils/slideExporter';
+import {
+  createSlidePngFilename,
+  shareOrDownloadImageBlob,
+} from '../../utils/mobileShare';
 
 interface Slide6PosterProps {
   member: MemberProfile;
   onOpenShare?: () => void;
+  onFallbackPreview?: (blob: Blob) => void;
 }
 
 export const Slide6Poster: React.FC<Slide6PosterProps> = ({
   member,
   onOpenShare,
+  onFallbackPreview,
 }) => {
   const [exportState, setExportState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const projects = member.projects.slice(0, 5);
 
-  const handleDownload = async (e: React.MouseEvent) => {
+  const handleSave = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (exportState === 'saving') return;
     setExportState('saving');
     try {
-      await downloadSlidePng(member, 5);
+      const blob = await renderSlidePngBlob(member, 5);
+      const result = await shareOrDownloadImageBlob(
+        blob,
+        createSlidePngFilename(member.id, 5)
+      );
+      if (result === 'cancelled') {
+        setExportState('idle');
+        return;
+      }
       setExportState('saved');
       setTimeout(() => setExportState('idle'), 2400);
+      if (result === 'fallback-downloaded') {
+        onFallbackPreview?.(blob);
+      }
     } catch {
       setExportState('idle');
     }
@@ -173,7 +190,13 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
                   e.stopPropagation();
                   onOpenShare();
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FCA5A5]/45 bg-[#FCA5A5]/15 px-2.5 text-[12px] font-extrabold text-[#FCA5A5] transition-colors hover:bg-[#FCA5A5]/25 active:scale-[0.97] cursor-pointer whitespace-nowrap"
+                style={{
+                  background: 'rgba(15, 15, 20, 0.82)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-extrabold text-white transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer whitespace-nowrap"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>Chia sẻ</span>
@@ -182,19 +205,19 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
 
             <button
               type="button"
-              onClick={handleDownload}
+              onClick={handleSave}
               disabled={exportState === 'saving'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-3 text-[12px] font-extrabold text-[#141414] shadow-lg transition-transform active:scale-[0.97] hover:bg-[#FECACA] cursor-pointer whitespace-nowrap"
             >
               {exportState === 'saved' ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  <span>Đã tải</span>
+                  <span>Đã lưu</span>
                 </>
               ) : (
                 <>
                   <Download className="h-3.5 w-3.5" />
-                  <span>{exportState === 'saving' ? 'Đang xuất...' : 'Tải ảnh'}</span>
+                  <span>{exportState === 'saving' ? 'Đang xuất...' : 'Lưu ảnh'}</span>
                 </>
               )}
             </button>
