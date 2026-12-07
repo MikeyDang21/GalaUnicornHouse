@@ -277,12 +277,22 @@ async function drawBrandFooter(
   accentColor = '#FCA5A5',
   tag = 'UNICORN WRAPPED 2026'
 ) {
+  // Subtle matte bottom scrim so footer typography always stays legible over bright edge thermal waves
+  ctx.save();
+  const footerScrim = ctx.createLinearGradient(0, 1650, 0, H);
+  footerScrim.addColorStop(0, 'rgba(14, 14, 18, 0)');
+  footerScrim.addColorStop(0.5, 'rgba(14, 14, 18, 0.55)');
+  footerScrim.addColorStop(1, 'rgba(14, 14, 18, 0.82)');
+  ctx.fillStyle = footerScrim;
+  ctx.fillRect(0, 1650, W, H - 1650);
+  ctx.restore();
+
   const logoR = 44;
   const logoCx = 88 + logoR;
   const logoCy = 1806;
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(88, 1730);
@@ -290,8 +300,12 @@ async function drawBrandFooter(
   ctx.stroke();
   ctx.restore();
 
-  await drawUnicornBadge(ctx, logoCx, logoCy, logoR, 'rgba(255,255,255,0.4)');
+  await drawUnicornBadge(ctx, logoCx, logoCy, logoR, 'rgba(255,255,255,0.45)');
 
+  ctx.save();
+  ctx.shadowColor = 'rgba(10, 10, 14, 0.85)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 2;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
@@ -301,6 +315,7 @@ async function drawBrandFooter(
   ctx.fillStyle = accentColor;
   ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('UNICORN.COM/WRAPPED', logoCx + logoR + 24, 1834);
+  ctx.restore();
 }
 
 async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberProfile) {
@@ -713,35 +728,53 @@ async function renderSlide4Projects(
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'projects', W, H);
 
-  // Dark matte center vignette framing edge thermal waves so full project list + roles stay crisp
-  const centerVignette = ctx.createRadialGradient(W / 2, 920, 120, W / 2, 920, 680);
-  centerVignette.addColorStop(0, 'rgba(20, 20, 24, 0.72)');
-  centerVignette.addColorStop(0.65, 'rgba(20, 20, 24, 0.45)');
-  centerVignette.addColorStop(1, 'rgba(20, 20, 24, 0)');
+  // Dark matte center vignette framing edge thermal waves so both the heading & project list stay crisp
+  const centerVignette = ctx.createLinearGradient(0, 180, 0, 1700);
+  centerVignette.addColorStop(0, 'rgba(18, 18, 22, 0.08)');
+  centerVignette.addColorStop(0.14, 'rgba(18, 18, 22, 0.68)');
+  centerVignette.addColorStop(0.5, 'rgba(18, 18, 22, 0.78)');
+  centerVignette.addColorStop(0.86, 'rgba(18, 18, 22, 0.68)');
+  centerVignette.addColorStop(1, 'rgba(18, 18, 22, 0.08)');
   ctx.fillStyle = centerVignette;
-  ctx.fillRect(0, 220, W, 1460);
+  ctx.fillRect(0, 180, W, 1520);
+
+  // Localized radial contrast cushion behind top heading so white thermal crests never wash it out
+  const titleHalo = ctx.createRadialGradient(W / 2, 410, 40, W / 2, 410, 460);
+  titleHalo.addColorStop(0, 'rgba(16, 16, 20, 0.72)');
+  titleHalo.addColorStop(0.65, 'rgba(16, 16, 20, 0.35)');
+  titleHalo.addColorStop(1, 'rgba(16, 16, 20, 0)');
+  ctx.fillStyle = titleHalo;
+  ctx.fillRect(0, 220, W, 420);
 
   applyFilmGrainToCanvas(ctx, W, H, 22);
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#D9F99D';
-  ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
-  titleLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, 278 + idx * 70);
-  });
 
   const projects = member.projects;
   const listX = 88;
   const listW = W - 176;
-  const availTop = 428;
-  const availBottom = 1690;
   const count = Math.max(1, projects.length);
-  const rowH = Math.min(238, Math.floor((availBottom - availTop) / count));
   const compactMode = count > 5;
+  const rowH = Math.min(220, Math.floor(1140 / count));
+  const titleBlockH = titleLines.length * 66 + 40;
+  const totalContentH = titleBlockH + rowH * count;
+  const blockTopY = Math.max(350, Math.floor((1710 - 240 - totalContentH) / 2) + 240);
 
-  let startY = availTop + Math.max(0, Math.floor((availBottom - availTop - rowH * count) / 2));
+  ctx.save();
+  ctx.shadowColor = 'rgba(10, 10, 14, 0.92)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 3;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#D9F99D';
+  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  titleLines.forEach((line, idx) => {
+    ctx.fillText(line, W / 2, blockTopY + idx * 66);
+  });
+  ctx.restore();
+
+  let startY = blockTopY + titleBlockH;
 
   ctx.strokeStyle = 'rgba(255,255,255,0.24)';
   ctx.lineWidth = 2;

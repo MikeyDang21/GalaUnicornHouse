@@ -297,24 +297,44 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
             transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
             className="relative z-10 flex flex-col items-center"
           >
-            {/* 3D Puffed Normal-Mapped Lagoon-Frozen Mylar Foil Pack */}
+            {/* Continuous gentle levitation wrapper while sealed */}
             <motion.div
-              ref={packRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerLeave={() => {
-                setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
-                if (phase === 'sealed') setTearProgress(0);
-              }}
-              animate={{
-                rotateX: glare.rx,
-                rotateY: glare.ry,
-              }}
-              transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
-              style={{ transformStyle: 'preserve-3d' }}
+              animate={
+                phase === 'sealed'
+                  ? {
+                      y: [0, -10, 0, 6, 0],
+                      rotateZ: [-0.45, 0.45, -0.45],
+                    }
+                  : { y: 0, rotateZ: 0 }
+              }
+              transition={
+                phase === 'sealed'
+                  ? {
+                      y: { duration: 3.1, repeat: Infinity, ease: 'easeInOut' },
+                      rotateZ: { duration: 4.2, repeat: Infinity, ease: 'easeInOut' },
+                    }
+                  : { duration: 0.18 }
+              }
+              style={{ perspective: 1200 }}
             >
+              {/* 3D Puffed Normal-Mapped Lagoon-Frozen Mylar Foil Pack */}
+              <motion.div
+                ref={packRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={() => {
+                  setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
+                  if (phase === 'sealed') setTearProgress(0);
+                }}
+                animate={{
+                  rotateX: glare.rx,
+                  rotateY: glare.ry,
+                }}
+                transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+                className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
               <motion.div
                 animate={
@@ -393,6 +413,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   </div>
                 </div>
               </div>
+              </motion.div>
             </motion.div>
 
             {/* Swipe Prompt Below Pack */}

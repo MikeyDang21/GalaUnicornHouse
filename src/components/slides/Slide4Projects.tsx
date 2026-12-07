@@ -22,7 +22,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-[#D9F99D] text-balance sm:text-[23px]"
+        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-[#D9F99D] drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[23px]"
       >
         Dự án bạn đã góp sức nhiều nhất
       </motion.h2>

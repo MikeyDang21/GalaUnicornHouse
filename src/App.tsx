@@ -26,7 +26,7 @@ import {
   BackgroundMusicPlayer,
   MusicPlayerHandle,
 } from './components/BackgroundMusicPlayer';
-import { UnicornIntroSting } from './components/UnicornIntroSting';
+import { IntroStep, UnicornIntroSting } from './components/UnicornIntroSting';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppRoute = 'home' | 'story' | 'admin';
@@ -79,6 +79,8 @@ export default function App() {
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
+  const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
+  const [introThermalVariant, setIntroThermalVariant] = useState<ThermalVariant>('days');
   const musicRef = useRef<MusicPlayerHandle | null>(null);
 
   // Real-time Firestore listener (falls back silently to DEFAULT_MEMBERS / localStorage if unconfigured or offline)
@@ -139,6 +141,8 @@ export default function App() {
     setSoundEnabled(true);
     setActiveMemberId(m.id);
     setThermalVariant('intro');
+    setIntroInitialStep('logo');
+    setIntroThermalVariant('days');
     setShowIntroSting(true);
     setRoute('story');
     window.history.pushState({}, '', `/?member=${encodeURIComponent(m.id)}`);
@@ -149,6 +153,8 @@ export default function App() {
     setIsMusicPlaying(false);
     setIsShareModalOpen(false);
     setShowIntroSting(false);
+    setIntroInitialStep('logo');
+    setIntroThermalVariant('days');
     setActiveMemberId('');
     setRoute('home');
     setThermalVariant('selector');
@@ -162,6 +168,8 @@ export default function App() {
     setSoundEnabled(true);
     setActiveMemberId(demoMember.id);
     setThermalVariant('intro');
+    setIntroInitialStep('logo');
+    setIntroThermalVariant('days');
     setShowIntroSting(true);
     setRoute('story');
     window.history.pushState({}, '', `/?member=${encodeURIComponent(demoMember.id)}`);
@@ -384,7 +392,13 @@ export default function App() {
 
         {/* Persistent Topographic Thermal Camera Wave Shader (40fps cap, paused when hidden/modal open) */}
         <ThermalShaderCanvas
-          variant={route === 'story' ? thermalVariant : 'selector'}
+          variant={
+            route === 'story'
+              ? showIntroSting
+                ? introThermalVariant
+                : thermalVariant
+              : 'selector'
+          }
           interaction={shaderInteraction}
           paused={route === 'story' && isShareModalOpen}
           className="fixed inset-0 h-full w-full z-0"
@@ -403,7 +417,17 @@ export default function App() {
         )}
 
         {route === 'story' && activeMember && showIntroSting && (
-          <UnicornIntroSting onComplete={() => setShowIntroSting(false)} />
+          <UnicornIntroSting
+            member={activeMember}
+            initialStep={introInitialStep}
+            soundEnabled={soundEnabled}
+            isMusicPlaying={isMusicPlaying}
+            onToggleSound={handleToggleSound}
+            onBackHome={handleExitStory}
+            onVariantChange={setIntroThermalVariant}
+            onShaderInteraction={setShaderInteraction}
+            onComplete={() => setShowIntroSting(false)}
+          />
         )}
 
         {route === 'story' && activeMember && !showIntroSting && (
@@ -414,6 +438,11 @@ export default function App() {
             isMusicPlaying={soundEnabled && isMusicPlaying}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
+            onRewindToIntroPack={() => {
+              setIntroInitialStep('momentPack');
+              setIntroThermalVariant('pack');
+              setShowIntroSting(true);
+            }}
             onVariantChange={setThermalVariant}
             onShaderInteraction={setShaderInteraction}
             onShareOpenChange={setIsShareModalOpen}

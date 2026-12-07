@@ -26,6 +26,7 @@ interface StoryStageProps {
   isMusicPlaying?: boolean;
   onToggleSound: () => void;
   onExit: () => void;
+  onRewindToIntroPack?: () => void;
   onVariantChange: (variant: ThermalVariant) => void;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onShareOpenChange?: (isOpen: boolean) => void;
@@ -71,6 +72,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   isMusicPlaying,
   onToggleSound,
   onExit,
+  onRewindToIntroPack,
   onVariantChange,
   onShaderInteraction,
   onShareOpenChange,
@@ -168,11 +170,15 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   }, []);
 
   const goPrev = useCallback(() => {
+    if (slideIndex <= 0) {
+      onRewindToIntroPack?.();
+      return;
+    }
     setSlideState((prev) => {
       if (prev.index <= 0) return prev;
       return { index: prev.index - 1, dir: -1 };
     });
-  }, []);
+  }, [onRewindToIntroPack, slideIndex]);
 
   // Keyboard navigation (Vertical & Arrow keys)
   useEffect(() => {
@@ -413,7 +419,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 
             {/* Center: Bidirectional Swipe Affordances (Vuốt xuống ← / Vuốt lên →) */}
             <div className="pointer-events-auto flex items-center gap-2">
-              {slideIndex > 0 && (
+              {(slideIndex > 0 || Boolean(onRewindToIntroPack)) && (
                 <button
                   type="button"
                   onClick={(e) => {
