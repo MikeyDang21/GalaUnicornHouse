@@ -133,7 +133,7 @@ const FRAGMENT_SHADER = `
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
 
-    float diff = 0.46 + 0.54 * max(dot(N, L1), 0.0);
+    float diff = 0.50 + 0.50 * max(dot(N, L1), 0.0);
     float spec1 = pow(max(dot(N, H1), 0.0), 34.0);
     float spec2 = pow(max(dot(N, H2), 0.0), 13.0);
     float bulgeHighlight = pow(max(dot(N, H1), 0.0), 3.0);
@@ -148,39 +148,39 @@ const FRAGMENT_SHADER = `
       + sin(u_time * 0.55 + uv.x * 3.5 - uv.y * 2.0) * 0.08;
 
     vec3 holo = liquidHoloLUT(phase);
-    vec3 baseFoil = mix(vec3(0.83, 0.87, 0.92), holo, 0.84);
+    vec3 baseFoil = mix(vec3(0.84, 0.88, 0.93), holo, 0.85);
 
     // Soft ambient occlusion along side seams & bottom crimp
     float edgeAO = smoothstep(0.0, 0.075, uv.x) * smoothstep(1.0, 0.925, uv.x);
     float verticalAO = 1.0;
     if (u_mode > 0.5) {
-      verticalAO = smoothstep(0.0, 0.032, uv.y) * (0.89 + 0.11 * smoothstep(1.0, 0.94, uv.y));
+      verticalAO = smoothstep(0.0, 0.028, uv.y) * (0.90 + 0.10 * smoothstep(1.0, 0.94, uv.y));
     }
 
     // Fine horizontal brushed Mylar grain (ultra-fine, never blocky)
     float brushed = sin(uv.y * 420.0 + sin(uv.x * 14.0) * 1.5) * 0.008;
     float crimpShade = u_mode < 0.5
-      ? (0.78 + 0.22 * sin(uv.y * 48.0))
-      : mix(1.0, 0.79 + 0.21 * sin(uv.y * 360.0), 1.0 - smoothstep(0.056, 0.082, uv.y));
+      ? (0.79 + 0.21 * sin(uv.y * 48.0))
+      : mix(1.0, 0.80 + 0.20 * sin(uv.y * 360.0), 1.0 - smoothstep(0.056, 0.082, uv.y));
 
-    vec3 col = baseFoil * (0.72 + 0.32 * diff) * (0.78 + 0.22 * edgeAO) * verticalAO * crimpShade;
+    vec3 col = baseFoil * (0.76 + 0.28 * diff) * (0.81 + 0.19 * edgeAO) * verticalAO * crimpShade;
 
-    // Bright silky metallic specular highlights
-    col += vec3(0.92, 0.97, 1.00) * bulgeHighlight * 0.16;
-    col += vec3(0.98, 0.99, 1.00) * spec1 * 0.44;
-    col += vec3(0.90, 0.82, 1.00) * spec2 * 0.20;
+    // Silky metallic specular highlights
+    col += vec3(0.92, 0.97, 1.00) * bulgeHighlight * 0.15;
+    col += vec3(0.98, 0.99, 1.00) * spec1 * 0.42;
+    col += vec3(0.90, 0.82, 1.00) * spec2 * 0.19;
     col += brushed;
 
     // Crisp horizontal crease highlight at bottom crimp seam
     if (u_mode > 0.5) {
       float botCrease = exp(-pow((uv.y - 0.072) * 90.0, 2.0));
-      col = mix(col, vec3(0.64, 0.91, 0.97), botCrease * 0.46);
+      col = mix(col, vec3(0.65, 0.90, 0.97), botCrease * 0.45);
     }
 
-    // Filmic soft-clip roll-off: luminous pearl silver without flat white blowout
-    col = 1.0 - exp(-max(col, 0.0) * 1.92);
+    // Balanced filmic soft-clip roll-off: rich holographic tones with crisp depth
+    col = 1.0 - exp(-max(col, 0.0) * 2.04);
 
-    gl_FragColor = vec4(clamp(col, 0.0, 0.97), 1.0);
+    gl_FragColor = vec4(clamp(col, 0.0, 0.975), 1.0);
   }
 `;
 

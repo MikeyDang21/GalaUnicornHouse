@@ -69,9 +69,9 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
         className="w-full max-w-[400px]"
       >
         {/* Brand Eyebrow */}
-        <div className="mb-5 flex items-center gap-3">
-          <UnicornMark className="h-10 w-10" />
-          <span className="font-syne-wrapped text-[13px] font-extrabold tracking-[0.04em] uppercase text-[#D9F99D]">
+        <div className="mb-5 flex items-center gap-3.5">
+          <UnicornMark className="h-11 w-11 shrink-0" />
+          <span className="unicorn-brand-shimmer font-display-wrapped text-[17px] sm:text-[18.5px] leading-none font-extrabold tracking-[0.06em] uppercase select-none">
             UNICORN WRAPPED 2026
           </span>
         </div>
@@ -81,7 +81,17 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
           className="font-display-wrapped text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-[#FFFFFF] text-balance sm:text-[38px]"
           style={{ textShadow: '0 4px 24px rgba(0, 0, 0, 0.7)' }}
         >
-          Mở hộp ký ức <span className="text-[#D9F99D]">Unicorn</span> của riêng bạn
+          Mở hộp ký ức{' '}
+          <span
+            className="text-[#FF79C6]"
+            style={{
+              textShadow:
+                '0 2px 18px rgba(244, 114, 182, 0.45), 0 4px 24px rgba(0, 0, 0, 0.65)',
+            }}
+          >
+            Unicorn
+          </span>{' '}
+          của riêng bạn
         </h1>
 
         <p className="mt-3 text-[14.5px] font-medium leading-[1.55] text-[#F4F4F5]/85">
