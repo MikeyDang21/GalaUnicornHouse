@@ -323,21 +323,30 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             </div>
           </div>
 
-          {/* BACK FACE (180 deg) */}
+          {/* BACK FACE (180 deg) — same luminous gradient as front face with tuned high-contrast ink */}
           <div
-            className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.75)] border border-[#FDE68A]/45"
+            className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.7)] border border-white/25"
             style={{
               borderTopLeftRadius: '72px',
               borderTopRightRadius: '12px',
               borderBottomRightRadius: '12px',
               borderBottomLeftRadius: '12px',
               background:
-                'linear-gradient(155deg, #1E1B4B 0%, #14141F 55%, #272252 100%)',
+                'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 24%, #818CF8 56%, #4F46E5 82%, #312E81 100%)',
             }}
           >
-            {/* Right strip mirrored for back */}
-            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-[#FDE68A]/12 border-l border-[#FDE68A]/25 flex flex-col items-center justify-between py-4 text-[#FDE68A]">
-              <UnicornMark className="w-9 h-9 ring-1 ring-[#FDE68A]/45" />
+            {/* Dynamic pointer specular shimmer */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-35 mix-blend-screen transition-opacity duration-200"
+              style={{
+                background: `radial-gradient(circle at ${100 - tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.55) 0%, rgba(186,230,253,0.18) 32%, transparent 64%)`,
+              }}
+            />
+
+            {/* Right strip mirrored from front face */}
+            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/24 backdrop-blur-[2px] border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+              <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
               <div
                 className="font-syne-wrapped text-[12px] font-extrabold tracking-[0.06em] uppercase"
                 style={{ writingMode: 'vertical-rl' }}
@@ -352,28 +361,29 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               </div>
             </div>
 
-            <div className="flex h-full flex-col justify-between pr-[58px] pl-6 pt-8 pb-6 text-white">
+            <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-7 pb-5">
               <div>
-                <p className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#A5B4FC]">
+                <p className="text-[10.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
                   Hồ sơ năng lực · {member.name}
                 </p>
-                <h3 className="mt-1 font-display-wrapped text-[22px] leading-[1.15] text-[#FDE68A]">
+                <h3 className="mt-1 font-display-wrapped text-[21px] leading-[1.12] font-extrabold text-[#0F172A]">
                   {member.personality.archetype}
                 </h3>
 
-                <div className="mt-5 space-y-3.5">
-                  {member.personality.backTraits.map((trait) => (
-                    <div key={trait.label}>
-                      <div className="flex items-center justify-between text-[12px] font-semibold text-white/90">
-                        <span>{trait.label}</span>
-                        <span className="tabular-nums font-bold text-[#A5B4FC]">
+                {/* Frosted dark-slate glass card keeping all 3 Unicorn traits razor-sharp */}
+                <div className="mt-4 space-y-3 rounded-2xl border border-white/25 bg-[#0F172A]/45 p-3 backdrop-blur-[6px]">
+                  {member.personality.backTraits.slice(0, 3).map((trait, idx) => (
+                    <div key={`${trait.label}-${idx}`}>
+                      <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-white">
+                        <span className="truncate">{trait.label}</span>
+                        <span className="shrink-0 tabular-nums font-extrabold text-[#FDE68A]">
                           {trait.score}/100
                         </span>
                       </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/12">
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#FDE68A] via-[#A7F3D0] to-[#818CF8]"
-                          style={{ width: `${Math.min(100, Math.max(10, trait.score))}%` }}
+                          className="h-full rounded-full bg-gradient-to-r from-[#FDE68A] via-[#A7F3D0] to-[#BAE6FD]"
+                          style={{ width: `${Math.min(100, Math.max(1, trait.score))}%` }}
                         />
                       </div>
                     </div>
@@ -381,11 +391,11 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 </div>
               </div>
 
-              <div className="border-t border-white/15 pt-4">
-                <p className="text-[13px] italic leading-[1.45] text-white/85">
+              <div className="border-t border-white/30 pt-3">
+                <p className="text-[12.5px] italic font-medium leading-[1.42] text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)] line-clamp-3">
                   "{member.personality.quote}"
                 </p>
-                <p className="mt-2.5 text-[11px] font-bold tracking-[0.04em] text-[#A5B4FC]">
+                <p className="mt-2 text-[10.5px] font-extrabold tracking-[0.04em] text-[#FDE68A]">
                   {member.role} · {member.department}
                 </p>
               </div>

@@ -22,6 +22,12 @@ import {
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 
+export const DEFAULT_BACK_TRAITS = [
+  { label: 'Nhiệt huyết & Lăn xả', score: 96 },
+  { label: 'Năng lượng & Độ mặn', score: 94 },
+  { label: 'Gắn kết đồng đội', score: 98 },
+] as const;
+
 export const DEFAULT_MEMBERS: MemberProfile[] = [
   {
     id: 'minh-anh',
@@ -47,9 +53,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'ĐỒNG HÀNH',
       quote: 'Chi tiết nhỏ tạo nên cảm xúc lớn — và cảm xúc là thứ giữ người ta ở lại.',
       backTraits: [
-        { label: 'Thẩm mỹ & Tinh chỉnh', score: 97 },
-        { label: 'Tốc độ Prototype', score: 92 },
-        { label: 'Kết nối đội nhóm', score: 89 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
+        { label: 'Năng lượng & Độ mặn', score: 94 },
+        { label: 'Gắn kết đồng đội', score: 98 },
       ],
     },
     projects: [
@@ -117,9 +123,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'XUẤT SẮC',
       quote: 'Tối ưu từng mili-giây để người dùng cảm nhận sự mượt mà vô hình.',
       backTraits: [
-        { label: 'Kiến trúc WebGL & UI', score: 98 },
-        { label: 'Review & Dẫn dắt', score: 94 },
-        { label: 'Xử lý sự cố thần tốc', score: 91 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 97 },
+        { label: 'Năng lượng & Độ mặn', score: 92 },
+        { label: 'Gắn kết đồng đội', score: 95 },
       ],
     },
     projects: [
@@ -187,9 +193,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'DẪN ĐẦU',
       quote: 'Một câu chuyện hay đủ sức biến sản phẩm tốt thành biểu tượng.',
       backTraits: [
-        { label: 'Chiến lược tăng trưởng', score: 96 },
-        { label: 'Kể chuyện thương hiệu', score: 95 },
-        { label: 'Năng lượng truyền cảm hứng', score: 94 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 98 },
+        { label: 'Năng lượng & Độ mặn', score: 96 },
+        { label: 'Gắn kết đồng đội', score: 97 },
       ],
     },
     projects: [
@@ -257,9 +263,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'TINH ANH',
       quote: 'Dữ liệu không bao giờ nói dối nếu ta biết lắng nghe đúng cách.',
       backTraits: [
-        { label: 'Mô hình hóa & AI', score: 96 },
-        { label: 'Tư duy hệ thống', score: 93 },
-        { label: 'Giải quyết nút thắt', score: 90 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 93 },
+        { label: 'Năng lượng & Độ mặn', score: 91 },
+        { label: 'Gắn kết đồng đội', score: 95 },
       ],
     },
     projects: [
@@ -327,9 +333,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'VỮNG VÀNG',
       quote: 'Đi nhanh là nhờ cá nhân, nhưng đi xa là nhờ đồng đội hiểu nhau.',
       backTraits: [
-        { label: 'Điều phối đa phòng ban', score: 95 },
-        { label: 'Ra quyết định ưu tiên', score: 92 },
-        { label: 'Lắng nghe người dùng', score: 94 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
+        { label: 'Năng lượng & Độ mặn', score: 93 },
+        { label: 'Gắn kết đồng đội', score: 99 },
       ],
     },
     projects: [
@@ -397,9 +403,9 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
       badgeText: 'BỨT PHÁ',
       quote: 'Một khung hình đẹp khiến người xem dừng lại nửa giây — và nhớ mãi.',
       backTraits: [
-        { label: '3D & Shader Art', score: 96 },
-        { label: 'Nhịp điệu Motion', score: 93 },
-        { label: 'Cảm quan màu sắc', score: 95 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 95 },
+        { label: 'Năng lượng & Độ mặn', score: 97 },
+        { label: 'Gắn kết đồng đội', score: 94 },
       ],
     },
     projects: [
@@ -502,9 +508,9 @@ export function createBlankMember(existingCount: number): MemberProfile {
       badgeText: 'ĐỒNG HÀNH',
       quote: 'Không ngừng tiến bước, không ngừng tạo giá trị.',
       backTraits: [
-        { label: 'Chuyên môn & Sáng tạo', score: 90 },
-        { label: 'Tinh thần đồng đội', score: 92 },
-        { label: 'Tốc độ thực thi', score: 88 },
+        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
+        { label: 'Năng lượng & Độ mặn', score: 94 },
+        { label: 'Gắn kết đồng đội', score: 98 },
       ],
     },
     projects: [
@@ -621,13 +627,22 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     };
   });
 
-  const rawTraits = Array.isArray(member.personality?.backTraits)
-    ? member.personality.backTraits.slice(0, 5)
-    : [];
+  const rawTraits =
+    Array.isArray(member.personality?.backTraits) &&
+    member.personality.backTraits.length > 0
+      ? member.personality.backTraits.slice(0, 5)
+      : [...DEFAULT_BACK_TRAITS];
 
-  const safeTraits = rawTraits.map((t) => ({
-    label: clampString(t?.label, 'Nổi bật', 120),
-    score: typeof t?.score === 'number' && Number.isFinite(t.score) ? t.score : 90,
+  const safeTraits = rawTraits.map((t, idx) => ({
+    label: clampString(
+      t?.label,
+      DEFAULT_BACK_TRAITS[idx % DEFAULT_BACK_TRAITS.length].label,
+      120
+    ),
+    score:
+      typeof t?.score === 'number' && Number.isFinite(t.score)
+        ? Math.min(100, Math.max(1, Math.round(t.score)))
+        : DEFAULT_BACK_TRAITS[idx % DEFAULT_BACK_TRAITS.length].score,
   }));
 
   const safeRank = Math.min(

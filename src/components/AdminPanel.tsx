@@ -25,7 +25,11 @@ import { ADMIN_PIN, MAX_MEMBERS, MemberProfile } from '../types';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { compressPortraitFile } from '../utils/imageCompressor';
-import { MembersSyncStatus, createBlankMember } from '../data/members';
+import {
+  DEFAULT_BACK_TRAITS,
+  MembersSyncStatus,
+  createBlankMember,
+} from '../data/members';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 
 export interface CloudWriteResult {
@@ -823,6 +827,121 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     })
                   }
                 />
+              </div>
+
+              {/* 3 Back-of-Card Unicorn Traits */}
+              <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[12.5px] font-extrabold text-white">
+                      3 thanh chỉ số mặt sau thẻ (1–100)
+                    </div>
+                    <p className="text-[11px] text-white/55">
+                      Tùy chỉnh tên chỉ số và điểm số riêng cho từng thành viên Unicorn.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const current = draft.personality.backTraits || [];
+                      const resetLabels = DEFAULT_BACK_TRAITS.map((def, i) => ({
+                        label: def.label,
+                        score: current[i]?.score ?? def.score,
+                      }));
+                      setDraft({
+                        ...draft,
+                        personality: {
+                          ...draft.personality,
+                          backTraits: resetLabels,
+                        },
+                      });
+                    }}
+                    className="inline-flex h-7 items-center rounded-lg border border-white/15 px-2.5 text-[11px] font-bold text-[#A5B4FC] hover:bg-white/10 cursor-pointer"
+                  >
+                    Đặt nhãn Unicorn mẫu
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {DEFAULT_BACK_TRAITS.map((defTrait, idx) => {
+                    const existing = draft.personality.backTraits?.[idx];
+                    const labelVal = existing?.label ?? defTrait.label;
+                    const scoreVal = existing?.score ?? defTrait.score;
+
+                    const updateTrait = (nextLabel: string, nextScore: number) => {
+                      const base = [0, 1, 2].map((i) => ({
+                        label:
+                          draft.personality.backTraits?.[i]?.label ??
+                          DEFAULT_BACK_TRAITS[i].label,
+                        score:
+                          draft.personality.backTraits?.[i]?.score ??
+                          DEFAULT_BACK_TRAITS[i].score,
+                      }));
+                      base[idx] = {
+                        label: nextLabel,
+                        score: nextScore,
+                      };
+                      setDraft({
+                        ...draft,
+                        personality: {
+                          ...draft.personality,
+                          backTraits: base,
+                        },
+                      });
+                    };
+
+                    return (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-1 gap-2 sm:grid-cols-[24px_1fr_112px] sm:items-center"
+                      >
+                        <span className="text-[12px] font-extrabold tabular-nums text-[#A5B4FC]">
+                          #{idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={labelVal}
+                          onChange={(e) => updateTrait(e.target.value, scoreVal)}
+                          placeholder={defTrait.label}
+                          aria-label={`Tên chỉ số ${idx + 1}`}
+                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] font-semibold text-white focus:border-[#A5B4FC] focus:outline-none"
+                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={scoreVal === 0 ? '' : scoreVal}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                updateTrait(labelVal, 0);
+                                return;
+                              }
+                              const parsed = Number(raw);
+                              if (Number.isFinite(parsed)) {
+                                updateTrait(
+                                  labelVal,
+                                  Math.min(100, Math.max(0, Math.round(parsed)))
+                                );
+                              }
+                            }}
+                            onBlur={() => {
+                              if (scoreVal < 1) {
+                                updateTrait(labelVal, 1);
+                              }
+                            }}
+                            aria-label={`Điểm chỉ số ${idx + 1} (1-100)`}
+                            className="h-9 w-full rounded-lg border border-white/12 bg-black/40 pr-11 pl-3 text-[13px] font-extrabold tabular-nums text-[#FDE68A] focus:border-[#A5B4FC] focus:outline-none"
+                          />
+                          <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                            /100
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
