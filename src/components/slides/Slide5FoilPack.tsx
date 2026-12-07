@@ -195,8 +195,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   return (
     <div
       style={{
-        paddingTop: 'max(68px, calc(env(safe-area-inset-top) + 56px))',
-        paddingBottom: 'max(56px, calc(env(safe-area-inset-bottom) + 46px))',
+        paddingTop: 'max(68px, calc(env(safe-area-inset-top) + 54px))',
+        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-5 select-none overflow-hidden"
     >
@@ -303,7 +303,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 rotateY: glare.ry,
               }}
               transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              className="relative w-[300px] h-[426px] sm:w-[322px] sm:h-[456px] cursor-grab active:cursor-grabbing touch-none drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
+              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-none drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
               style={{ transformStyle: 'preserve-3d' }}
             >
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
@@ -314,7 +314,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     : { y: -tearProgress * 14, rotate: -tearProgress * 3.5, opacity: 1 }
                 }
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-20 h-[28px] w-full overflow-hidden border-b border-slate-900/20"
+                className="relative z-20 h-[28px] shrink-0 w-full overflow-hidden border-b border-slate-900/20"
               >
                 <FoilPouchShader mode="top-crimp" tiltX={glare.nx} tiltY={glare.ny} />
 
@@ -332,7 +332,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
               </motion.div>
 
               {/* Main Puffed Mylar Foil Body + Bottom Crimped Seam */}
-              <div className="relative z-10 h-[398px] sm:h-[428px] w-full overflow-hidden">
+              <div className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
                 <FoilPouchShader
                   mode="pouch-body"
                   tiltX={glare.nx}
@@ -344,7 +344,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 <div className="absolute top-5 right-2.5 bottom-10 flex flex-col items-center justify-start gap-2 text-[#0A0A0A] z-10 pointer-events-none">
                   <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/45 shadow-md" />
                   <div
-                    className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[28px] sm:text-[31px] leading-none font-black tracking-[-0.02em] uppercase"
+                    className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(24px,3.8dvh,31px)] leading-none font-black tracking-[-0.02em] uppercase"
                     style={{ writingMode: 'vertical-rl' }}
                   >
                     2026 WRAPPED
@@ -352,9 +352,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 </div>
 
                 {/* Left Side: Ultra-Bold Condensed Black Stacked Flush-Left Typography */}
-                <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-9 pb-10 pr-16 text-[#0A0A0A] pointer-events-none">
+                <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-8 pr-16 text-[#0A0A0A] pointer-events-none">
                   <div
-                    className="font-condensed-wrapped text-left text-[62px] sm:text-[66px] text-[#0A0A0A]"
+                    className="font-condensed-wrapped text-left text-[clamp(48px,7.5dvh,64px)] text-[#0A0A0A]"
                     style={{
                       fontWeight: 900,
                       lineHeight: 0.96,
@@ -406,7 +406,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
           >
             {viewMode === 'rank' ? (
               <div className="flex flex-col items-center">
-                <p className="mb-3 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                <p className="mb-2 text-[14px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
                   Thứ hạng 2026 của bạn
                 </p>
 
@@ -418,7 +418,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                   }}
-                  className="perspective-1200 relative w-[292px] h-[412px] sm:w-[308px] sm:h-[432px]"
+                  className="perspective-1200 relative w-[clamp(246px,36.5dvh,302px)] h-[clamp(336px,49.5dvh,416px)]"
                 >
                   <motion.div
                     role="button"
@@ -526,7 +526,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       {/* Card Inner Content */}
                       <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-5 pb-5 text-white">
                         {/* Large Circular Portrait with Crisp Metallic Rim */}
-                        <div className="relative w-[172px] h-[172px] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                        <div className="relative w-[clamp(124px,19dvh,168px)] h-[clamp(124px,19dvh,168px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
                             member={member}
                             className="h-full w-full"

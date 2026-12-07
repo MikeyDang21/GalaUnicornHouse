@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, Download } from 'lucide-react';
+import { Check, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
-import { exportRecapPosterPng } from '../../utils/posterExporter';
+import { downloadSlidePng } from '../../utils/slideExporter';
 
 interface Slide6PosterProps {
   member: MemberProfile;
+  onOpenShare?: () => void;
 }
 
-export const Slide6Poster: React.FC<Slide6PosterProps> = ({ member }) => {
+export const Slide6Poster: React.FC<Slide6PosterProps> = ({
+  member,
+  onOpenShare,
+}) => {
   const [exportState, setExportState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const projects = member.projects.slice(0, 5);
 
@@ -19,9 +23,9 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({ member }) => {
     if (exportState === 'saving') return;
     setExportState('saving');
     try {
-      await exportRecapPosterPng(member);
+      await downloadSlidePng(member, 5);
       setExportState('saved');
-      setTimeout(() => setExportState('idle'), 2500);
+      setTimeout(() => setExportState('idle'), 2400);
     } catch {
       setExportState('idle');
     }
@@ -30,57 +34,75 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({ member }) => {
   return (
     <div
       style={{
-        paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 58px))',
-        paddingBottom: 'max(24px, calc(env(safe-area-inset-bottom) + 14px))',
+        paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 56px))',
+        paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom) + 14px))',
       }}
-      className="relative flex h-full w-full flex-col justify-between px-6 select-none"
+      className="relative flex h-full w-full flex-col justify-evenly gap-3 px-5 select-none overflow-y-auto no-scrollbar"
     >
-      {/* Top Half: Member Square Portrait Framed by Swirling Thermal Waves */}
+      {/* Smooth matte charcoal scrim behind caption & editorial summary for crisp contrast */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[66%] z-0"
+        style={{
+          background:
+            'linear-gradient(to bottom, rgba(20,20,20,0) 0%, rgba(20,20,20,0.92) 28%, rgba(20,20,20,0.98) 100%)',
+        }}
+      />
+
+      {/* Top Half: Member Square Portrait Framed by Thermal Waves */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.92, y: 14 }}
+        initial={{ opacity: 0, scale: 0.92, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-col items-center mt-1"
+        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 flex flex-col items-center shrink-0"
       >
-        <div className="w-[184px] h-[184px] sm:w-[206px] sm:h-[206px] shadow-[0_22px_54px_rgba(0,0,0,0.68)]">
+        <div className="w-[clamp(132px,20.5dvh,194px)] h-[clamp(132px,20.5dvh,194px)] shadow-[0_20px_50px_rgba(0,0,0,0.72)]">
           <MemberPortrait
             member={member}
-            className="h-full w-full ring-1 ring-white/20"
-            roundedClass="rounded-[10px]"
+            className="h-full w-full ring-1 ring-white/25"
+            roundedClass="rounded-[12px]"
             alt={member.name}
           />
         </div>
-        <div className="mt-2.5 text-center">
-          <h2 className="font-display-wrapped text-[19px] leading-tight text-white">
+        <div className="mt-2.5 text-center px-2">
+          <h2
+            className="font-display-wrapped text-[19px] leading-tight text-white"
+            style={{ textShadow: '0 2px 14px rgba(0,0,0,0.85)' }}
+          >
             {member.name}
           </h2>
-          <p className="text-[11.5px] font-semibold text-[#FCA5A5]">
+          <p
+            className="mt-0.5 text-[11.5px] font-semibold text-[#FCA5A5]"
+            style={{ textShadow: '0 1px 10px rgba(0,0,0,0.85)' }}
+          >
             {member.role} · {member.department}
           </p>
         </div>
       </motion.div>
 
-      {/* Bottom Half: Clean 2-Column Coral-Pink (#FCA5A5) Editorial Summary */}
+      {/* Bottom Half: Symmetrical 2-Column Coral-Pink (#FCA5A5) Editorial Summary */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-        className="mt-2 flex flex-col gap-3.5 text-[#FCA5A5]"
+        transition={{ duration: 0.52, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 flex flex-col gap-3 text-[#FCA5A5]"
       >
-        {/* 2-Column Data Grid */}
-        <div className="grid grid-cols-2 gap-4">
+        {/* 2-Column Data Grid with aligned column heights */}
+        <div className="grid grid-cols-2 gap-x-5 items-stretch">
           {/* Left: Top Dự Án 1-5 */}
-          <div className="min-w-0">
-            <div className="mb-1.5 text-[11px] font-semibold text-[#FCA5A5]/90">
+          <div className="min-w-0 flex flex-col">
+            <div className="mb-1.5 text-[11px] font-bold tracking-[0.01em] text-[#FCA5A5]/85">
               Top Dự Án 1–5
             </div>
-            <ol className="space-y-1">
+            <ol className="space-y-1.5">
               {projects.map((p, idx) => (
                 <li
                   key={p.id || idx}
-                  className="flex items-baseline gap-1.5 text-[13px] font-extrabold leading-[1.2] tracking-[-0.02em]"
+                  className="flex items-baseline gap-1.5 text-[12.5px] font-extrabold leading-[1.2] tracking-[-0.02em]"
                 >
-                  <span className="tabular-nums opacity-85 shrink-0">{idx + 1}</span>
+                  <span className="tabular-nums opacity-80 shrink-0 w-3">
+                    {idx + 1}
+                  </span>
                   <span className="truncate">{p.name}</span>
                 </li>
               ))}
@@ -88,18 +110,21 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({ member }) => {
           </div>
 
           {/* Right: Tính Cách & Chỉ Số */}
-          <div className="min-w-0">
-            <div className="mb-1.5 text-[11px] font-semibold text-[#FCA5A5]/90">
-              Tính Cách & Chỉ Số
+          <div className="min-w-0 flex flex-col justify-between">
+            <div>
+              <div className="mb-1.5 text-[11px] font-bold tracking-[0.01em] text-[#FCA5A5]/85">
+                Tính Cách & Chỉ Số
+              </div>
+              <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-[#FCA5A5]">
+                {member.personality.archetype}
+              </div>
+              <p className="mt-1 text-[11px] leading-[1.3] text-[#FCA5A5]/80 line-clamp-2">
+                {member.personality.tagline}
+              </p>
             </div>
-            <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-[#FCA5A5]">
-              {member.personality.archetype}
-            </div>
-            <p className="mt-1 text-[11px] leading-[1.3] text-[#FCA5A5]/80 line-clamp-2">
-              {member.personality.tagline}
-            </p>
-            <div className="mt-2 flex items-baseline justify-between border-t border-[#FCA5A5]/25 pt-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide opacity-80">
+
+            <div className="mt-2 flex items-baseline justify-between gap-2 pt-1.5 border-t border-[#FCA5A5]/20">
+              <span className="text-[10px] font-bold uppercase tracking-wide opacity-80 shrink-0">
                 Điểm
               </span>
               <span className="font-display-wrapped tabular-nums text-[15px] font-extrabold">
@@ -110,54 +135,70 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({ member }) => {
         </div>
 
         {/* Bottom 2-Column Highlight Metrics: Days Together & Rank /50 */}
-        <div className="grid grid-cols-2 gap-4 pt-1">
+        <div className="grid grid-cols-2 gap-x-5 border-t border-[#FCA5A5]/20 pt-2.5">
           <div>
-            <div className="text-[11px] font-semibold text-[#FCA5A5]/90">
+            <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
               Số Ngày Đồng Hành
             </div>
-            <div className="font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5] mt-1">
+            <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
               {member.daysTogether}
             </div>
           </div>
 
           <div>
-            <div className="text-[11px] font-semibold text-[#FCA5A5]/90">
+            <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
               Thứ Hạng Unicorn
             </div>
-            <div className="font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5] mt-1">
+            <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
               #{member.rank}{' '}
-              <span className="text-[16px] font-bold opacity-80">/ 50</span>
+              <span className="text-[15px] font-bold opacity-80">/ 50</span>
             </div>
           </div>
         </div>
 
-        {/* Poster Brand Footer + 1-Click Crisp PNG Download */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#FCA5A5]/20">
-          <div className="flex items-center gap-2.5 text-[#FCA5A5]">
-            <UnicornMark className="w-10 h-10 ring-1 ring-[#FCA5A5]/45" />
-            <span className="font-display-wrapped text-[12px] font-extrabold tracking-[0.02em]">
+        {/* Poster Brand Footer + Share & PNG Download */}
+        <div className="flex items-center justify-between gap-2 border-t border-[#FCA5A5]/20 pt-2.5">
+          <div className="flex min-w-0 items-center gap-2 text-[#FCA5A5]">
+            <UnicornMark className="h-9 w-9 shrink-0 ring-1 ring-[#FCA5A5]/45" />
+            <span className="font-display-wrapped truncate text-[11px] font-extrabold tracking-[0.02em]">
               UNICORN.COM/WRAPPED
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={exportState === 'saving'}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-3.5 py-2 text-[12.5px] font-extrabold text-[#141414] shadow-lg transition-transform active:scale-[0.97] hover:bg-[#FECACA] cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {exportState === 'saved' ? (
-              <>
-                <Check className="h-4 w-4" />
-                <span>Đã tải PNG</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                <span>{exportState === 'saving' ? 'Đang xuất...' : 'Tải ảnh 9:16'}</span>
-              </>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenShare && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenShare();
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FCA5A5]/45 bg-[#FCA5A5]/15 px-2.5 text-[12px] font-extrabold text-[#FCA5A5] transition-colors hover:bg-[#FCA5A5]/25 active:scale-[0.97] cursor-pointer whitespace-nowrap"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Chia sẻ</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={exportState === 'saving'}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-3 text-[12px] font-extrabold text-[#141414] shadow-lg transition-transform active:scale-[0.97] hover:bg-[#FECACA] cursor-pointer whitespace-nowrap"
+            >
+              {exportState === 'saved' ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Đã tải</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{exportState === 'saving' ? 'Đang xuất...' : 'Tải ảnh'}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </motion.div>
     </div>

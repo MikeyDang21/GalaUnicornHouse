@@ -57,11 +57,47 @@ function wrapLines(
   return lines;
 }
 
+export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+          return;
+        }
+        reject(new Error('Không thể tạo file PNG'));
+      }, 'image/png');
+      return;
+    }
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const [, base64] = dataUrl.split(',');
+      const bin = atob(base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      resolve(new Blob([arr], { type: 'image/png' }));
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 /**
- * Renders a crisp 1080x1920 9:16 Unicorn Wrapped 2026 Recap Poster PNG
+ * Renders a crisp 1080x1920 9:16 Unicorn Wrapped 2026 Recap Poster PNG Blob
  * matching the Spotify Wrapped 2026 two-column coral-pink & thermal wave layout.
  */
-export async function exportRecapPosterPng(member: MemberProfile): Promise<void> {
+export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob> {
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -338,12 +374,10 @@ export async function exportRecapPosterPng(member: MemberProfile): Promise<void>
     }
   }
 
-  // Trigger download
-  const dataUrl = canvas.toDataURL('image/png');
-  const a = document.createElement('a');
-  a.href = dataUrl;
-  a.download = `unicorn-wrapped-2026-${member.id}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  return canvasToBlob(canvas);
+}
+
+export async function exportRecapPosterPng(member: MemberProfile): Promise<void> {
+  const blob = await exportRecapPosterBlob(member);
+  triggerBlobDownload(blob, `unicorn-wrapped-2026-${member.id}.png`);
 }

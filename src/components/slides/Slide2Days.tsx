@@ -52,7 +52,13 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
   }, [target, member.id]);
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center">
+    <div
+      style={{
+        paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 58px))',
+        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
+      }}
+      className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
+    >
       {/* Morphing milestone label */}
       <div className="mb-3 h-7 flex items-center justify-center">
         <AnimatePresence mode="wait">
@@ -69,12 +75,12 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
         </AnimatePresence>
       </div>
 
-      {/* Giant 96px condensed numeral with outer periwinkle-lavender glow */}
+      {/* Giant condensed numeral with outer periwinkle-lavender glow */}
       <motion.div
         initial={{ scale: 0.88, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lavender tabular-nums text-[96px] leading-[0.95] font-extrabold tracking-[-0.045em] text-[#A5B4FC] select-none"
+        className="font-display-wrapped glow-lavender tabular-nums text-[clamp(72px,11.5dvh,96px)] leading-[0.95] font-extrabold tracking-[-0.045em] text-[#A5B4FC] select-none"
       >
         {displayCount}
       </motion.div>

@@ -11,10 +11,10 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
   return (
     <div
       style={{
-        paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 60px))',
-        paddingBottom: 'max(58px, calc(env(safe-area-inset-bottom) + 46px))',
+        paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 58px))',
+        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
-      className="relative flex h-full w-full flex-col items-center justify-center px-7 text-center"
+      className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
     >
       {/* Matte dark charcoal scrim behind lower text area for 100% razor-sharp legibility */}
       <div
@@ -31,7 +31,7 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
         initial={{ opacity: 0, scale: 0.9, y: 18 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 mb-7 w-[212px] h-[212px] sm:w-[232px] sm:h-[232px] shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+        className="relative z-10 mb-[clamp(14px,2.4dvh,26px)] w-[clamp(156px,24dvh,228px)] h-[clamp(156px,24dvh,228px)] shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
       >
         <MemberPortrait
           member={member}

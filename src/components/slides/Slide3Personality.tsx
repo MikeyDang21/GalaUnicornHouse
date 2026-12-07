@@ -108,7 +108,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
     <div
       style={{
         paddingTop: 'max(66px, calc(env(safe-area-inset-top) + 54px))',
-        paddingBottom: 'max(56px, calc(env(safe-area-inset-bottom) + 46px))',
+        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-5 select-none overflow-hidden"
     >
@@ -153,7 +153,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="mb-3.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
+        className="mb-2.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
       >
         Thẻ tính cách 2026 của bạn
       </motion.p>
@@ -163,7 +163,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         ref={cardRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="perspective-1200 relative z-10 w-[292px] h-[418px] sm:w-[310px] sm:h-[442px]"
+        className="perspective-1200 relative z-10 w-[clamp(246px,37dvh,306px)] h-[clamp(348px,52.5dvh,436px)]"
       >
         <motion.div
           role="button"
@@ -278,7 +278,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             {/* Card main content left of the vertical strip */}
             <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-5 pb-5">
               {/* Circular portrait nested cleanly inside the 72px asymmetric curve */}
-              <div className="relative w-[172px] h-[172px] sm:w-[184px] sm:h-[184px] rounded-full p-[2.5px] bg-gradient-to-br from-white via-white/75 to-white/30 shadow-[0_14px_32px_rgba(20,20,60,0.28)]">
+              <div className="relative w-[clamp(128px,20dvh,178px)] h-[clamp(128px,20dvh,178px)] rounded-full p-[2.5px] bg-gradient-to-br from-white via-white/75 to-white/30 shadow-[0_14px_32px_rgba(20,20,60,0.28)]">
                 <MemberPortrait
                   member={member}
                   className="h-full w-full"
@@ -399,12 +399,12 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.45 }}
-        className="mt-4 flex flex-col items-center gap-1 text-center"
+        className="mt-2.5 flex flex-col items-center gap-1 text-center"
       >
         <button
           type="button"
           onClick={toggleFlip}
-          className="min-h-[40px] px-4 text-[13px] font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
+          className="min-h-[36px] px-4 text-[12.5px] font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
         >
           {isFlipped ? 'Nhấn để xem mặt trước thẻ' : 'Nhấn để lật thẻ'}
         </button>

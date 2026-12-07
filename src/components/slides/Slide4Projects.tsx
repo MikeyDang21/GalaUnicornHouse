@@ -13,8 +13,8 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
   return (
     <div
       style={{
-        paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 58px))',
-        paddingBottom: 'max(58px, calc(env(safe-area-inset-bottom) + 46px))',
+        paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 56px))',
+        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
       className="relative flex h-full w-full flex-col justify-center px-6"
     >
@@ -22,7 +22,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lime mb-5 text-center text-[22px] leading-[1.2] text-[#D9F99D] text-balance sm:text-[24px]"
+        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-[#D9F99D] text-balance sm:text-[23px]"
       >
         Dự án bạn đã góp sức nhiều nhất
       </motion.h2>

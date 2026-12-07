@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, ChevronLeft } from 'lucide-react';
+import { ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
+import { ShareSlideModal } from './ShareSlideModal';
 import { unlockAudioContext } from '../utils/soundEffects';
+import { downloadSlidePng } from '../utils/slideExporter';
 import { Slide1Intro } from './slides/Slide1Intro';
 import { Slide2Days } from './slides/Slide2Days';
 import { Slide3Personality } from './slides/Slide3Personality';
@@ -65,6 +67,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   onShaderInteraction,
 }) => {
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [downloadState, setDownloadState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const wheelLockRef = useRef<number>(0);
@@ -72,7 +76,24 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   useEffect(() => {
     onVariantChange(SLIDE_VARIANTS[slideIndex]);
     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+    setDownloadState('idle');
   }, [slideIndex, onVariantChange, onShaderInteraction]);
+
+  const handleDownloadCurrentSlide = useCallback(
+    async (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (downloadState === 'saving') return;
+      setDownloadState('saving');
+      try {
+        await downloadSlidePng(member, slideIndex);
+        setDownloadState('saved');
+        setTimeout(() => setDownloadState('idle'), 2200);
+      } catch {
+        setDownloadState('idle');
+      }
+    },
+    [downloadState, member, slideIndex]
+  );
 
   const goToSlide = useCallback((nextIdx: number) => {
     setSlideState((prev) => {
@@ -99,6 +120,13 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   // Keyboard navigation (Vertical & Arrow keys)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isShareOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setIsShareOpen(false);
+        }
+        return;
+      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
@@ -111,7 +139,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, onExit]);
+  }, [goNext, goPrev, isShareOpen, onExit]);
 
   // Vertical Touch Swipe (Swipe Up -> Next, Swipe Down -> Prev)
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -156,6 +184,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 
   // Mouse Wheel / Trackpad Vertical Scroll -> Slide transitions with debounce
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (isShareOpen) return;
     if (Math.abs(e.deltaY) < 22 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
     const now = performance.now();
     if (now - wheelLockRef.current < 520) return;
@@ -270,35 +299,92 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 onShaderInteraction={onShaderInteraction}
               />
             )}
-            {slideIndex === 5 && <Slide6Poster member={member} />}
+            {slideIndex === 5 && (
+              <Slide6Poster
+                member={member}
+                onOpenShare={() => setIsShareOpen(true)}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
-        {/* Centered Bottom "Vuốt lên ↑" Affordance on slides 0..4 with Safe-Area Inset */}
+        {/* Bottom 3-Slot Bar on slides 0..4: Download PNG · Vuốt lên ↑ · Share Modal */}
         {slideIndex < SLIDE_VARIANTS.length - 1 && (
-          <motion.button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (soundEnabled) unlockAudioContext();
-              goNext();
-            }}
+          <div
+            onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
-            aria-label="Vuốt lên để xem trang tiếp theo"
+            onTouchEnd={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
             style={{
-              bottom: 'max(14px, calc(env(safe-area-inset-bottom) + 8px))',
+              bottom: 'max(12px, calc(env(safe-area-inset-bottom) + 8px))',
             }}
-            animate={{ y: [0, -5, 0] }}
-            transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-0.5 px-5 py-1.5 text-white/90 hover:text-white cursor-pointer focus:outline-none"
+            className="absolute right-0 left-0 z-30 flex items-center justify-between px-4 pointer-events-none"
           >
-            <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
-            <span className="text-[11.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
-              Vuốt lên
-            </span>
-          </motion.button>
+            {/* Left: Direct 9:16 PNG Download for current slide */}
+            <button
+              type="button"
+              onClick={handleDownloadCurrentSlide}
+              disabled={downloadState === 'saving'}
+              aria-label="Tải ảnh slide này"
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3 text-[11.5px] font-bold text-white backdrop-blur-md transition-colors hover:bg-black/65 active:scale-[0.97] cursor-pointer"
+            >
+              {downloadState === 'saved' ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#D9F99D]" />
+                  <span className="text-[#D9F99D]">Đã lưu</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{downloadState === 'saving' ? 'Đang xuất...' : 'Tải ảnh'}</span>
+                </>
+              )}
+            </button>
+
+            {/* Center: Animated "Vuốt lên ↑" Affordance */}
+            <motion.button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (soundEnabled) unlockAudioContext();
+                goNext();
+              }}
+              aria-label="Vuốt lên để xem trang tiếp theo"
+              animate={{ y: [0, -4, 0] }}
+              transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-auto flex flex-col items-center gap-0.5 px-3 py-1 text-white/90 hover:text-white cursor-pointer focus:outline-none"
+            >
+              <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+              <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                Vuốt lên
+              </span>
+            </motion.button>
+
+            {/* Right: Open Social Share Sheet (IG Story, FB Story, TikTok, FB) */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsShareOpen(true);
+              }}
+              aria-label="Chia sẻ slide này"
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/18 px-3 text-[11.5px] font-bold text-white backdrop-blur-md transition-colors hover:bg-white/28 active:scale-[0.97] cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Chia sẻ</span>
+            </button>
+          </div>
         )}
       </div>
+
+      <ShareSlideModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        member={member}
+        slideIndex={slideIndex}
+        slideLabel={SLIDE_LABELS[slideIndex]}
+      />
     </div>
   );
 };
