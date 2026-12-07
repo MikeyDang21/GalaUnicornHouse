@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
@@ -189,7 +189,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     touchStartRef.current = null;
 
     // Require predominantly vertical swipe to prevent fighting horizontal card interactions
-    if (Math.abs(dy) > 42 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+    if (Math.abs(dy) > 34 && Math.abs(dy) > Math.abs(dx) * 1.1) {
       if (soundEnabled) unlockAudioContext();
       if (dy < 0) goNext(); // Swipe Up -> Next slide
       else goPrev(); // Swipe Down -> Previous slide
@@ -208,7 +208,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     const dy = e.clientY - pointerStartRef.current.y;
     pointerStartRef.current = null;
 
-    if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.2) {
       if (soundEnabled) unlockAudioContext();
       if (dy < 0) goNext();
       else goPrev();
@@ -345,8 +345,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
           </motion.div>
         </AnimatePresence>
 
-        {/* Bottom 3-Slot Bar on slides 0..4: Lưu ảnh · Vuốt lên ↑ · Chia sẻ */}
-        {slideIndex < SLIDE_VARIANTS.length - 1 && (
+        {/* Bottom 3-Slot Bar on slides 0..4: Lưu ảnh · Vuốt xuống / Vuốt lên · Chia sẻ */}
+        {slideIndex < SLIDE_VARIANTS.length - 1 ? (
           <div
             onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
@@ -385,24 +385,44 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               )}
             </button>
 
-            {/* Center: Animated "Vuốt lên ↑" Affordance */}
-            <motion.button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (soundEnabled) unlockAudioContext();
-                goNext();
-              }}
-              aria-label="Vuốt lên để xem trang tiếp theo"
-              animate={{ y: [0, -4, 0] }}
-              transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-auto flex flex-col items-center gap-0.5 px-3 py-1 text-white/90 hover:text-white cursor-pointer focus:outline-none"
-            >
-              <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
-              <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
-                Vuốt lên
-              </span>
-            </motion.button>
+            {/* Center: Bidirectional Swipe Affordances (Vuốt xuống ← / Vuốt lên →) */}
+            <div className="pointer-events-auto flex items-center gap-2">
+              {slideIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (soundEnabled) unlockAudioContext();
+                    goPrev();
+                  }}
+                  aria-label="Vuốt xuống để xem lại trang trước"
+                  className="flex flex-col items-center gap-0.5 px-1.5 py-1 text-white/75 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                >
+                  <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                  <span className="text-[10.5px] font-bold tracking-[-0.01em] whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                    Vuốt xuống
+                  </span>
+                </button>
+              )}
+
+              <motion.button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (soundEnabled) unlockAudioContext();
+                  goNext();
+                }}
+                aria-label="Vuốt lên để xem trang tiếp theo"
+                animate={{ y: [0, -4, 0] }}
+                transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
+                className="flex flex-col items-center gap-0.5 px-1.5 py-1 text-white/95 hover:text-white cursor-pointer focus:outline-none"
+              >
+                <ArrowUp className="h-3.5 w-3.5 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                <span className="text-[10.5px] font-bold tracking-[-0.01em] whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                  Vuốt lên
+                </span>
+              </motion.button>
+            </div>
 
             {/* Right: Open High-Contrast Mobile Share Modal */}
             <button
@@ -423,6 +443,34 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Chia sẻ</span>
+            </button>
+          </div>
+        ) : (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            style={{
+              bottom: 'max(10px, calc(env(safe-area-inset-bottom) + 6px))',
+            }}
+            className="absolute right-0 left-0 z-30 flex items-center justify-center pointer-events-none"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (soundEnabled) unlockAudioContext();
+                goPrev();
+              }}
+              aria-label="Vuốt xuống để xem lại trang trước"
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
+            >
+              <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+              <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                Vuốt xuống để xem lại
+              </span>
             </button>
           </div>
         )}

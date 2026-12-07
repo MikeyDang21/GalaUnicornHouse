@@ -141,8 +141,14 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
     if (phase === 'sealed' && dragStartRef.current) {
       const dx = Math.abs(e.clientX - dragStartRef.current.x);
       const dy = Math.abs(e.clientY - dragStartRef.current.y);
-      const dist = Math.max(dx, dy * 0.7);
-      const prog = Math.min(1, dist / 90);
+      // Let predominantly vertical swipes navigate slides without accidentally ripping the pack
+      if (dy > dx * 1.15 && dy > 24) {
+        dragStartRef.current = null;
+        setTearProgress(0);
+        return;
+      }
+      const dist = dx;
+      const prog = Math.min(1, dist / 85);
       setTearProgress(prog);
       if (prog >= 0.65) {
         dragStartRef.current = null;
@@ -153,14 +159,14 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (phase !== 'sealed') return;
-    e.stopPropagation();
     if (dragStartRef.current) {
       const dx = Math.abs(e.clientX - dragStartRef.current.x);
       const dy = Math.abs(e.clientY - dragStartRef.current.y);
       dragStartRef.current = null;
       if (dx < 10 && dy < 10) {
+        e.stopPropagation();
         triggerOpen();
-      } else if (tearProgress < 0.65) {
+      } else {
         setTearProgress(0);
       }
     }
@@ -288,12 +294,6 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onTouchStart={(e) => {
-                if (phase === 'sealed') e.stopPropagation();
-              }}
-              onTouchEnd={(e) => {
-                if (phase === 'sealed') e.stopPropagation();
-              }}
               onPointerLeave={() => {
                 setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
                 if (phase === 'sealed') setTearProgress(0);
@@ -303,7 +303,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 rotateY: glare.ry,
               }}
               transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-none drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
+              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
               style={{ transformStyle: 'preserve-3d' }}
             >
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
@@ -782,27 +782,54 @@ const MiniTopCard: React.FC<{
   const w = compact ? 'w-[100px] h-[136px]' : 'w-[122px] h-[162px]';
   return (
     <div
-      className={`relative overflow-hidden border shadow-lg ${w} ${
-        isSelf
-          ? 'border-[#FDE68A] bg-[#0B0B10] text-white'
-          : 'border-white/30 text-white'
+      className={`relative overflow-hidden border text-white ${w} ${
+        isSelf ? 'z-10 border-white/95' : 'border-white/30 shadow-lg'
       }`}
       style={{
-        transform: `rotate(${tilt}deg)`,
+        transform: `rotate(${tilt}deg) ${isSelf ? 'scale(1.04)' : ''}`,
         borderTopLeftRadius: compact ? '28px' : '34px',
         borderTopRightRadius: '7px',
         borderBottomRightRadius: '7px',
         borderBottomLeftRadius: '7px',
-        background: isSelf
-          ? 'linear-gradient(155deg, #171522 0%, #09090D 100%)'
-          : 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
+        background:
+          'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
+        boxShadow: isSelf
+          ? '0 0 22px rgba(254, 240, 138, 0.8), 0 0 42px rgba(125, 211, 252, 0.55), 0 12px 26px rgba(0, 0, 0, 0.5)'
+          : undefined,
       }}
     >
-      <div
-        className={`absolute top-0 right-0 bottom-0 w-[16px] flex flex-col items-center justify-between py-1.5 ${
-          isSelf ? 'bg-[#FDE68A] text-[#0A0A0A]' : 'bg-white/25 text-[#0A0A0A]'
-        }`}
-      >
+      {/* Luminous glare spotlight & sweeping shine for the current user's card */}
+      {isSelf && (
+        <>
+          <motion.div
+            aria-hidden="true"
+            animate={{ opacity: [0.55, 0.95, 0.55] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+            className="pointer-events-none absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(circle at 24% 18%, rgba(255,255,255,0.88) 0%, rgba(254,240,138,0.45) 34%, transparent 68%)',
+            }}
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ x: ['-130%', '180%'] }}
+            transition={{
+              duration: 2.3,
+              repeat: Infinity,
+              repeatDelay: 0.9,
+              ease: 'easeInOut',
+            }}
+            className="pointer-events-none absolute inset-y-[-20%] w-[60%] skew-x-[-22deg] mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.82) 50%, rgba(254,249,195,0.4) 68%, transparent 100%)',
+            }}
+          />
+        </>
+      )}
+
+      <div className="absolute top-0 right-0 bottom-0 w-[16px] bg-white/28 text-[#0A0A0A] flex flex-col items-center justify-between py-1.5 z-10">
         <span
           className="font-condensed-wrapped whitespace-nowrap text-[7.5px] font-extrabold tracking-tight uppercase"
           style={{ writingMode: 'vertical-rl' }}
@@ -817,24 +844,26 @@ const MiniTopCard: React.FC<{
         </span>
       </div>
 
-      <div className="flex h-full flex-col justify-between p-2 pr-5">
+      <div className="relative z-10 flex h-full flex-col justify-between p-2 pr-5">
         <div
-          className={`rounded-full overflow-hidden border border-white/70 ${
-            compact ? 'w-[54px] h-[54px]' : 'w-[68px] h-[68px]'
-          }`}
+          className={`rounded-full overflow-hidden ${
+            isSelf
+              ? 'border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.9)]'
+              : 'border border-white/70'
+          } ${compact ? 'w-[54px] h-[54px]' : 'w-[68px] h-[68px]'}`}
         >
           <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
         </div>
 
         <div>
           <div
-            className={`font-condensed-wrapped truncate font-extrabold leading-none ${
+            className={`font-condensed-wrapped truncate font-extrabold leading-none drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)] ${
               compact ? 'text-[13px]' : 'text-[15px]'
             }`}
           >
             {m.name}
           </div>
-          <div className="mt-1 border-t border-white/40 pt-1 flex items-center justify-between text-[8px] font-bold tabular-nums">
+          <div className="mt-1 border-t border-white/45 pt-1 flex items-center justify-between text-[8px] font-bold tabular-nums drop-shadow-[0_1px_3px_rgba(15,23,42,0.45)]">
             <span>{m.topPercent}</span>
             <span>#{m.rank}</span>
           </div>
