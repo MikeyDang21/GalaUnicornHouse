@@ -1,0 +1,803 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { MemberProfile } from '../../types';
+import { MemberPortrait } from '../MemberPortrait';
+import { UnicornMark } from '../UnicornMark';
+import { FoilPouchShader } from '../FoilPouchShader';
+import { ShaderInteraction } from '../ThermalShaderCanvas';
+import { playCardFlip, playFoilRustle, playSparkleChime } from '../../utils/soundEffects';
+
+interface Slide5FoilPackProps {
+  member: MemberProfile;
+  allMembers: MemberProfile[];
+  soundEnabled: boolean;
+  onShaderInteraction?: (interaction: ShaderInteraction) => void;
+}
+
+export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
+  member,
+  allMembers,
+  soundEnabled,
+  onShaderInteraction,
+}) => {
+  const [phase, setPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
+  const [viewMode, setViewMode] = useState<'rank' | 'top5'>('rank');
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [tearProgress, setTearProgress] = useState(0);
+  const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
+  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const packRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  // Shimmering holographic stardust particles circulating around the pack
+  const orbitParticles = useMemo(() => {
+    const colors = ['#CFFAFE', '#06B6D4', '#8B5CF6', '#FBBF24', '#FFFFFF'];
+    return Array.from({ length: 32 }, (_, i) => {
+      const angle = (i / 32) * Math.PI * 2;
+      const radiusX = 36 + (i % 4) * 6;
+      const radiusY = 38 + (i % 3) * 5;
+      return {
+        id: i,
+        x: 50 + Math.cos(angle) * radiusX,
+        y: 50 + Math.sin(angle) * radiusY,
+        dx: Math.cos(angle + 1.2) * 14,
+        dy: Math.sin(angle + 1.2) * 14,
+        size: i % 4 === 0 ? 4 : i % 2 === 0 ? 2.5 : 1.8,
+        color: colors[i % colors.length],
+        duration: 3.4 + (i % 5) * 0.65,
+        delay: (i % 7) * 0.3,
+      };
+    });
+  }, []);
+
+  // Holographic confetti pieces erupting when the top crimp tears off
+  const confettiBurst = useMemo(() => {
+    const colors = ['#CFFAFE', '#FDE68A', '#DDD6FE', '#FCE7F3', '#67E8F9', '#A7F3D0', '#FFFFFF'];
+    return Array.from({ length: 28 }, (_, i) => {
+      const angle = (i / 28) * Math.PI * 2 + (i % 3) * 0.15;
+      const dist = 120 + (i % 5) * 38;
+      return {
+        id: i,
+        tx: Math.cos(angle) * dist,
+        ty: Math.sin(angle) * dist - 40,
+        rot: (i % 2 === 0 ? 1 : -1) * (160 + (i % 4) * 75),
+        w: 7 + (i % 3) * 4,
+        h: 4 + (i % 2) * 4,
+        color: colors[i % colors.length],
+        isDiamond: i % 3 === 0,
+      };
+    });
+  }, []);
+
+  // Fine twinkling micro-glitter sparkles inside the revealed rank card
+  const cardGlitter = useMemo(() => {
+    return Array.from({ length: 64 }, (_, i) => {
+      const s1 = ((i * 71 + 19) % 100) / 100;
+      const s2 = ((i * 43 + 53) % 100) / 100;
+      return {
+        x: 6 + s1 * 80,
+        y: 22 + s2 * 74,
+        size: i % 5 === 0 ? 2.6 : i % 2 === 0 ? 1.8 : 1.2,
+        delay: (i % 8) * 0.28,
+        opacity: 0.32 + (i % 4) * 0.17,
+      };
+    });
+  }, []);
+
+  const top5Members = useMemo(() => {
+    const sorted = [...allMembers].sort((a, b) => a.rank - b.rank).slice(0, 5);
+    if (!sorted.some((m) => m.id === member.id) && sorted.length >= 5) {
+      sorted[4] = member;
+    }
+    return sorted;
+  }, [allMembers, member]);
+
+  const triggerOpen = () => {
+    if (phase !== 'sealed') return;
+    setPhase('ripping');
+    setTearProgress(1);
+    onShaderInteraction?.({ nx: 0, ny: 0, impulse: 1 });
+    playFoilRustle(soundEnabled);
+    setTimeout(() => {
+      playSparkleChime(soundEnabled);
+      setPhase('revealed');
+      setIsFlipped(false);
+      setTimeout(() => {
+        onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+      }, 650);
+    }, 560);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phase !== 'sealed') return;
+    e.stopPropagation();
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = packRef.current;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const nx = (px - 0.5) * 2;
+      const ny = (0.5 - py) * 2;
+      setGlare({
+        nx,
+        ny,
+        rx: ny * 9,
+        ry: nx * 11,
+      });
+      onShaderInteraction?.({
+        nx,
+        ny,
+        impulse: phase === 'ripping' ? 1 : 0,
+      });
+    }
+
+    if (phase === 'sealed' && dragStartRef.current) {
+      const dx = Math.abs(e.clientX - dragStartRef.current.x);
+      const dy = Math.abs(e.clientY - dragStartRef.current.y);
+      const dist = Math.max(dx, dy * 0.7);
+      const prog = Math.min(1, dist / 90);
+      setTearProgress(prog);
+      if (prog >= 0.65) {
+        dragStartRef.current = null;
+        triggerOpen();
+      }
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phase !== 'sealed') return;
+    e.stopPropagation();
+    if (dragStartRef.current) {
+      const dx = Math.abs(e.clientX - dragStartRef.current.x);
+      const dy = Math.abs(e.clientY - dragStartRef.current.y);
+      dragStartRef.current = null;
+      if (dx < 10 && dy < 10) {
+        triggerOpen();
+      } else if (tearProgress < 0.65) {
+        setTearProgress(0);
+      }
+    }
+  };
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const ry = (px - 0.5) * 16;
+    const rx = (0.5 - py) * 14;
+    setCardTilt({ rx, ry, gx: px * 100, gy: py * 100 });
+    onShaderInteraction?.({ nx: (px - 0.5) * 2, ny: (0.5 - py) * 2, impulse: 0 });
+  };
+
+  const handleCardFlip = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    playCardFlip(soundEnabled);
+    setIsFlipped((prev) => !prev);
+  };
+
+  const handleReset = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPhase('sealed');
+    setTearProgress(0);
+    setViewMode('rank');
+    setIsFlipped(false);
+  };
+
+  return (
+    <div
+      style={{
+        paddingTop: 'max(68px, calc(env(safe-area-inset-top) + 56px))',
+        paddingBottom: 'max(56px, calc(env(safe-area-inset-bottom) + 46px))',
+      }}
+      className="relative flex h-full w-full flex-col items-center justify-center px-5 select-none overflow-hidden"
+    >
+      {/* Circulating shimmering holographic stardust particles */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        {orbitParticles.map((p) => (
+          <motion.span
+            key={p.id}
+            animate={{
+              x: [0, p.dx, 0],
+              y: [0, p.dy, 0],
+              opacity: [0.25, 0.85, 0.25],
+              scale: [0.75, 1.3, 0.75],
+            }}
+            transition={{
+              duration: p.duration,
+              repeat: Infinity,
+              delay: p.delay,
+              ease: 'easeInOut',
+            }}
+            className="absolute rounded-full"
+            style={{
+              left: `${p.x}%`,
+              top: `${p.y}%`,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              backgroundColor: p.color,
+              boxShadow: `0 0 10px ${p.color}`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Holographic Confetti & Golden-Cyan Light Burst when pack rips open */}
+      {phase === 'ripping' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.3 }}
+            animate={{ opacity: [0, 1, 0], scale: [0.4, 2.2, 2.8] }}
+            transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
+            className="h-64 w-64 rounded-full blur-2xl"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(251,191,36,0.85) 35%, rgba(6,182,212,0.75) 68%, transparent 100%)',
+            }}
+          />
+          {confettiBurst.map((c) => (
+            <motion.span
+              key={c.id}
+              initial={{ x: 0, y: -60, scale: 0.4, rotate: 0, opacity: 1 }}
+              animate={{
+                x: c.tx,
+                y: c.ty,
+                scale: [0.6, 1.25, 0.2],
+                rotate: c.rot,
+                opacity: [1, 1, 0],
+              }}
+              transition={{ duration: 0.62, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute"
+              style={{
+                width: `${c.w}px`,
+                height: `${c.h}px`,
+                backgroundColor: c.color,
+                borderRadius: c.isDiamond ? '1px' : '2px',
+                transform: c.isDiamond ? 'rotate(45deg)' : undefined,
+                boxShadow: `0 0 12px ${c.color}`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <AnimatePresence mode="wait">
+        {phase !== 'revealed' ? (
+          <motion.div
+            key="foil-pack-stage"
+            initial={{ opacity: 0, scale: 0.92, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.86, y: 30 }}
+            transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 flex flex-col items-center"
+          >
+            {/* 3D Puffed Normal-Mapped Lagoon-Frozen Mylar Foil Pack */}
+            <motion.div
+              ref={packRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onTouchStart={(e) => {
+                if (phase === 'sealed') e.stopPropagation();
+              }}
+              onTouchEnd={(e) => {
+                if (phase === 'sealed') e.stopPropagation();
+              }}
+              onPointerLeave={() => {
+                setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
+                if (phase === 'sealed') setTearProgress(0);
+              }}
+              animate={{
+                rotateX: glare.rx,
+                rotateY: glare.ry,
+              }}
+              transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+              className="relative w-[300px] h-[426px] sm:w-[322px] sm:h-[456px] cursor-grab active:cursor-grabbing touch-none drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
+              style={{ transformStyle: 'preserve-3d' }}
+            >
+              {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
+              <motion.div
+                animate={
+                  phase === 'ripping'
+                    ? { y: -72, x: 28, rotate: -13, opacity: 0 }
+                    : { y: -tearProgress * 14, rotate: -tearProgress * 3.5, opacity: 1 }
+                }
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                className="relative z-20 h-[28px] w-full overflow-hidden border-b border-slate-900/20"
+              >
+                <FoilPouchShader mode="top-crimp" tiltX={glare.nx} tiltY={glare.ny} />
+
+                {/* Animated horizontal swipe shimmer guide across the top tear-strip */}
+                <motion.div
+                  aria-hidden="true"
+                  animate={{ x: ['-100%', '220%'] }}
+                  transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}
+                  className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-[-20deg]"
+                />
+                <div
+                  className="absolute bottom-0 left-0 h-[2px] bg-[#0A0A0A]/55 transition-all"
+                  style={{ width: `${Math.max(12, tearProgress * 100)}%` }}
+                />
+              </motion.div>
+
+              {/* Main Puffed Mylar Foil Body + Bottom Crimped Seam */}
+              <div className="relative z-10 h-[398px] sm:h-[428px] w-full overflow-hidden">
+                <FoilPouchShader
+                  mode="pouch-body"
+                  tiltX={glare.nx}
+                  tiltY={glare.ny}
+                  className="absolute inset-0"
+                />
+
+                {/* Right Edge Vertical Strip: Single Unbroken Column (whitespace-nowrap) */}
+                <div className="absolute top-5 right-2.5 bottom-10 flex flex-col items-center justify-start gap-2 text-[#0A0A0A] z-10 pointer-events-none">
+                  <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/45 shadow-md" />
+                  <div
+                    className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[28px] sm:text-[31px] leading-none font-black tracking-[-0.02em] uppercase"
+                    style={{ writingMode: 'vertical-rl' }}
+                  >
+                    2026 WRAPPED
+                  </div>
+                </div>
+
+                {/* Left Side: Ultra-Bold Condensed Black Stacked Flush-Left Typography */}
+                <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-9 pb-10 pr-16 text-[#0A0A0A] pointer-events-none">
+                  <div
+                    className="font-condensed-wrapped text-left text-[62px] sm:text-[66px] text-[#0A0A0A]"
+                    style={{
+                      fontWeight: 900,
+                      lineHeight: 0.96,
+                      letterSpacing: '-0.04em',
+                    }}
+                  >
+                    <div>Hạng</div>
+                    <div>Top 50</div>
+                    <div>Unicorn</div>
+                  </div>
+
+                  {/* Bottom Pack Metadata: BỘ THẺ & #1-50 */}
+                  <div className="flex items-end justify-between text-[#0A0A0A] pr-0.5">
+                    <span className="font-display-wrapped text-[15.5px] font-extrabold tracking-[-0.02em] uppercase">
+                      BỘ THẺ
+                    </span>
+                    <span className="font-display-wrapped tabular-nums text-[15.5px] font-extrabold tracking-[-0.02em]">
+                      #1-50
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Swipe Prompt Below Pack */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerOpen();
+              }}
+              className="mt-4 flex flex-col items-center text-center cursor-pointer focus:outline-none"
+            >
+              <span className="text-[15px] font-semibold tracking-[-0.01em] text-white/95">
+                Vuốt để khui ngay
+              </span>
+              <span className="mt-0.5 text-[14px] italic text-white/75">
+                *sột soạt*
+              </span>
+            </button>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="foil-pack-revealed"
+            initial={{ opacity: 0, y: 40, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 190, damping: 20 }}
+            className="relative z-10 flex h-full w-full flex-col items-center justify-center"
+          >
+            {viewMode === 'rank' ? (
+              <div className="flex flex-col items-center">
+                <p className="mb-3 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                  Thứ hạng 2026 của bạn
+                </p>
+
+                {/* 3D Interactive Perspective Container for Asymmetric Rank Card */}
+                <div
+                  ref={cardRef}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={() => {
+                    setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
+                    onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+                  }}
+                  className="perspective-1200 relative w-[292px] h-[412px] sm:w-[308px] sm:h-[432px]"
+                >
+                  <motion.div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={isFlipped ? 'Lật lại mặt trước thẻ thứ hạng' : 'Nhấn để xem dự án mặt sau thẻ'}
+                    onClick={handleCardFlip}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardFlip(e);
+                      }
+                    }}
+                    initial={{ y: 50, rotate: -3 }}
+                    animate={{
+                      y: 0,
+                      rotate: 0,
+                      rotateY: isFlipped ? 180 + cardTilt.ry : cardTilt.ry,
+                      rotateX: cardTilt.rx,
+                    }}
+                    transition={{
+                      y: { type: 'spring', stiffness: 180, damping: 18 },
+                      rotateY: { type: 'spring', stiffness: 185, damping: 20 },
+                      rotateX: { type: 'spring', stiffness: 220, damping: 24 },
+                    }}
+                    className="preserve-3d relative h-full w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A5F3FC]"
+                    style={{
+                      borderTopLeftRadius: '72px',
+                      borderTopRightRadius: '14px',
+                      borderBottomRightRadius: '14px',
+                      borderBottomLeftRadius: '14px',
+                    }}
+                  >
+                    {/* FRONT FACE: Iridescent Gold-Aqua to Deep Violet-Indigo Card */}
+                    <div
+                      className="backface-hidden absolute inset-0 overflow-hidden border border-white/30 shadow-[0_30px_76px_rgba(0,0,0,0.78)]"
+                      style={{
+                        borderTopLeftRadius: '72px',
+                        borderTopRightRadius: '14px',
+                        borderBottomRightRadius: '14px',
+                        borderBottomLeftRadius: '14px',
+                        background:
+                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                      }}
+                    >
+                      {/* Dynamic specular sheen */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-30 mix-blend-screen transition-opacity duration-150"
+                        style={{
+                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.52) 0%, rgba(167,243,208,0.18) 34%, transparent 66%)`,
+                        }}
+                      />
+
+                      {/* Animated micro-glitter sparkles inside card */}
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                        {cardGlitter.map((dot, idx) => (
+                          <motion.span
+                            key={idx}
+                            animate={{ opacity: [dot.opacity * 0.3, dot.opacity, dot.opacity * 0.3] }}
+                            transition={{
+                              duration: 2.1 + (idx % 4) * 0.45,
+                              repeat: Infinity,
+                              delay: dot.delay,
+                              ease: 'easeInOut',
+                            }}
+                            className="absolute rounded-full bg-white"
+                            style={{
+                              left: `${dot.x}%`,
+                              top: `${dot.y}%`,
+                              width: `${dot.size}px`,
+                              height: `${dot.size}px`,
+                              boxShadow: dot.size > 2 ? '0 0 6px rgba(255,255,255,0.9)' : 'none',
+                            }}
+                          />
+                        ))}
+                      </div>
+
+                      {/* Distinct Vertical Right-Side Strip: Single-Line 2026 WRAPPED */}
+                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/24 backdrop-blur-[2px] border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <div
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            style={{ writingMode: 'vertical-rl' }}
+                          >
+                            2026 WRAPPED
+                          </div>
+                        </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div
+                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          style={{ writingMode: 'vertical-rl' }}
+                        >
+                          TOP 50 UNICORN
+                        </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div
+                          className="text-[11px] font-extrabold tabular-nums"
+                          style={{ writingMode: 'vertical-rl' }}
+                        >
+                          #{member.rank} / 50
+                        </div>
+                      </div>
+
+                      {/* Card Inner Content */}
+                      <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-5 pb-5 text-white">
+                        {/* Large Circular Portrait with Crisp Metallic Rim */}
+                        <div className="relative w-[172px] h-[172px] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                          <MemberPortrait
+                            member={member}
+                            className="h-full w-full"
+                            roundedClass="rounded-full"
+                            alt={member.name}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="font-condensed-wrapped truncate text-[30px] leading-none font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]">
+                              {member.name}
+                            </h3>
+                            <span className="font-condensed-wrapped shrink-0 tabular-nums text-[22px] leading-none font-black text-[#FDE68A] drop-shadow">
+                              #{member.rank} / 50
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11.5px] font-semibold text-white/88 truncate">
+                            {member.role} · {member.department}
+                          </p>
+
+                          <div className="my-3 h-[1px] w-full bg-white/50" />
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                                TỔNG ĐIỂM
+                              </div>
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[24px] leading-none font-black text-white">
+                                {member.rankScore}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                                TOP % UNICORN
+                              </div>
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[24px] leading-none font-black text-white">
+                                {member.topPercent}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* BACK FACE (180° flip): Project Breakdown */}
+                    <div
+                      className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden border border-[#A7F3D0]/45 shadow-[0_30px_76px_rgba(0,0,0,0.8)]"
+                      style={{
+                        borderTopLeftRadius: '72px',
+                        borderTopRightRadius: '14px',
+                        borderBottomRightRadius: '14px',
+                        borderBottomLeftRadius: '14px',
+                        background:
+                          'linear-gradient(155deg, #1E1B4B 0%, #111122 55%, #312E81 100%)',
+                      }}
+                    >
+                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-[#A7F3D0]/15 border-l border-[#A7F3D0]/25 flex flex-col items-center justify-between py-4 text-[#A7F3D0]">
+                        <UnicornMark className="w-9 h-9 ring-1 ring-[#A7F3D0]/45" />
+                        <div
+                          className="font-condensed-wrapped whitespace-nowrap text-[16px] font-extrabold tracking-[-0.02em] uppercase"
+                          style={{ writingMode: 'vertical-rl' }}
+                        >
+                          2026 WRAPPED
+                        </div>
+                        <div
+                          className="text-[10px] font-extrabold tabular-nums"
+                          style={{ writingMode: 'vertical-rl' }}
+                        >
+                          #{member.rank} / 50
+                        </div>
+                      </div>
+
+                      <div className="flex h-full flex-col justify-between pr-[56px] pl-6 pt-8 pb-5 text-white">
+                        <div>
+                          <p className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#A7F3D0]">
+                            Dấu ấn dự án · #{member.rank} / 50
+                          </p>
+                          <h3 className="mt-1 font-condensed-wrapped text-[24px] leading-tight font-black text-white truncate">
+                            {member.name}
+                          </h3>
+
+                          <div className="mt-4 divide-y divide-white/15 border-t border-b border-white/15">
+                            {member.projects.slice(0, 5).map((proj, idx) => (
+                              <div key={proj.id || idx} className="py-2 flex items-baseline gap-2.5">
+                                <span className="tabular-nums text-[12px] font-extrabold text-[#FDE68A] shrink-0">
+                                  {idx + 1}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[13px] font-bold text-white leading-tight">
+                                    {proj.name}
+                                  </div>
+                                  <div className="truncate text-[10.5px] text-white/70">
+                                    {proj.role} · {proj.impact}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] font-bold text-[#A5B4FC]">
+                          <span>{member.personality.archetype}</span>
+                          <span>{member.daysTogether} ngày</span>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+
+                {/* Flip hint + Top 5 Showcase / Reset controls */}
+                <div className="mt-3.5 flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCardFlip}
+                    className="text-[12.5px] font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
+                  >
+                    {isFlipped ? 'Nhấn để lật mặt trước thẻ' : 'Nhấn thẻ để xem dự án mặt sau'}
+                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setViewMode('top5');
+                      }}
+                      className="min-h-[38px] rounded-lg bg-white/12 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                    >
+                      Xem Top 5 Bảng Vàng
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="min-h-[38px] px-3 py-1.5 text-[12.5px] font-semibold text-white/70 hover:text-white transition-colors cursor-pointer"
+                    >
+                      Khui lại
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* 2-over-3 Top 5 Mini-Card Showcase */
+              <div className="flex w-full max-w-[360px] flex-col items-center">
+                <h3 className="font-display-wrapped mb-3.5 text-[20px] font-extrabold text-[#A5B4FC]">
+                  Top 5 Unicorn 2026
+                </h3>
+
+                <div className="flex items-center justify-center gap-2.5 mb-2.5">
+                  {top5Members.slice(0, 2).map((m, idx) => (
+                    <MiniTopCard
+                      key={m.id}
+                      m={m}
+                      isSelf={m.id === member.id}
+                      tilt={idx === 0 ? -2.5 : 2.5}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-center gap-2">
+                  {top5Members.slice(2, 5).map((m, idx) => (
+                    <MiniTopCard
+                      key={m.id}
+                      m={m}
+                      isSelf={m.id === member.id}
+                      tilt={idx === 0 ? -1.5 : idx === 2 ? 1.5 : 0}
+                      compact
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-4 w-full max-w-[270px] space-y-1">
+                  {top5Members.map((m, idx) => (
+                    <div
+                      key={m.id}
+                      className={`flex items-center gap-3 text-[14px] font-bold ${
+                        m.id === member.id ? 'text-[#FDE68A]' : 'text-[#A5B4FC]'
+                      }`}
+                    >
+                      <span className="w-4 tabular-nums opacity-80">{idx + 1}</span>
+                      <span className="truncate flex-1">{m.name}</span>
+                      <span className="tabular-nums text-[12px] opacity-80">#{m.rank}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setViewMode('rank');
+                  }}
+                  className="mt-3 min-h-[40px] rounded-lg bg-white/12 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                >
+                  ← Quay lại thẻ #{member.rank} của bạn
+                </button>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+const MiniTopCard: React.FC<{
+  m: MemberProfile;
+  isSelf: boolean;
+  tilt: number;
+  compact?: boolean;
+}> = ({ m, isSelf, tilt, compact = false }) => {
+  const w = compact ? 'w-[100px] h-[136px]' : 'w-[122px] h-[162px]';
+  return (
+    <div
+      className={`relative overflow-hidden border shadow-lg ${w} ${
+        isSelf
+          ? 'border-[#FDE68A] bg-[#0B0B10] text-white'
+          : 'border-white/30 text-white'
+      }`}
+      style={{
+        transform: `rotate(${tilt}deg)`,
+        borderTopLeftRadius: compact ? '28px' : '34px',
+        borderTopRightRadius: '7px',
+        borderBottomRightRadius: '7px',
+        borderBottomLeftRadius: '7px',
+        background: isSelf
+          ? 'linear-gradient(155deg, #171522 0%, #09090D 100%)'
+          : 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
+      }}
+    >
+      <div
+        className={`absolute top-0 right-0 bottom-0 w-[16px] flex flex-col items-center justify-between py-1.5 ${
+          isSelf ? 'bg-[#FDE68A] text-[#0A0A0A]' : 'bg-white/25 text-[#0A0A0A]'
+        }`}
+      >
+        <span
+          className="font-condensed-wrapped whitespace-nowrap text-[7.5px] font-extrabold tracking-tight uppercase"
+          style={{ writingMode: 'vertical-rl' }}
+        >
+          2026 WRAPPED
+        </span>
+        <span
+          className="text-[7px] font-extrabold tabular-nums"
+          style={{ writingMode: 'vertical-rl' }}
+        >
+          #{m.rank}
+        </span>
+      </div>
+
+      <div className="flex h-full flex-col justify-between p-2 pr-5">
+        <div
+          className={`rounded-full overflow-hidden border border-white/70 ${
+            compact ? 'w-[54px] h-[54px]' : 'w-[68px] h-[68px]'
+          }`}
+        >
+          <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
+        </div>
+
+        <div>
+          <div
+            className={`font-condensed-wrapped truncate font-extrabold leading-none ${
+              compact ? 'text-[13px]' : 'text-[15px]'
+            }`}
+          >
+            {m.name}
+          </div>
+          <div className="mt-1 border-t border-white/40 pt-1 flex items-center justify-between text-[8px] font-bold tabular-nums">
+            <span>{m.topPercent}</span>
+            <span>#{m.rank}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

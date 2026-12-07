@@ -1,0 +1,101 @@
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { MemberProfile } from '../../types';
+
+interface Slide2DaysProps {
+  member: MemberProfile;
+}
+
+export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
+  const target = Math.max(1, member.daysTogether);
+  const [displayCount, setDisplayCount] = useState(0);
+  const [milestone, setMilestone] = useState('Khá ta');
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setDisplayCount(target);
+      setMilestone('Đỉnh nóc kịch trần');
+      return;
+    }
+
+    setDisplayCount(0);
+    setMilestone('Khá ta');
+
+    const duration = 1550;
+    const start = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / duration);
+      // Fast easeOutExpo curve
+      const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+      const current = Math.round(eased * target);
+      setDisplayCount(current);
+
+      if (progress < 0.34) {
+        setMilestone('Khá ta');
+      } else if (progress < 0.78) {
+        setMilestone('Hay lắm');
+      } else {
+        setMilestone('Đỉnh nóc kịch trần');
+      }
+
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, member.id]);
+
+  return (
+    <div className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center">
+      {/* Morphing milestone label */}
+      <div className="mb-3 h-7 flex items-center justify-center">
+        <AnimatePresence mode="wait">
+          <motion.span
+            key={milestone}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="text-[18px] font-bold tracking-[-0.02em] text-[#A5B4FC]"
+          >
+            {milestone}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+
+      {/* Giant 96px condensed numeral with outer periwinkle-lavender glow */}
+      <motion.div
+        initial={{ scale: 0.88, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="font-display-wrapped glow-lavender tabular-nums text-[96px] leading-[0.95] font-extrabold tracking-[-0.045em] text-[#A5B4FC] select-none"
+      >
+        {displayCount}
+      </motion.div>
+
+      <motion.p
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.2 }}
+        className="mt-3 text-[20px] font-extrabold tracking-[-0.025em] text-[#A5B4FC] glow-lavender"
+      >
+        ngày đồng hành cùng Unicorn
+      </motion.p>
+
+      <motion.p
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, delay: 0.45 }}
+        className="mt-5 max-w-[290px] text-[14px] font-medium leading-[1.45] text-[#A5B4FC]/85 text-balance"
+      >
+        {member.daysSubline}
+      </motion.p>
+    </div>
+  );
+};

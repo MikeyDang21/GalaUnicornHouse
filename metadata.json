@@ -1,0 +1,6 @@
+{
+  "name": "UNICORN WRAPPED 2026",
+  "description": "Trải nghiệm tổng kết năm 2026 tương tác dành riêng cho thành viên Unicorn — đồ họa sóng nhiệt 60fps, thẻ 3D holographic và poster recap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
