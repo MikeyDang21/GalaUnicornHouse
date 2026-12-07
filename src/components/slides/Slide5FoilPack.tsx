@@ -423,7 +423,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                   }}
-                  className="perspective-1200 relative w-[clamp(246px,36.5dvh,302px)] h-[clamp(336px,49.5dvh,416px)]"
+                  className="perspective-1200 relative w-[clamp(260px,38dvh,314px)] h-[clamp(348px,51.5dvh,432px)]"
                 >
                   <motion.div
                     role="button"
@@ -458,6 +458,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   >
                     {/* FRONT FACE: Iridescent Gold-Aqua to Deep Violet-Indigo Card */}
                     <div
+                      aria-hidden={isFlipped}
                       className="backface-hidden absolute inset-0 overflow-hidden border border-white/30 shadow-[0_30px_76px_rgba(0,0,0,0.78)]"
                       style={{
                         borderTopLeftRadius: '72px',
@@ -466,6 +467,13 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         borderBottomLeftRadius: '14px',
                         background:
                           'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                        opacity: isFlipped ? 0 : 1,
+                        visibility: isFlipped ? 'hidden' : 'visible',
+                        pointerEvents: isFlipped ? 'none' : 'auto',
+                        zIndex: isFlipped ? 1 : 2,
+                        transition: isFlipped
+                          ? 'opacity 90ms ease, visibility 0ms linear 90ms'
+                          : 'opacity 140ms ease 90ms, visibility 0ms linear 90ms',
                       }}
                     >
                       {/* Dynamic specular sheen */}
@@ -502,7 +510,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
 
                       {/* Distinct Vertical Right-Side Strip: Single-Line 2026 WRAPPED */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/24 backdrop-blur-[2px] border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
                         <div className="flex flex-col items-center gap-1.5">
                           <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
@@ -529,9 +537,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
 
                       {/* Card Inner Content */}
-                      <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-5 pb-5 text-white">
+                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4.5 pt-4.5 pb-4.5 text-white">
                         {/* Large Circular Portrait with Crisp Metallic Rim */}
-                        <div className="relative w-[clamp(124px,19dvh,168px)] h-[clamp(124px,19dvh,168px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                        <div className="relative w-[clamp(108px,16dvh,148px)] h-[clamp(108px,16dvh,148px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
                             member={member}
                             className="h-full w-full"
@@ -541,26 +549,28 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
 
                         <div>
-                          <div className="flex items-baseline justify-between gap-2">
-                            <h3 className="font-condensed-wrapped truncate text-[30px] leading-none font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]">
-                              {member.name}
-                            </h3>
-                            <span className="font-condensed-wrapped shrink-0 tabular-nums text-[22px] leading-none font-black text-[#FDE68A] drop-shadow">
-                              #{member.rank} / 50
-                            </span>
+                          {/* Rank pill stacked cleanly above full name so name gets 100% width without ellipsis */}
+                          <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/35 px-2 py-0.5 text-[12px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                            #{member.rank} / 50
                           </div>
-                          <p className="mt-1 text-[11.5px] font-semibold text-white/88 truncate">
+                          <h3
+                            className="font-condensed-wrapped font-black text-white leading-[1.05] break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                            style={{ fontSize: 'clamp(1.25rem, 5.5vw, 1.75rem)' }}
+                          >
+                            {member.name}
+                          </h3>
+                          <p className="mt-1 text-[11.5px] leading-[1.3] font-semibold text-white/90 line-clamp-2">
                             {member.role} · {member.department}
                           </p>
 
-                          <div className="my-3 h-[1px] w-full bg-white/50" />
+                          <div className="my-2.5 h-[1px] w-full bg-white/50" />
 
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 TỔNG ĐIỂM
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[24px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-black text-white">
                                 {member.rankScore}
                               </div>
                             </div>
@@ -568,7 +578,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                               <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 TOP % UNICORN
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[24px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-black text-white">
                                 {member.topPercent}
                               </div>
                             </div>
@@ -577,54 +587,81 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
                     </div>
 
-                    {/* BACK FACE (180° flip): Project Breakdown */}
+                    {/* BACK FACE (180° flip): Same luminous gradient as front face with high-contrast text */}
                     <div
-                      className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden border border-[#A7F3D0]/45 shadow-[0_30px_76px_rgba(0,0,0,0.8)]"
+                      aria-hidden={!isFlipped}
+                      className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden border border-white/30 shadow-[0_30px_76px_rgba(0,0,0,0.78)]"
                       style={{
                         borderTopLeftRadius: '72px',
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
                         background:
-                          'linear-gradient(155deg, #1E1B4B 0%, #111122 55%, #312E81 100%)',
+                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                        opacity: isFlipped ? 1 : 0,
+                        visibility: isFlipped ? 'visible' : 'hidden',
+                        pointerEvents: isFlipped ? 'auto' : 'none',
+                        zIndex: isFlipped ? 2 : 1,
+                        transition: isFlipped
+                          ? 'opacity 140ms ease 90ms, visibility 0ms linear 90ms'
+                          : 'opacity 90ms ease, visibility 0ms linear 90ms',
                       }}
                     >
-                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-[#A7F3D0]/15 border-l border-[#A7F3D0]/25 flex flex-col items-center justify-between py-4 text-[#A7F3D0]">
-                        <UnicornMark className="w-9 h-9 ring-1 ring-[#A7F3D0]/45" />
+                      {/* Mirrored specular sheen */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-30 mix-blend-screen transition-opacity duration-150"
+                        style={{
+                          background: `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.52) 0%, rgba(167,243,208,0.18) 34%, transparent 66%)`,
+                        }}
+                      />
+
+                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <div
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            style={{ writingMode: 'vertical-rl' }}
+                          >
+                            2026 WRAPPED
+                          </div>
+                        </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="font-condensed-wrapped whitespace-nowrap text-[16px] font-extrabold tracking-[-0.02em] uppercase"
+                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          2026 WRAPPED
+                          TOP 50 UNICORN
                         </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[10px] font-extrabold tabular-nums"
+                          className="text-[11px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           #{member.rank} / 50
                         </div>
                       </div>
 
-                      <div className="flex h-full flex-col justify-between pr-[56px] pl-6 pt-8 pb-5 text-white">
+                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4.5 pt-6 pb-4.5">
                         <div>
-                          <p className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#A7F3D0]">
+                          <p className="text-[10.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
                             Dấu ấn dự án · #{member.rank} / 50
                           </p>
-                          <h3 className="mt-1 font-condensed-wrapped text-[24px] leading-tight font-black text-white truncate">
+                          <h3 className="mt-0.5 font-condensed-wrapped text-[23px] leading-[1.08] font-black text-[#0F172A] break-words line-clamp-2">
                             {member.name}
                           </h3>
 
-                          <div className="mt-4 divide-y divide-white/15 border-t border-b border-white/15">
+                          <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3 py-0.5 backdrop-blur-md">
                             {member.projects.slice(0, 5).map((proj, idx) => (
-                              <div key={proj.id || idx} className="py-2 flex items-baseline gap-2.5">
+                              <div key={proj.id || idx} className="py-1.5 flex items-baseline gap-2">
                                 <span className="tabular-nums text-[12px] font-extrabold text-[#FDE68A] shrink-0">
                                   {idx + 1}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[13px] font-bold text-white leading-tight">
+                                  <div className="truncate text-[12.5px] font-bold text-white leading-tight">
                                     {proj.name}
                                   </div>
-                                  <div className="truncate text-[10.5px] text-white/70">
+                                  <div className="truncate text-[10px] text-white/80">
                                     {proj.role} · {proj.impact}
                                   </div>
                                 </div>
@@ -633,9 +670,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] font-bold text-[#A5B4FC]">
-                          <span>{member.personality.archetype}</span>
-                          <span>{member.daysTogether} ngày</span>
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
+                          <span className="truncate">{member.personality.archetype}</span>
+                          <span className="shrink-0 text-white">{member.daysTogether} ngày</span>
                         </div>
                       </div>
                     </div>

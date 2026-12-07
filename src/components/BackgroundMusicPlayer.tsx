@@ -9,7 +9,7 @@ import {
 import { unlockAudioContext } from '../utils/soundEffects';
 
 export const WRAPPED_YT_VIDEO_ID = 'xNh7ZPUcTVo';
-const TARGET_YT_VOLUME = 75;
+const TARGET_YT_VOLUME = 85;
 
 export interface MusicPlayerHandle {
   playWithFadeIn: () => void;
@@ -21,6 +21,7 @@ export interface MusicPlayerHandle {
 interface BackgroundMusicPlayerProps {
   isStoryActive: boolean;
   soundEnabled: boolean;
+  onPlaybackStateChange?: (isPlaying: boolean) => void;
 }
 
 interface YTPlayerInstance {
@@ -48,10 +49,12 @@ declare global {
         }
       ) => YTPlayerInstance;
       PlayerState?: {
+        UNSTARTED?: number;
         ENDED: number;
         PLAYING: number;
         PAUSED: number;
         BUFFERING: number;
+        CUED?: number;
       };
     };
     onYouTubeIframeAPIReady?: () => void;
@@ -59,13 +62,15 @@ declare global {
 }
 
 export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMusicPlayerProps>(
-  ({ isStoryActive, soundEnabled }, ref) => {
+  ({ isStoryActive, soundEnabled, onPlaybackStateChange }, ref) => {
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
     const ytReadyRef = useRef(false);
-    const fadeTimerRef = useRef<number | null>(null);
     const activeRef = useRef(isStoryActive);
     const soundRef = useRef(soundEnabled);
+    const gestureStartedRef = useRef(false);
+    const isActuallyPlayingRef = useRef(false);
+    const onPlaybackStateChangeRef = useRef(onPlaybackStateChange);
 
     useEffect(() => {
       activeRef.current = isStoryActive;
@@ -74,6 +79,16 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     useEffect(() => {
       soundRef.current = soundEnabled;
     }, [soundEnabled]);
+
+    useEffect(() => {
+      onPlaybackStateChangeRef.current = onPlaybackStateChange;
+    }, [onPlaybackStateChange]);
+
+    const notifyPlaying = useCallback((playing: boolean) => {
+      if (isActuallyPlayingRef.current === playing) return;
+      isActuallyPlayingRef.current = playing;
+      onPlaybackStateChangeRef.current?.(playing);
+    }, []);
 
     const postYTCommand = useCallback((func: string, args: unknown[] = []) => {
       const win = iframeRef.current?.contentWindow;
@@ -88,43 +103,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
       }
     }, []);
 
-    const clearFadeTimer = useCallback(() => {
-      if (fadeTimerRef.current !== null) {
-        window.clearInterval(fadeTimerRef.current);
-        fadeTimerRef.current = null;
-      }
-    }, []);
-
-    const fadeVolumeIn = useCallback(() => {
-      clearFadeTimer();
-      let vol = 0;
-      const stepMs = 70;
-      const steps = 20; // ~1.4s smooth fade-in from 0 to 75%
-      const increment = TARGET_YT_VOLUME / steps;
-
-      if (ytPlayerRef.current && ytReadyRef.current) {
-        ytPlayerRef.current.setVolume(0);
-      }
-      postYTCommand('setVolume', [0]);
-
-      fadeTimerRef.current = window.setInterval(() => {
-        if (!activeRef.current || !soundRef.current) {
-          clearFadeTimer();
-          return;
-        }
-        vol = Math.min(TARGET_YT_VOLUME, vol + increment);
-        const rounded = Math.round(vol);
-        if (ytPlayerRef.current && ytReadyRef.current) {
-          ytPlayerRef.current.setVolume(rounded);
-        }
-        postYTCommand('setVolume', [rounded]);
-
-        if (vol >= TARGET_YT_VOLUME) {
-          clearFadeTimer();
-        }
-      }, stepMs);
-    }, [clearFadeTimer, postYTCommand]);
-
     const startPlayback = useCallback(
       (resetFromStart: boolean) => {
         unlockAudioContext();
@@ -135,37 +113,39 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
               ytPlayerRef.current.seekTo(0, true);
             }
             ytPlayerRef.current.unMute();
-            ytPlayerRef.current.setVolume(0);
+            ytPlayerRef.current.setVolume(TARGET_YT_VOLUME);
             ytPlayerRef.current.playVideo();
+            return;
           } catch {
-            // fallback to postMessage
+            // Fall through to direct postMessage commands
           }
         }
+
         if (resetFromStart) {
           postYTCommand('seekTo', [0, true]);
         }
         postYTCommand('unMute');
-        postYTCommand('setVolume', [0]);
+        postYTCommand('setVolume', [TARGET_YT_VOLUME]);
         postYTCommand('playVideo');
-        fadeVolumeIn();
       },
-      [fadeVolumeIn, postYTCommand]
+      [postYTCommand]
     );
 
     const pauseAndMute = useCallback(() => {
-      clearFadeTimer();
+      notifyPlaying(false);
 
       if (ytPlayerRef.current && ytReadyRef.current) {
         try {
           ytPlayerRef.current.mute();
           ytPlayerRef.current.pauseVideo();
+          return;
         } catch {
-          // ignore
+          // Fall through to postMessage
         }
       }
       postYTCommand('mute');
       postYTCommand('pauseVideo');
-    }, [clearFadeTimer, postYTCommand]);
+    }, [notifyPlaying, postYTCommand]);
 
     useImperativeHandle(
       ref,
@@ -173,20 +153,24 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
         playWithFadeIn: () => {
           activeRef.current = true;
           soundRef.current = true;
+          gestureStartedRef.current = true;
           startPlayback(true);
         },
         unmuteAndPlay: () => {
           soundRef.current = true;
           if (activeRef.current) {
+            gestureStartedRef.current = true;
             startPlayback(false);
           }
         },
         muteAndPause: () => {
           soundRef.current = false;
+          gestureStartedRef.current = false;
           pauseAndMute();
         },
         stop: () => {
           activeRef.current = false;
+          gestureStartedRef.current = false;
           pauseAndMute();
         },
       }),
@@ -195,18 +179,19 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
 
     // Sync state changes (e.g. direct deep link /?member=... into story)
     useEffect(() => {
-      if (!isStoryActive) {
+      if (!isStoryActive || !soundEnabled) {
+        gestureStartedRef.current = false;
         pauseAndMute();
         return;
       }
-      if (soundEnabled) {
-        startPlayback(false);
-      } else {
-        pauseAndMute();
+      if (gestureStartedRef.current) {
+        gestureStartedRef.current = false;
+        return;
       }
+      startPlayback(false);
     }, [isStoryActive, soundEnabled, pauseAndMute, startPlayback]);
 
-    // Load YouTube IFrame Player API once and attach to the hidden 1x1 iframe
+    // Load YouTube IFrame Player API once and attach to the hidden 2x2 iframe
     useEffect(() => {
       if (typeof window === 'undefined') return;
 
@@ -219,20 +204,40 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
                 ytReadyRef.current = true;
                 if (activeRef.current && soundRef.current) {
                   e.target.unMute();
-                  e.target.setVolume(0);
+                  e.target.setVolume(TARGET_YT_VOLUME);
                   e.target.playVideo();
-                  fadeVolumeIn();
                 } else {
                   e.target.mute();
                   e.target.pauseVideo();
+                  notifyPlaying(false);
                 }
               },
               onStateChange: (e) => {
+                const PLAYING = window.YT?.PlayerState?.PLAYING ?? 1;
+                const PAUSED = window.YT?.PlayerState?.PAUSED ?? 2;
                 const ENDED = window.YT?.PlayerState?.ENDED ?? 0;
-                if (e.data === ENDED && activeRef.current && soundRef.current) {
-                  e.target.seekTo(0, true);
-                  e.target.playVideo();
+                const CUED = window.YT?.PlayerState?.CUED ?? 5;
+                const UNSTARTED = window.YT?.PlayerState?.UNSTARTED ?? -1;
+
+                if (e.data === PLAYING) {
+                  notifyPlaying(Boolean(activeRef.current && soundRef.current));
+                  return;
                 }
+                if (e.data === ENDED) {
+                  if (activeRef.current && soundRef.current) {
+                    e.target.seekTo(0, true);
+                    e.target.playVideo();
+                  } else {
+                    notifyPlaying(false);
+                  }
+                  return;
+                }
+                if (e.data === PAUSED || e.data === CUED || e.data === UNSTARTED) {
+                  notifyPlaying(false);
+                }
+              },
+              onError: () => {
+                notifyPlaying(false);
               },
             },
           });
@@ -260,7 +265,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
       }
 
       return () => {
-        clearFadeTimer();
         try {
           ytPlayerRef.current?.destroy();
         } catch {
@@ -269,7 +273,7 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
         ytPlayerRef.current = null;
         ytReadyRef.current = false;
       };
-    }, [clearFadeTimer, fadeVolumeIn]);
+    }, [notifyPlaying]);
 
     const embedSrc = useMemo(() => {
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -296,12 +300,12 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
         ref={iframeRef}
         title="2026 Spotify Wrapped Theme Music"
         src={embedSrc}
-        width={1}
-        height={1}
-        allow="autoplay; encrypted-media"
+        width={2}
+        height={2}
+        allow="autoplay; encrypted-media; picture-in-picture"
         tabIndex={-1}
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 left-0 h-[1px] w-[1px] opacity-0 border-0"
+        className="pointer-events-none fixed bottom-0 left-0 h-[2px] w-[2px] opacity-[0.001] border-0"
       />
     );
   }

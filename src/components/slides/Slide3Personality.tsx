@@ -163,7 +163,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         ref={cardRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="perspective-1200 relative z-10 w-[clamp(246px,37dvh,306px)] h-[clamp(348px,52.5dvh,436px)]"
+        className="perspective-1200 relative z-10 w-[clamp(260px,38dvh,314px)] h-[clamp(352px,52.5dvh,436px)]"
       >
         <motion.div
           role="button"
@@ -200,6 +200,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         >
           {/* FRONT FACE */}
           <div
+            aria-hidden={isFlipped}
             className="backface-hidden absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.7)] border border-white/25"
             style={{
               borderTopLeftRadius: '72px',
@@ -208,6 +209,13 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               borderBottomLeftRadius: '12px',
               background:
                 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 24%, #818CF8 56%, #4F46E5 82%, #312E81 100%)',
+              opacity: isFlipped ? 0 : 1,
+              visibility: isFlipped ? 'hidden' : 'visible',
+              pointerEvents: isFlipped ? 'none' : 'auto',
+              zIndex: isFlipped ? 1 : 2,
+              transition: isFlipped
+                ? 'opacity 90ms ease, visibility 0ms linear 90ms'
+                : 'opacity 140ms ease 90ms, visibility 0ms linear 90ms',
             }}
           >
             {/* Dynamic pointer specular shimmer */}
@@ -244,7 +252,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             </div>
 
             {/* Right vertical strip: 2026 WRAPPED + role strip */}
-            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/24 backdrop-blur-[2px] border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
               <div className="flex flex-col items-center gap-1.5">
                 <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                 <div
@@ -325,6 +333,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
 
           {/* BACK FACE (180 deg) — same luminous gradient as front face with tuned high-contrast ink */}
           <div
+            aria-hidden={!isFlipped}
             className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.7)] border border-white/25"
             style={{
               borderTopLeftRadius: '72px',
@@ -333,6 +342,13 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               borderBottomLeftRadius: '12px',
               background:
                 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 24%, #818CF8 56%, #4F46E5 82%, #312E81 100%)',
+              opacity: isFlipped ? 1 : 0,
+              visibility: isFlipped ? 'visible' : 'hidden',
+              pointerEvents: isFlipped ? 'auto' : 'none',
+              zIndex: isFlipped ? 2 : 1,
+              transition: isFlipped
+                ? 'opacity 140ms ease 90ms, visibility 0ms linear 90ms'
+                : 'opacity 90ms ease, visibility 0ms linear 90ms',
             }}
           >
             {/* Dynamic pointer specular shimmer */}
@@ -345,7 +361,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             />
 
             {/* Right strip mirrored from front face */}
-            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/24 backdrop-blur-[2px] border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
               <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
               <div
                 className="font-syne-wrapped text-[12px] font-extrabold tracking-[0.06em] uppercase"
@@ -361,7 +377,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               </div>
             </div>
 
-            <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-7 pb-5">
+            <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4 pt-7 pb-5">
               <div>
                 <p className="text-[10.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
                   Hồ sơ năng lực · {member.name}
@@ -371,11 +387,11 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 </h3>
 
                 {/* Frosted dark-slate glass card keeping all 3 Unicorn traits razor-sharp */}
-                <div className="mt-4 space-y-3 rounded-2xl border border-white/25 bg-[#0F172A]/45 p-3 backdrop-blur-[6px]">
+                <div className="mt-4 space-y-3 rounded-2xl border border-white/25 bg-[#0F172A]/60 p-2.5 sm:p-3 backdrop-blur-md">
                   {member.personality.backTraits.slice(0, 3).map((trait, idx) => (
                     <div key={`${trait.label}-${idx}`}>
-                      <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-white">
-                        <span className="truncate">{trait.label}</span>
+                      <div className="flex items-center justify-between gap-1.5 text-[11.5px] sm:text-[13px] leading-tight font-bold text-white">
+                        <span>{trait.label}</span>
                         <span className="shrink-0 tabular-nums font-extrabold text-[#FDE68A]">
                           {trait.score}/100
                         </span>

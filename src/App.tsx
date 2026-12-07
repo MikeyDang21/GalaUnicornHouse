@@ -76,6 +76,7 @@ export default function App() {
     impulse: 0,
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const musicRef = useRef<MusicPlayerHandle | null>(null);
 
@@ -133,8 +134,8 @@ export default function App() {
     members.find((m) => m.id === activeMemberId) || members[0];
 
   const handleSelectMember = useCallback((m: MemberProfile) => {
-    setSoundEnabled(true);
     musicRef.current?.playWithFadeIn();
+    setSoundEnabled(true);
     setActiveMemberId(m.id);
     setThermalVariant('intro');
     setShowIntroSting(true);
@@ -144,6 +145,7 @@ export default function App() {
 
   const handleExitStory = useCallback(() => {
     musicRef.current?.stop();
+    setIsMusicPlaying(false);
     setShowIntroSting(false);
     setActiveMemberId('');
     setRoute('home');
@@ -154,8 +156,8 @@ export default function App() {
   const handlePlayDemo = useCallback(() => {
     const demoMember = members[0];
     if (!demoMember) return;
-    setSoundEnabled(true);
     musicRef.current?.playWithFadeIn();
+    setSoundEnabled(true);
     setActiveMemberId(demoMember.id);
     setThermalVariant('intro');
     setShowIntroSting(true);
@@ -164,16 +166,16 @@ export default function App() {
   }, [members]);
 
   const handleToggleSound = useCallback(() => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        musicRef.current?.unmuteAndPlay();
-      } else {
-        musicRef.current?.muteAndPause();
-      }
-      return next;
-    });
-  }, []);
+    const currentlyPlaying = soundEnabled && isMusicPlaying;
+    if (currentlyPlaying) {
+      musicRef.current?.muteAndPause();
+      setSoundEnabled(false);
+      setIsMusicPlaying(false);
+    } else {
+      musicRef.current?.unmuteAndPlay();
+      setSoundEnabled(true);
+    }
+  }, [isMusicPlaying, soundEnabled]);
 
   const handleUpsertMember = useCallback(
     async (
@@ -370,11 +372,12 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="relative min-h-[100dvh] w-full bg-[#141414] text-white overflow-x-hidden">
-        {/* Persistent Hidden 1x1 YouTube Background Music Player (2026 Spotify Wrapped Theme) */}
+        {/* Persistent Hidden 2x2 YouTube Background Music Player (2026 Spotify Wrapped Theme) */}
         <BackgroundMusicPlayer
           ref={musicRef}
           isStoryActive={route === 'story'}
           soundEnabled={soundEnabled}
+          onPlaybackStateChange={setIsMusicPlaying}
         />
 
         {/* Persistent 60fps Topographic Thermal Camera Wave Shader */}
@@ -405,6 +408,7 @@ export default function App() {
             member={activeMember}
             allMembers={members}
             soundEnabled={soundEnabled}
+            isMusicPlaying={soundEnabled && isMusicPlaying}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onVariantChange={setThermalVariant}

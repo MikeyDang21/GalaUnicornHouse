@@ -23,6 +23,7 @@ interface StoryStageProps {
   member: MemberProfile;
   allMembers: MemberProfile[];
   soundEnabled: boolean;
+  isMusicPlaying?: boolean;
   onToggleSound: () => void;
   onExit: () => void;
   onVariantChange: (variant: ThermalVariant) => void;
@@ -66,11 +67,13 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   member,
   allMembers,
   soundEnabled,
+  isMusicPlaying,
   onToggleSound,
   onExit,
   onVariantChange,
   onShaderInteraction,
 }) => {
+  const waveActive = isMusicPlaying ?? soundEnabled;
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [shareInitialPayload, setShareInitialPayload] =
@@ -288,10 +291,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             <button
               type="button"
               onClick={onToggleSound}
-              aria-label={soundEnabled ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
+              aria-label={waveActive ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
             >
-              <MusicWaveIcon active={soundEnabled} />
+              <MusicWaveIcon active={waveActive} />
             </button>
           </div>
         </div>
