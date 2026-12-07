@@ -119,6 +119,14 @@ export function applyFilmGrainToCanvas(
  * using the live undulating ThermalShaderCanvas backdrop + balanced two-column coral-pink layout.
  */
 export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // continue with available fonts
+    }
+  }
+
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -262,10 +270,10 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   let projCursorY = gridTopY + 62;
   projects.forEach((p, i) => {
     ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = 'rgba(252, 165, 165, 0.82)';
+    ctx.fillStyle = 'rgba(252, 165, 165, 0.80)';
     ctx.fillText(`${i + 1}`, colLeftX, projCursorY);
 
-    ctx.fillStyle = coral;
+    ctx.fillStyle = '#FFFFFF';
     const pLines = wrapLines(ctx, p.name, colW - 44, 2);
     pLines.forEach((line, li) => {
       ctx.fillText(line, colLeftX + 40, projCursorY + li * 36);
@@ -278,7 +286,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Tính Cách & Chỉ Số', colRightX, gridTopY);
 
-  ctx.fillStyle = coral;
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
   const archLines = wrapLines(ctx, member.personality.archetype, colW, 2);
   archLines.forEach((line, idx) => {
@@ -286,7 +294,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   });
 
   const tagStartY = gridTopY + 62 + archLines.length * 46 + 18;
-  ctx.fillStyle = 'rgba(252, 165, 165, 0.84)';
+  ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
   ctx.font = '500 25px "Plus Jakarta Sans", sans-serif';
   const tagLines = wrapLines(ctx, member.personality.tagline, colW, 3);
   tagLines.forEach((line, idx) => {
@@ -302,12 +310,12 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.lineTo(colRightX + colW, scoreTopY);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(252, 165, 165, 0.84)';
+  ctx.fillStyle = 'rgba(252, 165, 165, 0.80)';
   ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('ĐIỂM', colRightX, scoreTopY + 46);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = coral;
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(member.personality.energyScoreValue, colRightX + colW, scoreTopY + 48);
   ctx.textAlign = 'left';
@@ -326,14 +334,15 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillText('Số Ngày Đồng Hành', colLeftX, kpiTopY + 56);
   ctx.fillText('Thứ Hạng Unicorn', colRightX, kpiTopY + 56);
 
-  ctx.fillStyle = coral;
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 72px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(`${member.daysTogether}`, colLeftX, kpiTopY + 138);
 
+  ctx.fillStyle = coral;
   const rankNumText = `#${member.rank} `;
   ctx.fillText(rankNumText, colRightX, kpiTopY + 138);
   const rankW = ctx.measureText(rankNumText).width;
-  ctx.fillStyle = 'rgba(252, 165, 165, 0.8)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
   ctx.font = '700 38px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('/ 50', colRightX + rankW, kpiTopY + 138);
 

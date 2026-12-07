@@ -68,19 +68,20 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="text-[18px] font-bold tracking-[-0.02em] text-[#A5B4FC]"
+            className="text-[18px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
           >
             {milestone}
           </motion.span>
         </AnimatePresence>
       </div>
 
-      {/* Giant condensed numeral with outer periwinkle-lavender glow */}
+      {/* Giant condensed numeral with luminous lavender-white gradient */}
       <motion.div
         initial={{ scale: 0.88, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lavender tabular-nums text-[clamp(72px,11.5dvh,96px)] leading-[0.95] font-extrabold tracking-[-0.045em] text-[#A5B4FC] select-none"
+        className="font-display-wrapped bg-gradient-to-b from-[#FFFFFF] to-[#A5B4FC] bg-clip-text py-1 tabular-nums text-[clamp(72px,11.5dvh,96px)] leading-[1.02] font-extrabold tracking-[-0.045em] text-transparent select-none"
+        style={{ filter: 'drop-shadow(0 0 28px rgba(165, 180, 252, 0.45))' }}
       >
         {displayCount}
       </motion.div>
@@ -91,7 +92,13 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
         transition={{ duration: 0.5, delay: 0.2 }}
         className="mt-3 text-[20px] font-extrabold tracking-[-0.025em] text-[#A5B4FC] glow-lavender"
       >
-        ngày đồng hành cùng Unicorn
+        ngày đồng hành cùng{' '}
+        <span
+          className="text-[#FF79C6]"
+          style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.55)' }}
+        >
+          Unicorn
+        </span>
       </motion.p>
 
       <motion.p

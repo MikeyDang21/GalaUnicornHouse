@@ -22,9 +22,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-[#D9F99D] drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[23px]"
+        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[23px]"
       >
-        Dự án bạn đã góp sức nhiều nhất
+        Dự án bạn đã <span className="text-[#D9F99D]">góp sức nhiều nhất</span>
       </motion.h2>
 
       {/* Editorial 1..5 list with crisp 1px horizontal dividers */}

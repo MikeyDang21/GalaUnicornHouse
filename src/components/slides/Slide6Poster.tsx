@@ -96,7 +96,7 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
         </div>
       </motion.div>
 
-      {/* Bottom Half: Symmetrical 2-Column Coral-Pink (#FCA5A5) Editorial Summary */}
+      {/* Bottom Half: Symmetrical 2-Column Coral-Pink & Crisp White Editorial Summary */}
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
@@ -116,10 +116,10 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
                   key={p.id || idx}
                   className="flex items-baseline gap-1.5 text-[12.5px] font-extrabold leading-[1.34] tracking-[-0.02em]"
                 >
-                  <span className="tabular-nums opacity-80 shrink-0 w-3">
+                  <span className="tabular-nums text-[#FCA5A5]/80 shrink-0 w-3">
                     {idx + 1}
                   </span>
-                  <span className="truncate leading-[1.34]">{p.name}</span>
+                  <span className="truncate leading-[1.34] text-white">{p.name}</span>
                 </li>
               ))}
             </ol>
@@ -131,19 +131,19 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
               <div className="mb-1.5 text-[11px] font-bold tracking-[0.01em] text-[#FCA5A5]/85">
                 Tính Cách & Chỉ Số
               </div>
-              <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-[#FCA5A5]">
+              <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-white">
                 {member.personality.archetype}
               </div>
-              <p className="mt-1 text-[11px] leading-[1.38] pb-0.5 text-[#FCA5A5]/80 line-clamp-2">
+              <p className="mt-1 text-[11px] leading-[1.38] pb-0.5 text-[#FCA5A5]/85 line-clamp-2">
                 {member.personality.tagline}
               </p>
             </div>
 
             <div className="mt-2 flex items-baseline justify-between gap-2 pt-1.5 border-t border-[#FCA5A5]/20">
-              <span className="text-[10px] font-bold uppercase tracking-wide opacity-80 shrink-0">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#FCA5A5]/80 shrink-0">
                 Điểm
               </span>
-              <span className="font-display-wrapped tabular-nums text-[15px] font-extrabold">
+              <span className="font-display-wrapped tabular-nums text-[15px] font-extrabold text-white">
                 {member.personality.energyScoreValue}
               </span>
             </div>
@@ -156,7 +156,7 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
             <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
               Số Ngày Đồng Hành
             </div>
-            <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
+            <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-white">
               {member.daysTogether}
             </div>
           </div>
@@ -167,7 +167,7 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
             </div>
             <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
               #{member.rank}{' '}
-              <span className="text-[15px] font-bold opacity-80">/ 50</span>
+              <span className="text-[15px] font-bold text-white/75">/ 50</span>
             </div>
           </div>
         </div>

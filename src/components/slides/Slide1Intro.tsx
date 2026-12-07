@@ -41,33 +41,30 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
         />
       </motion.div>
 
-      {/* High-contrast razor-sharp typography */}
+      {/* Cohesive pink-shimmer & crisp white typography */}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 flex max-w-[340px] flex-col items-center"
       >
-        <p className="mb-2.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#D9F99D]">
+        <p className="mb-1.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#F9A8D4] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           Khoảnh khắc khởi đầu 2026 của
         </p>
 
-        <h1
-          className="font-display-wrapped text-[32px] leading-[1.1] font-extrabold text-[#FFFFFF] text-balance sm:text-[36px]"
-          style={{ textShadow: '0 4px 24px rgba(0, 0, 0, 0.85)' }}
-        >
+        <h1 className="font-display-wrapped unicorn-brand-shimmer py-1 px-1 text-[34px] leading-[1.3] font-extrabold text-balance sm:text-[38px]">
           {member.name}
         </h1>
 
-        <p className="mt-2 text-[14px] font-bold tracking-[-0.01em] text-[#F4F4F5]">
+        <p className="mt-1.5 text-[14px] font-bold tracking-[-0.01em] text-[#FBCFE8] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           {member.role} · {member.department}
         </p>
 
-        <p className="mt-4 text-[16px] font-bold leading-[1.35] tracking-[-0.02em] text-[#F4F4F5] text-balance">
+        <p className="mt-4 text-[16px] font-bold leading-[1.35] tracking-[-0.02em] text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
           {member.introHeadline}
         </p>
 
-        <p className="mt-2.5 text-[13.5px] font-medium leading-[1.45] text-[#F4F4F5]/90 text-balance">
+        <p className="mt-2.5 text-[13.5px] font-medium leading-[1.45] text-white/85 text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           {member.introSubline}
         </p>
       </motion.div>

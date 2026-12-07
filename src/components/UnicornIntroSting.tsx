@@ -694,7 +694,13 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
               className="font-display-wrapped glow-lavender max-w-[330px] text-center text-[clamp(28px,4.4dvh,36px)] leading-[1.18] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
             >
-              Thắt dây an toàn nào, {member.name}
+              Thắt dây an toàn nào,{' '}
+              <span
+                className="text-[#FF79C6]"
+                style={{ textShadow: '0 0 22px rgba(244, 114, 182, 0.55)' }}
+              >
+                {member.name}
+              </span>
             </motion.h1>
 
             {/* Minimal Bottom Swipe-Up Cue */}
@@ -735,7 +741,14 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
               className="font-display-wrapped glow-lavender max-w-[340px] text-center text-[clamp(22px,3.4dvh,29px)] leading-[1.28] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
             >
-              Trước khi mô tả về bạn, hãy cùng nhau xem lại khoảnh khắc từ lúc tham gia Nhà Unicorn năm 2026 nhé
+              Trước khi mô tả về bạn, hãy cùng nhau xem lại khoảnh khắc từ lúc tham gia{' '}
+              <span
+                className="text-[#FF79C6]"
+                style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.5)' }}
+              >
+                Nhà Unicorn
+              </span>{' '}
+              năm 2026 nhé
             </motion.h1>
 
             {/* Bottom Swipe Navigation Cues */}
@@ -1024,7 +1037,8 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                   className="relative z-10 flex w-full flex-col items-center"
                 >
                   <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
-                    Khoảnh khắc Nhà Unicorn 2026
+                    Khoảnh khắc Nhà{' '}
+                    <span className="text-[#FF79C6]">Unicorn</span> 2026
                   </p>
 
                   {/* 3D Interactive Perspective Container matching Slide 5's Asymmetric Card */}

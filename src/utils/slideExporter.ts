@@ -386,11 +386,15 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
-  ctx.fillStyle = '#D9F99D';
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Khoảnh khắc khởi đầu 2026 của', W / 2, 886);
+  ctx.restore();
 
-  ctx.fillStyle = '#FFFFFF';
   let nameSize = 88;
   ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
   while (nameSize > 56 && ctx.measureText(member.name).width > 920) {
@@ -398,12 +402,37 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
     ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
   }
   const nameLines = wrapLines(ctx, member.name, 920, 2);
+  ctx.save();
+  const maxNameLineW = Math.max(
+    240,
+    ...nameLines.map((line) => ctx.measureText(line).width)
+  );
+  const nameGrad = ctx.createLinearGradient(
+    W / 2 - maxNameLineW / 2,
+    0,
+    W / 2 + maxNameLineW / 2,
+    0
+  );
+  nameGrad.addColorStop(0, '#FF6EC7');
+  nameGrad.addColorStop(0.25, '#FF9ED8');
+  nameGrad.addColorStop(0.5, '#FFF0F8');
+  nameGrad.addColorStop(0.75, '#FF9ED8');
+  nameGrad.addColorStop(1, '#FF6EC7');
+  ctx.fillStyle = nameGrad;
+  ctx.shadowColor = 'rgba(244, 114, 182, 0.58)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 3;
   nameLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, 998 + idx * (nameSize * 1.12));
+    ctx.fillText(line, W / 2, 998 + idx * (nameSize * 1.18));
   });
+  ctx.restore();
 
-  const afterNameY = 998 + (nameLines.length - 1) * (nameSize * 1.12);
-  ctx.fillStyle = '#F4F4F5';
+  const afterNameY = 998 + (nameLines.length - 1) * (nameSize * 1.18);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#FBCFE8';
   ctx.font = '700 33px "Plus Jakarta Sans", sans-serif';
   const roleLines = wrapLines(ctx, `${member.role} · ${member.department}`, 900, 2);
   roleLines.forEach((line, idx) => {
@@ -411,7 +440,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   });
 
   const headStartY = afterNameY + 68 + roleLines.length * 42 + 60;
-  ctx.fillStyle = '#F4F4F5';
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
   const headLines = wrapLines(ctx, member.introHeadline, 860, 2);
   headLines.forEach((line, i) => {
@@ -419,14 +448,15 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   });
 
   const subStartY = headStartY + headLines.length * 56 + 34;
-  ctx.fillStyle = 'rgba(244,244,245,0.88)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.font = '500 32px "Plus Jakarta Sans", sans-serif';
   const subLines = wrapLines(ctx, member.introSubline, 840, 3);
   subLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, subStartY + i * 46);
   });
+  ctx.restore();
 
-  await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · KHỞI ĐẦU`);
+  await drawBrandFooter(ctx, '#F9A8D4', `${member.name.toUpperCase()} · KHỞI ĐẦU`);
 }
 
 async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberProfile) {
@@ -448,22 +478,40 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = '#A5B4FC';
-  ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Đỉnh nóc kịch trần', W / 2, 668);
 
   ctx.save();
-  ctx.shadowColor = 'rgba(165, 180, 252, 0.5)';
-  ctx.shadowBlur = 46;
-  ctx.fillStyle = '#A5B4FC';
   ctx.font = '800 264px "Plus Jakarta Sans", sans-serif';
+  const numGrad = ctx.createLinearGradient(0, 710, 0, 960);
+  numGrad.addColorStop(0, '#FFFFFF');
+  numGrad.addColorStop(1, '#A5B4FC');
+  ctx.shadowColor = 'rgba(165, 180, 252, 0.48)';
+  ctx.shadowBlur = 46;
+  ctx.fillStyle = numGrad;
   ctx.fillText(`${member.daysTogether}`, W / 2, 950);
   ctx.restore();
 
-  ctx.fillStyle = '#A5B4FC';
+  ctx.save();
   ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ngày đồng hành cùng Unicorn', W / 2, 1052);
+  const prefixText = 'ngày đồng hành cùng ';
+  const brandText = 'Unicorn';
+  const prefixW = ctx.measureText(prefixText).width;
+  const brandW = ctx.measureText(brandText).width;
+  const totalW = prefixW + brandW;
+  const startX = W / 2 - totalW / 2;
+  ctx.textAlign = 'left';
+  ctx.shadowColor = 'rgba(165, 180, 252, 0.42)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = '#A5B4FC';
+  ctx.fillText(prefixText, startX, 1052);
+  ctx.shadowColor = 'rgba(244, 114, 182, 0.55)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = '#FF79C6';
+  ctx.fillText(brandText, startX + prefixW, 1052);
+  ctx.restore();
 
-  ctx.fillStyle = 'rgba(199, 210, 254, 0.9)';
+  ctx.fillStyle = 'rgba(165, 180, 252, 0.85)';
   ctx.font = '500 36px "Plus Jakarta Sans", sans-serif';
   const subLines = wrapLines(ctx, member.daysSubline, 760, 3);
   subLines.forEach((line, i) => {
@@ -765,12 +813,36 @@ async function renderSlide4Projects(
   ctx.shadowColor = 'rgba(10, 10, 14, 0.92)';
   ctx.shadowBlur = 22;
   ctx.shadowOffsetY = 3;
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#D9F99D';
   ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  const highlightStart = 'Dự án bạn đã góp sức nhiều nhất'.indexOf('góp sức nhiều nhất');
+  let charOffset = 0;
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, blockTopY + idx * 66);
+    const lineStart = charOffset;
+    const lineEnd = lineStart + line.length;
+    const y = blockTopY + idx * 66;
+    if (lineEnd <= highlightStart) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(line, W / 2, y);
+    } else if (lineStart >= highlightStart) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#D9F99D';
+      ctx.fillText(line, W / 2, y);
+    } else {
+      const splitAt = highlightStart - lineStart;
+      const partWhite = line.slice(0, splitAt);
+      const partLime = line.slice(splitAt);
+      const wWhite = ctx.measureText(partWhite).width;
+      const wLime = ctx.measureText(partLime).width;
+      const lx = W / 2 - (wWhite + wLime) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(partWhite, lx, y);
+      ctx.fillStyle = '#D9F99D';
+      ctx.fillText(partLime, lx + wWhite, y);
+    }
+    charOffset += line.length + 1;
   });
   ctx.restore();
 
@@ -1143,6 +1215,14 @@ export async function renderSlidePngBlob(
 ): Promise<Blob> {
   if (slideIndex === 5) {
     return exportRecapPosterBlob(member);
+  }
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // continue with available fonts
+    }
   }
 
   const canvas = document.createElement('canvas');
