@@ -89,11 +89,9 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   const toggleFlip = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     playCardFlip(soundEnabled);
-    setIsFlipped((prev) => {
-      const next = !prev;
-      onFlipChange?.(next);
-      return next;
-    });
+    const next = !isFlipped;
+    setIsFlipped(next);
+    onFlipChange?.(next);
     setFlipPulse(1);
     onShaderInteraction?.({
       nx: (tilt.gx - 50) / 50,

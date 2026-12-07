@@ -24,22 +24,6 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_tilt;
   uniform float u_mode; // 0.0 = top-crimp, 1.0 = pouch-body (includes bottom crimp)
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-  }
-
-  float smoothNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  // Smooth pillowed inner volume contour (very soft transition, never a hard brick edge)
   float sdAsymmetricCard(vec2 p, vec2 b) {
     vec2 r = vec2(0.06, 0.06);
     if (p.x < 0.0 && p.y > 0.0) {
@@ -51,69 +35,64 @@ const FRAGMENT_SHADER = `
 
   float foilHeight(vec2 uv) {
     if (u_mode < 0.5) {
-      // Top heat-sealed horizontal crimped ridges + gentle edge taper
-      float ribs = sin(uv.y * 48.0) * 0.018 + sin(uv.y * 96.0) * 0.004;
+      // Top heat-sealed horizontal crimped ribs catching prismatic cyan & magenta streaks
+      float ribs = sin(uv.y * 56.0) * 0.017 + sin(uv.y * 112.0) * 0.004;
       float edgePinch = smoothstep(0.0, 0.06, uv.x) * smoothstep(1.0, 0.94, uv.x);
-      float gentleWave = sin(uv.x * 9.0 + uv.y * 1.4) * 0.0025;
-      return (0.042 + ribs + gentleWave) * (0.7 + 0.3 * edgePinch);
+      float sheenWave = sin(uv.x * 5.2 + uv.y * 1.6) * 0.0045;
+      return (0.036 + ribs + sheenWave) * (0.76 + 0.24 * edgePinch);
     }
 
     // Bottom crimped band: uv.y in [0.0, 0.072]
-    float botMask = 1.0 - smoothstep(0.056, 0.082, uv.y);
-    float botCrimp = sin(uv.y * 360.0) * 0.019 * botMask;
-    float topSeam = exp(-pow((1.0 - uv.y) * 28.0, 2.0)) * -0.020;
+    float botMask = 1.0 - smoothstep(0.056, 0.078, uv.y);
+    float botCrimp = sin(uv.y * 390.0) * 0.016 * botMask;
+    float topSeam = exp(-pow((1.0 - uv.y) * 32.0, 2.0)) * -0.016;
 
-    float bodyY = clamp((uv.y - 0.065) / 0.935, 0.0, 1.0);
+    float bodyY = clamp((uv.y - 0.068) / 0.932, 0.0, 1.0);
     float edgeX = sin(clamp(uv.x, 0.0, 1.0) * 3.14159265);
     float edgeY = sin(bodyY * 3.14159265);
 
-    // Smooth continuous 3D cushion pillow dome swelling gently across the entire pouch
-    float pillow = pow(max(0.0001, edgeX), 0.46) * pow(max(0.0001, edgeY), 0.40) * 0.32;
+    // Smooth pillowy dome across the pouch
+    float pillow = pow(max(0.0001, edgeX), 0.44) * pow(max(0.0001, edgeY), 0.38) * 0.24;
 
-    // Ultra-soft subtle fullness from the card inside (wide gradual slope, zero sharp brick bevel)
+    // Gentle contour from card inside
     vec2 cardSpace = uv - vec2(0.5, 0.53);
     float dCard = sdAsymmetricCard(cardSpace, vec2(0.36, 0.36));
-    float softInnerVolume = (1.0 - smoothstep(-0.11, 0.13, dCard)) * 0.024;
+    float softInnerVolume = (1.0 - smoothstep(-0.12, 0.14, dCard)) * 0.016;
 
-    // Delicate elongated corner tension creases (only near the 4 corners, center stays silky smooth)
-    float dTL = length((uv - vec2(0.02, 0.98)) * vec2(1.1, 0.9));
-    float dTR = length((uv - vec2(0.98, 0.98)) * vec2(1.1, 0.9));
-    float dBL = length((uv - vec2(0.02, 0.08)) * vec2(1.1, 0.9));
-    float dBR = length((uv - vec2(0.98, 0.08)) * vec2(1.1, 0.9));
+    // Organic diagonal Mylar foil tension folds sweeping through the body (creates Spotify-style curved rainbow bands)
+    float fold1 = exp(-pow((uv.x * 0.72 + (1.0 - uv.y) * 0.68 - 0.52) * 5.5, 2.0)) * 0.016;
+    float fold2 = exp(-pow(((1.0 - uv.x) * 0.62 + uv.y * 0.78 - 0.62) * 6.0, 2.0)) * 0.013;
+    float fold3 = sin(uv.x * 5.2 - uv.y * 4.4 + sin(uv.y * 6.0) * 0.5) * 0.0065;
 
-    float fTL = smoothstep(0.34, 0.02, dTL) * sin((uv.x * 1.1 + (1.0 - uv.y) * 0.9) * 38.0) * 0.0065;
-    float fTR = smoothstep(0.34, 0.02, dTR) * sin(((1.0 - uv.x) * 1.1 + (1.0 - uv.y) * 0.9) * 38.0) * 0.0065;
-    float fBL = smoothstep(0.32, 0.02, dBL) * sin((uv.x * 1.1 + uv.y * 0.85) * 34.0) * 0.006;
-    float fBR = smoothstep(0.32, 0.02, dBR) * sin(((1.0 - uv.x) * 1.1 + uv.y * 0.85) * 34.0) * 0.006;
+    // Vertical side-seam folds on left & right
+    float leftFold = exp(-pow((uv.x - 0.044) * 32.0, 2.0)) * -0.018;
+    float rightFold = exp(-pow((uv.x - 0.956) * 32.0, 2.0)) * -0.016;
 
-    // Smooth curved Mylar tension ripple along left/right edges (no grid noise)
-    float edgeRipple =
-      (exp(-pow((uv.x - 0.04) * 18.0, 2.0)) + exp(-pow((uv.x - 0.96) * 18.0, 2.0))) *
-      sin(uv.y * 22.0 + uv.x * 8.0) * 0.0045;
+    // Soft corner tension creases
+    float cornerTL = exp(-length((uv - vec2(0.04, 0.96)) * 3.2)) * sin((uv.x + (1.0 - uv.y)) * 32.0) * 0.005;
+    float cornerBL = exp(-length((uv - vec2(0.05, 0.10)) * 3.0)) * sin((uv.x + uv.y) * 30.0) * 0.005;
 
-    // Left & right heat-sealed seam pinch
-    float sidePinch =
-      (exp(-pow((uv.x - 0.022) * 38.0, 2.0)) + exp(-pow((uv.x - 0.978) * 38.0, 2.0))) * -0.022;
-
-    float bodyMask = smoothstep(0.052, 0.086, uv.y);
-    return (pillow + softInnerVolume + fTL + fTR + fBL + fBR + edgeRipple + sidePinch) * bodyMask + botCrimp + topSeam;
+    float bodyMask = smoothstep(0.055, 0.084, uv.y);
+    return (pillow + softInnerVolume + fold1 + fold2 + fold3 + leftFold + rightFold + cornerTL + cornerBL) * bodyMask + botCrimp + topSeam;
   }
 
-  // Liquid Holographic Glare LUT:
-  // Bright Silver-Pearl (#F8FAFC) -> Lagoon Cyan (#67E8F9) -> Bright Lavender (#C4B5FD) -> Pearl Rose (#F9A8D4)
-  vec3 liquidHoloLUT(float phase) {
-    vec3 pearl     = vec3(0.973, 0.980, 0.988); // #F8FAFC
-    vec3 lagoon    = vec3(0.404, 0.910, 0.976); // #67E8F9
-    vec3 iceCyan   = vec3(0.780, 0.960, 0.992); // soft ice cyan bridge
-    vec3 lavender  = vec3(0.769, 0.710, 0.992); // #C4B5FD
-    vec3 softRose  = vec3(0.976, 0.659, 0.831); // #F9A8D4
+  // Spotify Wrapped 2026 Holographic Foil Prism Spectrum:
+  // Silky Silver-Ice -> Vivid Cyan -> Mint Aqua -> Champagne Peach -> Iridescent Orchid-Magenta -> Periwinkle Lavender
+  vec3 prismHoloLUT(float phase) {
+    vec3 iceSilver = vec3(0.895, 0.925, 0.960);
+    vec3 vividCyan = vec3(0.320, 0.890, 0.955);
+    vec3 mintAqua  = vec3(0.450, 0.935, 0.820);
+    vec3 champagne = vec3(0.975, 0.875, 0.700);
+    vec3 orchid    = vec3(0.955, 0.585, 0.875);
+    vec3 lavender  = vec3(0.705, 0.655, 0.985);
 
     float p = fract(phase);
-    vec3 c = mix(pearl, iceCyan, smoothstep(0.0, 0.20, p));
-    c = mix(c, lagoon,   smoothstep(0.18, 0.42, p));
-    c = mix(c, lavender, smoothstep(0.40, 0.66, p));
-    c = mix(c, softRose, smoothstep(0.64, 0.86, p));
-    c = mix(c, pearl,    smoothstep(0.84, 1.00, p));
+    vec3 c = mix(iceSilver, vividCyan, smoothstep(0.00, 0.17, p));
+    c = mix(c, mintAqua,  smoothstep(0.16, 0.34, p));
+    c = mix(c, champagne, smoothstep(0.33, 0.50, p));
+    c = mix(c, orchid,    smoothstep(0.49, 0.68, p));
+    c = mix(c, lavender,  smoothstep(0.67, 0.85, p));
+    c = mix(c, iceSilver, smoothstep(0.84, 1.00, p));
     return c;
   }
 
@@ -124,65 +103,86 @@ const FRAGMENT_SHADER = `
     float hR = foilHeight(uv + vec2(eps, 0.0));
     float hU = foilHeight(uv + vec2(0.0, eps));
 
-    vec3 N = normalize(vec3((hC - hR) / eps * 0.52, (hC - hU) / eps * 0.52, 1.0));
-    vec3 V = normalize(vec3(u_tilt.x * 0.54, u_tilt.y * 0.46, 1.0));
+    vec3 N = normalize(vec3((hC - hR) / eps * 0.48, (hC - hU) / eps * 0.48, 1.0));
+    vec3 V = normalize(vec3(u_tilt.x * 0.52, u_tilt.y * 0.44, 1.0));
 
-    vec3 L1 = normalize(vec3(-0.46 + u_tilt.x * 0.72, 0.70 + u_tilt.y * 0.62, 1.08));
-    vec3 L2 = normalize(vec3(0.66 - u_tilt.x * 0.45, -0.34, 0.88));
+    // Focused key specular highlight (top-left ridge) + soft studio fill so center stays rainbow-rich
+    vec3 L1 = normalize(vec3(-0.52 + u_tilt.x * 0.65, 0.74 + u_tilt.y * 0.55, 1.05));
+    vec3 L2 = normalize(vec3(0.60 - u_tilt.x * 0.40, -0.28, 0.95));
 
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
 
-    float diff = 0.50 + 0.50 * max(dot(N, L1), 0.0);
-    float spec1 = pow(max(dot(N, H1), 0.0), 34.0);
-    float spec2 = pow(max(dot(N, H2), 0.0), 13.0);
-    float bulgeHighlight = pow(max(dot(N, H1), 0.0), 3.0);
+    float diff = 0.76 + 0.22 * max(dot(N, L1), 0.0);
+    // Tight specular exponent so only crisp foil ridges flash white instead of washing out the whole center
+    float spec1 = pow(max(dot(N, H1), 0.0), 38.0);
+    float spec2 = pow(max(dot(N, H2), 0.0), 16.0);
 
     float ndotv = clamp(dot(N, V), 0.0, 1.0);
     float phase =
-      (1.0 - ndotv) * 2.45
-      + uv.x * 0.94
-      - uv.y * 0.74
-      + N.x * 1.10
-      + N.y * 0.72
-      + sin(u_time * 0.55 + uv.x * 3.5 - uv.y * 2.0) * 0.08;
+      (1.0 - ndotv) * 2.25
+      + uv.x * 1.38
+      - uv.y * 1.08
+      + N.x * 1.95
+      + N.y * 1.35
+      + sin(uv.x * 4.5 + uv.y * 3.5 + u_time * 0.45) * 0.14;
 
-    vec3 holo = liquidHoloLUT(phase);
-    vec3 baseFoil = mix(vec3(0.84, 0.88, 0.93), holo, 0.85);
+    vec3 holo = prismHoloLUT(phase);
+    // Rich prismatic foil saturation balanced with bright silver base
+    vec3 baseFoil = mix(vec3(0.84, 0.87, 0.92), holo, 0.92);
 
-    // Soft ambient occlusion along side seams & bottom crimp
-    float edgeAO = smoothstep(0.0, 0.075, uv.x) * smoothstep(1.0, 0.925, uv.x);
+    // Subtle soft edge shading on side seams & bottom crimp
+    float edgeAO = 0.82 + 0.18 * smoothstep(0.0, 0.065, uv.x) * smoothstep(1.0, 0.935, uv.x);
     float verticalAO = 1.0;
     if (u_mode > 0.5) {
-      verticalAO = smoothstep(0.0, 0.028, uv.y) * (0.90 + 0.10 * smoothstep(1.0, 0.94, uv.y));
+      verticalAO = 0.88 + 0.12 * smoothstep(0.0, 0.035, uv.y);
     }
 
-    // Fine horizontal brushed Mylar grain (ultra-fine, never blocky)
-    float brushed = sin(uv.y * 420.0 + sin(uv.x * 14.0) * 1.5) * 0.008;
+    // Crisp metallic crimp ridges
     float crimpShade = u_mode < 0.5
-      ? (0.79 + 0.21 * sin(uv.y * 48.0))
-      : mix(1.0, 0.80 + 0.20 * sin(uv.y * 360.0), 1.0 - smoothstep(0.056, 0.082, uv.y));
+      ? (0.82 + 0.18 * sin(uv.y * 56.0))
+      : mix(1.0, 0.82 + 0.18 * sin(uv.y * 390.0), 1.0 - smoothstep(0.056, 0.078, uv.y));
 
-    vec3 col = baseFoil * (0.76 + 0.28 * diff) * (0.81 + 0.19 * edgeAO) * verticalAO * crimpShade;
+    float microBrush = sin(uv.y * 440.0 + sin(uv.x * 12.0) * 1.4) * 0.006;
 
-    // Silky metallic specular highlights
-    col += vec3(0.92, 0.97, 1.00) * bulgeHighlight * 0.15;
-    col += vec3(0.98, 0.99, 1.00) * spec1 * 0.42;
-    col += vec3(0.90, 0.82, 1.00) * spec2 * 0.19;
-    col += brushed;
+    vec3 col = baseFoil * diff * edgeAO * verticalAO * crimpShade;
 
-    // Crisp horizontal crease highlight at bottom crimp seam
+    // Upper-left bright studio corner glint matching reference screenshot without blowing out center
+    float cornerGlint = exp(-length((uv - vec2(0.18, 0.88)) * vec2(2.4, 3.0)));
+    col += vec3(0.98, 0.99, 1.00) * cornerGlint * (u_mode < 0.5 ? 0.14 : 0.11);
+
+    // Crisp narrow specular highlights along folds & ridges
+    col += vec3(1.00, 1.00, 1.00) * spec1 * 0.24;
+    col += vec3(0.98, 0.85, 1.00) * spec2 * 0.11;
+    col += microBrush;
+
+    // Subtle luminous crease highlights at bottom crimp & left vertical seam
     if (u_mode > 0.5) {
-      float botCrease = exp(-pow((uv.y - 0.072) * 90.0, 2.0));
-      col = mix(col, vec3(0.65, 0.90, 0.97), botCrease * 0.45);
+      float botCrease = exp(-pow((uv.y - 0.073) * 110.0, 2.0));
+      float leftRim = exp(-pow((uv.x - 0.048) * 52.0, 2.0));
+      col = mix(col, vec3(0.75, 0.96, 1.00), botCrease * 0.45);
+      col = mix(col, vec3(0.95, 0.98, 1.00), leftRim * 0.25);
     }
 
-    // Balanced filmic soft-clip roll-off: rich holographic tones with crisp depth
-    col = 1.0 - exp(-max(col, 0.0) * 2.04);
+    // Soft shoulder roll-off above 0.82 preserves vibrant cyan/pink/lavender hues instead of clipping to flat white
+    vec3 excess = max(col - vec3(0.82), vec3(0.0));
+    col = min(col, vec3(0.82)) + excess / (vec3(1.0) + excess * 1.8);
+    col = clamp(col, vec3(0.64, 0.68, 0.74), vec3(0.965, 0.975, 0.985));
 
-    gl_FragColor = vec4(clamp(col, 0.0, 0.975), 1.0);
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
+
+const TARGET_FRAME_INTERVAL_MS = 1000 / 40;
+
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth <= 768 ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
 
 export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
   mode,
@@ -206,7 +206,7 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
       antialias: true,
       depth: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'low-power',
     });
     if (!gl) return;
 
@@ -252,12 +252,15 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
     const modeLoc = gl.getUniformLocation(prog, 'u_mode');
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const start = performance.now();
     const smoothTilt = { x: 0, y: 0 };
     let rafId = 0;
+    let lastRenderNow = 0;
+    let elapsedSec = prefersReduced ? 1.0 : 0;
+    let lastTickNow = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = isMobileViewport() ? 1.25 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -267,26 +270,66 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
       }
     };
 
-    const draw = (now: number) => {
-      resize();
-      const elapsed = prefersReduced ? 1.0 : (now - start) * 0.001;
+    const drawFrame = (sec: number) => {
       smoothTilt.x += (tiltRef.current.x - smoothTilt.x) * 0.14;
       smoothTilt.y += (tiltRef.current.y - smoothTilt.y) * 0.14;
 
-      gl.uniform1f(timeLoc, elapsed);
+      gl.uniform1f(timeLoc, sec);
       gl.uniform2f(tiltLoc, smoothTilt.x, smoothTilt.y);
       gl.uniform1f(modeLoc, mode === 'top-crimp' ? 0.0 : 1.0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
 
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(draw);
+    resize();
+    drawFrame(elapsedSec);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(canvas);
+    window.addEventListener('resize', resize);
+
+    const tick = (now: number) => {
+      if (document.hidden || prefersReduced) {
+        rafId = 0;
+        return;
+      }
+      if (lastRenderNow === 0 || now - lastRenderNow >= TARGET_FRAME_INTERVAL_MS) {
+        const dt = Math.min(0.1, Math.max(0, (now - lastTickNow) * 0.001));
+        elapsedSec += dt;
+        lastTickNow = now;
+        lastRenderNow =
+          lastRenderNow === 0
+            ? now
+            : now - ((now - lastRenderNow) % TARGET_FRAME_INTERVAL_MS);
+        drawFrame(elapsedSec);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const syncLoop = () => {
+      const shouldRun = !prefersReduced && !document.hidden;
+      if (!shouldRun) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
+      if (!rafId) {
+        lastRenderNow = 0;
+        lastTickNow = performance.now();
+        rafId = requestAnimationFrame(tick);
       }
     };
 
-    rafId = requestAnimationFrame(draw);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', syncLoop);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', resize);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);

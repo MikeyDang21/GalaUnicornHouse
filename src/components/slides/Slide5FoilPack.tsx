@@ -190,11 +190,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   const handleCardFlip = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     playCardFlip(soundEnabled);
-    setIsFlipped((prev) => {
-      const next = !prev;
-      onFlipChange?.(next);
-      return next;
-    });
+    const next = !isFlipped;
+    setIsFlipped(next);
+    onFlipChange?.(next);
   };
 
   const handleReset = (e: React.MouseEvent) => {
@@ -311,7 +309,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 rotateY: glare.ry,
               }}
               transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_32px_68px_rgba(0,0,0,0.78)]"
+              className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
               style={{ transformStyle: 'preserve-3d' }}
             >
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
@@ -322,7 +320,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     : { y: -tearProgress * 14, rotate: -tearProgress * 3.5, opacity: 1 }
                 }
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-20 h-[28px] shrink-0 w-full overflow-hidden border-b border-slate-900/20"
+                className="relative z-20 h-[28px] shrink-0 w-full overflow-hidden border-b border-slate-900/15"
               >
                 <FoilPouchShader mode="top-crimp" tiltX={glare.nx} tiltY={glare.ny} />
 
@@ -331,15 +329,15 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   aria-hidden="true"
                   animate={{ x: ['-100%', '220%'] }}
                   transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}
-                  className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-[-20deg]"
+                  className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/80 to-transparent skew-x-[-20deg]"
                 />
                 <div
-                  className="absolute bottom-0 left-0 h-[2px] bg-[#0A0A0A]/55 transition-all"
+                  className="absolute bottom-0 left-0 h-[2px] bg-[#0A0A0A]/45 transition-all"
                   style={{ width: `${Math.max(12, tearProgress * 100)}%` }}
                 />
               </motion.div>
 
-              {/* Main Puffed Mylar Foil Body + Bottom Crimped Seam */}
+              {/* Main Puffed Bright Pearl-Silver Mylar Foil Body + Bottom Crimped Seam */}
               <div className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
                 <FoilPouchShader
                   mode="pouch-body"
@@ -348,33 +346,35 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   className="absolute inset-0"
                 />
 
-                {/* Right Edge Vertical Strip: Single Unbroken Column (whitespace-nowrap) */}
-                <div className="absolute top-5 right-2.5 bottom-10 flex flex-col items-center justify-start gap-2 text-[#0A0A0A] z-10 pointer-events-none">
-                  <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/45 shadow-md" />
+                {/* Right Edge Vertical Strip: Badge + 2026 (solid) + WRAPPED (outline) */}
+                <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#0A0A0A] z-10 pointer-events-none">
+                  <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                   <div
-                    className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(24px,3.8dvh,31px)] leading-none font-black tracking-[-0.02em] uppercase"
+                    className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(26px,4.1dvh,34px)] leading-none font-black tracking-[-0.025em] uppercase"
                     style={{ writingMode: 'vertical-rl' }}
                   >
-                    2026 WRAPPED
+                    <span className="text-[#0A0A0A]">2026</span>
+                    <span className="text-wrapped-outline">WRAPPED</span>
                   </div>
                 </div>
 
-                {/* Left Side: Ultra-Bold Condensed Black Stacked Flush-Left Typography */}
-                <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-8 pr-16 text-[#0A0A0A] pointer-events-none">
+                {/* Left Side: Giant Condensed Black Stacked Flush-Left Typography */}
+                <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#0A0A0A] pointer-events-none">
                   <div
-                    className="font-condensed-wrapped text-left text-[clamp(48px,7.5dvh,64px)] text-[#0A0A0A]"
+                    className="pr-12 font-condensed-wrapped text-left text-[clamp(46px,7.2dvh,62px)] text-[#0A0A0A]"
                     style={{
                       fontWeight: 900,
-                      lineHeight: 0.96,
-                      letterSpacing: '-0.04em',
+                      lineHeight: 0.94,
+                      letterSpacing: '-0.035em',
                     }}
                   >
                     <div>Top 50</div>
                     <div>Unicorn</div>
+                    <div>2026</div>
                   </div>
 
-                  {/* Bottom Pack Metadata: BỘ THẺ & #1-50 */}
-                  <div className="flex items-end justify-between text-[#0A0A0A] pr-0.5">
+                  {/* Full-width Bottom Pack Metadata sitting cleanly above the bottom crimp */}
+                  <div className="flex items-end justify-between text-[#0A0A0A]">
                     <span
                       className="font-condensed-wrapped text-[20px] leading-none uppercase tracking-[-0.02em]"
                       style={{ fontWeight: 900 }}
@@ -382,7 +382,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       BỘ THẺ
                     </span>
                     <span
-                      className="font-condensed-wrapped tabular-nums text-[20px] leading-none tracking-[-0.02em]"
+                      className="font-condensed-wrapped tabular-nums text-[19px] leading-none tracking-[-0.02em]"
                       style={{ fontWeight: 900 }}
                     >
                       #1–50
