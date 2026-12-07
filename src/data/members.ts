@@ -200,8 +200,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
       { id: 'su-kien-fu20', role: 'Trình diễn sân khấu' },
       { id: 'truc-orientation', days: 10, role: 'Đội trưởng trực sảnh' },
       { id: 'on-thi-tieng-anh', role: 'Mentor đứng lớp' },
-      { id: 'da-banh-unicorn', role: 'Cầu thủ ra sân' },
-      { id: 'the-thao-khac', role: 'Vận động viên chạy bộ' },
+      { id: 'da-banh-unicorn', role: 'Vận động viên thi đấu' },
+      { id: 'the-thao-khac', role: 'Mentor dẫn dắt nhà' },
     ]),
     rank: 1,
     rankScore: '84.120',
@@ -355,7 +355,7 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
       { id: 'su-kien-fu20', role: 'Hỗ trợ kỹ thuật' },
       { id: 'truc-orientation', days: 4, role: 'Hỗ trợ tân sinh viên' },
       { id: 'on-thi-tieng-anh', role: 'Soạn tài liệu & Mentor' },
-      { id: 'da-banh-unicorn', role: 'Thủ môn' },
+      { id: 'da-banh-unicorn', role: 'Thành viên đội thi đấu' },
     ]),
     rank: 4,
     rankScore: '62.880',
@@ -431,7 +431,7 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
       { id: 'coc-nhap-ngu', level: 'core', role: 'Điều phối Hậu cần' },
       { id: 'truc-orientation', days: 6, role: 'Đội trưởng trực sảnh' },
       { id: 'trung-thu-cho-em', role: 'Điều phối quà cô nhi viện' },
-      { id: 'the-thao-khac', role: 'Hậu cần & Cổ động viên' },
+      { id: 'the-thao-khac', role: 'Điều phối & Hậu cần F-Camp' },
     ]),
     rank: 5,
     rankScore: '59.340',
@@ -507,7 +507,7 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
       { id: 'nhay-10-nam', role: 'Media & Quay dựng' },
       { id: 'su-kien-fu20', role: 'Truyền thông & Recap' },
       { id: 'da-banh-unicorn', role: 'Cổ động viên cháy hết mình' },
-      { id: 'the-thao-khac', role: 'Vận động viên cầu lông' },
+      { id: 'the-thao-khac', role: 'Media & Chụp ảnh F-Camp' },
     ]),
     rank: 8,
     rankScore: '48.920',
@@ -673,9 +673,16 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
 
   const safeProjects = rawProjects.map((p, idx) => {
     const cleanImageUrl = clampString(p?.imageUrl, '', 145_000);
+    const projectId = clampString(p?.id, `p${idx + 1}`, 64) || `p${idx + 1}`;
+    let projectName = clampString(p?.name, `Dự án #${idx + 1}`, 160);
+    if (projectId === 'act-da-banh-unicorn' && projectName === 'Đá banh Nhà Unicorn') {
+      projectName = 'Hội Thao Brothers & Sisters 2026';
+    } else if (projectId === 'act-the-thao-khac' && projectName === 'Hoạt động Thể thao khác') {
+      projectName = 'F-Camp';
+    }
     return {
-      id: clampString(p?.id, `p${idx + 1}`, 64) || `p${idx + 1}`,
-      name: clampString(p?.name, `Dự án #${idx + 1}`, 160),
+      id: projectId,
+      name: projectName,
       role: clampString(p?.role, 'Member', 120),
       impact: clampString(p?.impact, 'Hoàn thành mục tiêu', 160),
       palette: [

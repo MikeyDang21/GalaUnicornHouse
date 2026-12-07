@@ -88,21 +88,21 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
   },
   {
     id: 'da-banh-unicorn',
-    title: 'Đá banh Nhà Unicorn',
-    slideTitle: 'Đá banh Nhà Unicorn',
-    description: 'Giao lưu & giải đấu bóng đá (+6.000đ)',
-    rolePlaceholder: 'Cầu thủ ra sân, Thủ môn, Cổ động viên cháy hết mình, Hậu cần nước uống...',
-    defaultRole: 'Thành viên đội bóng Unicorn',
+    title: 'Hội Thao Brothers & Sisters 2026',
+    slideTitle: 'Hội Thao Brothers & Sisters 2026',
+    description: 'Thi đấu & cổ vũ Hội Thao truyền thống (+6.000đ)',
+    rolePlaceholder: 'Vận động viên, Cầu thủ, Hậu cần, Cổ động viên cháy hết mình...',
+    defaultRole: 'Thành viên Hội Thao Brothers & Sisters',
     basePoints: 6_000,
     palette: ['#3B82F6', '#E0F2FE'],
   },
   {
     id: 'the-thao-khac',
-    title: 'Hoạt động Thể thao khác',
-    slideTitle: 'Hoạt động Thể thao khác',
-    description: 'Cầu lông, chạy bộ, thể thao tập thể (+5.000đ)',
-    rolePlaceholder: 'Vận động viên, Hậu cần, Cổ động viên...',
-    defaultRole: 'Vận động viên & Cổ động viên',
+    title: 'F-Camp',
+    slideTitle: 'F-Camp',
+    description: 'Trại tân sinh viên & gắn kết đại gia đình (+5.000đ)',
+    rolePlaceholder: 'Mentor nhà, Ban tổ chức, Hậu cần, Media, Thành viên tham gia...',
+    defaultRole: 'Thành viên F-Camp',
     basePoints: 5_000,
     palette: ['#D9F99D', '#65A30D'],
   },
@@ -290,7 +290,7 @@ export function calculateFromActivities(
     Math.max(84, Math.round(84 + (rawTalent / 16.5) * 15))
   );
 
-  // 3. Năng lượng & Gắn kết (Đá banh + Thể thao + Tổng số sự kiện góp mặt) -> 85..99
+  // 3. Năng lượng & Gắn kết (Hội Thao B&S + F-Camp + Tổng số sự kiện góp mặt) -> 85..99
   const daBanh = byId.get('da-banh-unicorn');
   const theThao = byId.get('the-thao-khac');
   let rawEnergy = participatedCount * 1.0;
