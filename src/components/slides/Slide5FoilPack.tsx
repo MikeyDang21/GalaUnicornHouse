@@ -12,6 +12,7 @@ interface Slide5FoilPackProps {
   allMembers: MemberProfile[];
   soundEnabled: boolean;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
+  onFlipChange?: (flipped: boolean) => void;
 }
 
 export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
@@ -19,6 +20,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   allMembers,
   soundEnabled,
   onShaderInteraction,
+  onFlipChange,
 }) => {
   const [phase, setPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
   const [viewMode, setViewMode] = useState<'rank' | 'top5'>('rank');
@@ -104,6 +106,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       playSparkleChime(soundEnabled);
       setPhase('revealed');
       setIsFlipped(false);
+      onFlipChange?.(false);
       setTimeout(() => {
         onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
       }, 650);
@@ -187,7 +190,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   const handleCardFlip = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     playCardFlip(soundEnabled);
-    setIsFlipped((prev) => !prev);
+    setIsFlipped((prev) => {
+      const next = !prev;
+      onFlipChange?.(next);
+      return next;
+    });
   };
 
   const handleReset = (e: React.MouseEvent) => {
@@ -196,6 +203,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
     setTearProgress(0);
     setViewMode('rank');
     setIsFlipped(false);
+    onFlipChange?.(false);
   };
 
   return (
@@ -558,12 +566,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                             #{member.rank} / 50
                           </div>
                           <h3
-                            className="font-condensed-wrapped font-black text-white leading-[1.05] break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                            className="font-condensed-wrapped font-black text-white leading-[1.18] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
                             style={{ fontSize: 'clamp(1.25rem, 5.5vw, 1.75rem)' }}
                           >
                             {member.name}
                           </h3>
-                          <p className="mt-1 text-[11.5px] leading-[1.3] font-semibold text-white/90 line-clamp-2">
+                          <p className="mt-0.5 text-[11.5px] leading-[1.38] pb-0.5 font-semibold text-white/90 line-clamp-2">
                             {member.role} · {member.department}
                           </p>
 
@@ -650,12 +658,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
                       </div>
 
-                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4.5 pt-6 pb-4.5">
+                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-5 pt-6 pb-4">
                         <div>
-                          <p className="text-[10.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
-                            Dấu ấn dự án · #{member.rank} / 50
-                          </p>
-                          <h3 className="mt-0.5 font-condensed-wrapped text-[23px] leading-[1.08] font-black text-[#0F172A] break-words line-clamp-2">
+                          <h3
+                            className="font-condensed-wrapped font-black text-[#0F172A] leading-[1.24] pb-0.5 break-words"
+                            style={{ fontSize: 'clamp(1.3rem, 5vw, 1.6rem)' }}
+                          >
                             {member.name}
                           </h3>
 
@@ -666,10 +674,10 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                                   {idx + 1}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[12.5px] font-bold text-white leading-tight">
+                                  <div className="truncate text-[12.5px] font-bold text-white leading-[1.35]">
                                     {proj.name}
                                   </div>
-                                  <div className="truncate text-[10px] text-white/80">
+                                  <div className="truncate text-[10px] leading-[1.35] text-white/80">
                                     {proj.role} · {proj.impact}
                                   </div>
                                 </div>
@@ -678,8 +686,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
-                          <span className="truncate">{member.personality.archetype}</span>
+                        <div className="flex items-center justify-between gap-2 text-[11px] leading-[1.35] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
+                          <span className="truncate leading-[1.35]">{member.personality.archetype}</span>
                           <span className="shrink-0 text-white">{member.daysTogether} ngày</span>
                         </div>
                       </div>
@@ -756,7 +764,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       }`}
                     >
                       <span className="w-4 tabular-nums opacity-80">{idx + 1}</span>
-                      <span className="truncate flex-1">{m.name}</span>
+                      <span className="truncate flex-1 leading-[1.38]">{m.name}</span>
                       <span className="tabular-nums text-[12px] opacity-80">#{m.rank}</span>
                     </div>
                   ))}
@@ -862,7 +870,7 @@ const MiniTopCard: React.FC<{
 
         <div>
           <div
-            className={`font-condensed-wrapped truncate font-extrabold leading-none drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)] ${
+            className={`font-condensed-wrapped truncate font-extrabold leading-[1.32] drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)] ${
               compact ? 'text-[13px]' : 'text-[15px]'
             }`}
           >

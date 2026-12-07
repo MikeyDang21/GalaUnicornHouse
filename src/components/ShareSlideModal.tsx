@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { MemberProfile } from '../types';
-import { renderSlidePngBlob } from '../utils/slideExporter';
+import { renderSlidePngBlob, SlideExportOptions } from '../utils/slideExporter';
 import {
   createSlidePngFilename,
   isIosDevice,
@@ -28,6 +28,7 @@ interface ShareSlideModalProps {
   member: MemberProfile;
   slideIndex: number;
   slideLabel: string;
+  exportOptions?: SlideExportOptions;
   initialPayload?: ShareInitialPayload | null;
 }
 
@@ -37,6 +38,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
   member,
   slideIndex,
   slideLabel,
+  exportOptions,
   initialPayload,
 }) => {
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -89,7 +91,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
     setPreviewUrl('');
     setFeedback(null);
 
-    renderSlidePngBlob(member, slideIndex)
+    renderSlidePngBlob(member, slideIndex, exportOptions)
       .then((rendered) => {
         if (cancelled) return;
         createdUrl = URL.createObjectURL(rendered);
@@ -109,11 +111,18 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [isOpen, member, slideIndex, initialPayload]);
+  }, [
+    isOpen,
+    member,
+    slideIndex,
+    exportOptions?.slide3Flipped,
+    exportOptions?.slide5Flipped,
+    initialPayload,
+  ]);
 
   const ensureBlob = async (): Promise<Blob> => {
     if (blob) return blob;
-    const rendered = await renderSlidePngBlob(member, slideIndex);
+    const rendered = await renderSlidePngBlob(member, slideIndex, exportOptions);
     setBlob(rendered);
     return rendered;
   };
@@ -239,7 +248,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
                   <img
                     src={previewUrl}
                     alt={`Unicorn Wrapped 2026 - ${member.name}`}
-                    className="h-full w-full object-cover select-auto"
+                    className="h-full w-full object-contain select-auto"
                     style={{ WebkitTouchCallout: 'default' }}
                   />
                 )}

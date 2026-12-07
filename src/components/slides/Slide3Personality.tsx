@@ -11,12 +11,14 @@ interface Slide3PersonalityProps {
   member: MemberProfile;
   soundEnabled: boolean;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
+  onFlipChange?: (flipped: boolean) => void;
 }
 
 export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   member,
   soundEnabled,
   onShaderInteraction,
+  onFlipChange,
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [flipPulse, setFlipPulse] = useState(0);
@@ -87,7 +89,11 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   const toggleFlip = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     playCardFlip(soundEnabled);
-    setIsFlipped((prev) => !prev);
+    setIsFlipped((prev) => {
+      const next = !prev;
+      onFlipChange?.(next);
+      return next;
+    });
     setFlipPulse(1);
     onShaderInteraction?.({
       nx: (tilt.gx - 50) / 50,
@@ -304,7 +310,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 <h2 className="font-display-wrapped text-[25px] leading-[1.06] font-extrabold tracking-[-0.035em] text-white drop-shadow-[0_2px_10px_rgba(15,23,42,0.3)] text-balance sm:text-[27px]">
                   {member.personality.archetype}
                 </h2>
-                <p className="mt-1.5 text-[11.5px] font-medium leading-[1.35] text-white/88 line-clamp-2">
+                <p className="mt-1.5 text-[11.5px] font-medium leading-[1.42] pb-0.5 text-white/88 line-clamp-2">
                   {member.personality.tagline}
                 </p>
 
@@ -416,10 +422,10 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               </div>
 
               <div className="border-t border-white/30 pt-3">
-                <p className="text-[12.5px] italic font-medium leading-[1.42] text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)] line-clamp-3">
+                <p className="text-[12.5px] italic font-medium leading-[1.45] pb-0.5 text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)] line-clamp-3">
                   "{member.personality.quote}"
                 </p>
-                <p className="mt-2 text-[10.5px] font-extrabold tracking-[0.04em] text-[#FDE68A]">
+                <p className="mt-2 text-[10.5px] leading-[1.35] font-extrabold tracking-[0.04em] text-[#FDE68A]">
                   {member.role} · {member.department}
                 </p>
               </div>

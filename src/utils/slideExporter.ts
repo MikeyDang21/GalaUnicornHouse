@@ -1,6 +1,8 @@
 import { MemberProfile } from '../types';
 import { UNICORN_LOGO_URL } from '../components/UnicornMark';
+import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import {
+  applyFilmGrainToCanvas,
   canvasToBlob,
   exportRecapPosterBlob,
   triggerBlobDownload,
@@ -8,6 +10,11 @@ import {
 
 const W = 1080;
 const H = 1920;
+
+export interface SlideExportOptions {
+  slide3Flipped?: boolean;
+  slide5Flipped?: boolean;
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -62,13 +69,18 @@ function drawAsymmetricCardPath(
   ctx.closePath();
 }
 
+/**
+ * Word-wraps text cleanly across lines without dropping remaining words.
+ */
 function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines = 3
+  maxLines?: number
 ): string[] {
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
   const lines: string[] = [];
   let current = '';
 
@@ -79,51 +91,68 @@ function wrapLines(
     } else {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
     }
   }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
+  if (current) lines.push(current);
+
+  if (maxLines && lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines - 1);
+    kept.push(lines.slice(maxLines - 1).join(' '));
+    return kept;
   }
   return lines;
 }
 
-function fitSingleLine(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let trimmed = text;
-  while (trimmed.length > 3 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
-  }
-  return `${trimmed}…`;
-}
-
-function drawThermalRing(
+function drawFourPointStar(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  rx: number,
-  ry: number,
-  rot: number
+  size: number,
+  color: string,
+  alpha = 0.8
+) {
+  const outer = size / 2;
+  const inner = outer * 0.2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = size * 0.45;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outer);
+  ctx.lineTo(cx + inner, cy - inner);
+  ctx.lineTo(cx + outer, cy);
+  ctx.lineTo(cx + inner, cy + inner);
+  ctx.lineTo(cx, cy + outer);
+  ctx.lineTo(cx - inner, cy + inner);
+  ctx.lineTo(cx - outer, cy);
+  ctx.lineTo(cx - inner, cy - inner);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCardStardust(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  cw: number,
+  ch: number,
+  count = 64
 ) {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(rot);
-  ctx.scale(1, ry / rx);
-  const g = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
-  g.addColorStop(0.0, 'rgba(224, 242, 254, 0.96)');
-  g.addColorStop(0.22, 'rgba(59, 130, 246, 0.92)');
-  g.addColorStop(0.42, 'rgba(101, 163, 13, 0.88)');
-  g.addColorStop(0.6, 'rgba(251, 191, 36, 0.85)');
-  g.addColorStop(0.78, 'rgba(248, 113, 113, 0.78)');
-  g.addColorStop(1.0, 'rgba(20, 20, 20, 0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, rx, 0, Math.PI * 2);
-  ctx.fill();
+  for (let i = 0; i < count; i++) {
+    const sx = ((i * 73 + 17) % 100) / 100;
+    const sy = ((i * 41 + 59) % 100) / 100;
+    const x = cx + (0.06 + sx * 0.8) * cw;
+    const y = cy + (0.22 + sy * 0.74) * ch;
+    const r = i % 5 === 0 ? 3.5 : i % 2 === 0 ? 2.4 : 1.5;
+    const opacity = 0.25 + (i % 4) * 0.14;
+    ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -253,7 +282,7 @@ async function drawBrandFooter(
   const logoCy = 1806;
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(88, 1730);
@@ -261,7 +290,7 @@ async function drawBrandFooter(
   ctx.stroke();
   ctx.restore();
 
-  await drawUnicornBadge(ctx, logoCx, logoCy, logoR, 'rgba(255,255,255,0.38)');
+  await drawUnicornBadge(ctx, logoCx, logoCy, logoR, 'rgba(255,255,255,0.4)');
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -274,61 +303,54 @@ async function drawBrandFooter(
   ctx.fillText('UNICORN.COM/WRAPPED', logoCx + logoR + 24, 1834);
 }
 
-function applyFilmGrain(ctx: CanvasRenderingContext2D) {
-  const grainCanvas = document.createElement('canvas');
-  grainCanvas.width = 256;
-  grainCanvas.height = 256;
-  const gctx = grainCanvas.getContext('2d');
-  if (!gctx) return;
-
-  const imgData = gctx.createImageData(256, 256);
-  for (let i = 0; i < imgData.data.length; i += 4) {
-    const n = (Math.random() + Math.random()) * 0.5 * 255;
-    imgData.data[i] = n;
-    imgData.data[i + 1] = n;
-    imgData.data[i + 2] = n;
-    imgData.data[i + 3] = 24;
-  }
-  gctx.putImageData(imgData, 0, 0);
-  const pattern = ctx.createPattern(grainCanvas, 'repeat');
-  if (pattern) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'overlay';
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-}
-
 async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberProfile) {
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
+  drawLiveThermalBackdrop(ctx, 'intro', W, H);
 
-  ctx.save();
-  ctx.filter = 'blur(28px)';
-  drawThermalRing(ctx, 220, 200, 520, 340, -0.3);
-  drawThermalRing(ctx, 880, 260, 500, 360, 0.35);
-  drawThermalRing(ctx, 540, 540, 520, 340, -0.1);
-  ctx.filter = 'none';
-  const scrim = ctx.createLinearGradient(0, 580, 0, 1280);
+  // Subtle matte charcoal scrim across lower center matching Slide1Intro on screen
+  const scrim = ctx.createLinearGradient(0, 680, 0, 1460);
   scrim.addColorStop(0, 'rgba(20,20,20,0)');
-  scrim.addColorStop(0.55, 'rgba(20,20,20,0.92)');
-  scrim.addColorStop(1, '#141414');
+  scrim.addColorStop(0.42, 'rgba(20,20,20,0.84)');
+  scrim.addColorStop(1, 'rgba(20,20,20,0.92)');
   ctx.fillStyle = scrim;
-  ctx.fillRect(0, 580, W, 1340);
+  ctx.fillRect(0, 680, W, H - 680);
+
+  applyFilmGrainToCanvas(ctx, W, H, 22);
+
+  // Top Unicorn Wrapped 2026 badge pill
+  const pillW = 468;
+  const pillH = 64;
+  const pillX = (W - pillW) / 2;
+  const pillY = 112;
+  ctx.save();
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 32);
+  ctx.fillStyle = 'rgba(20, 20, 24, 0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.restore();
 
-  const pSize = 580;
+  await drawUnicornBadge(ctx, pillX + 36, pillY + pillH / 2, 22, 'rgba(255,255,255,0.45)');
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('UNICORN WRAPPED 2026', pillX + 74, pillY + pillH / 2 + 1);
+
+  // Circular Avatar
+  const pSize = 520;
   const px = (W - pSize) / 2;
-  const py = 240;
+  const py = 236;
   const pRadius = pSize / 2;
   const pcx = px + pRadius;
   const pcy = py + pRadius;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowColor = 'rgba(0,0,0,0.72)';
   ctx.shadowBlur = 50;
-  ctx.shadowOffsetY = 24;
+  ctx.shadowOffsetY = 22;
   ctx.beginPath();
   ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
   ctx.closePath();
@@ -341,7 +363,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.save();
   ctx.beginPath();
   ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.restore();
@@ -351,32 +373,42 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
 
   ctx.fillStyle = '#D9F99D';
   ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Khoảnh khắc khởi đầu 2026 của', W / 2, 956);
+  ctx.fillText('Khoảnh khắc khởi đầu 2026 của', W / 2, 886);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 88px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(fitSingleLine(ctx, member.name, 920), W / 2, 1068);
+  let nameSize = 88;
+  ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+  while (nameSize > 56 && ctx.measureText(member.name).width > 920) {
+    nameSize -= 4;
+    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+  }
+  const nameLines = wrapLines(ctx, member.name, 920, 2);
+  nameLines.forEach((line, idx) => {
+    ctx.fillText(line, W / 2, 998 + idx * (nameSize * 1.12));
+  });
 
+  const afterNameY = 998 + (nameLines.length - 1) * (nameSize * 1.12);
   ctx.fillStyle = '#F4F4F5';
-  ctx.font = '700 34px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(
-    fitSingleLine(ctx, `${member.role} · ${member.department}`, 920),
-    W / 2,
-    1136
-  );
+  ctx.font = '700 33px "Plus Jakarta Sans", sans-serif';
+  const roleLines = wrapLines(ctx, `${member.role} · ${member.department}`, 900, 2);
+  roleLines.forEach((line, idx) => {
+    ctx.fillText(line, W / 2, afterNameY + 68 + idx * 42);
+  });
 
+  const headStartY = afterNameY + 68 + roleLines.length * 42 + 60;
   ctx.fillStyle = '#F4F4F5';
   ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
   const headLines = wrapLines(ctx, member.introHeadline, 860, 2);
   headLines.forEach((line, i) => {
-    ctx.fillText(line, W / 2, 1252 + i * 56);
+    ctx.fillText(line, W / 2, headStartY + i * 56);
   });
 
-  ctx.fillStyle = 'rgba(244,244,245,0.85)';
+  const subStartY = headStartY + headLines.length * 56 + 34;
+  ctx.fillStyle = 'rgba(244,244,245,0.88)';
   ctx.font = '500 32px "Plus Jakarta Sans", sans-serif';
   const subLines = wrapLines(ctx, member.introSubline, 840, 3);
   subLines.forEach((line, i) => {
-    ctx.fillText(line, W / 2, 1412 + i * 46);
+    ctx.fillText(line, W / 2, subStartY + i * 46);
   });
 
   await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · KHỞI ĐẦU`);
@@ -385,38 +417,42 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
 async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberProfile) {
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
+  drawLiveThermalBackdrop(ctx, 'days', W, H);
 
-  ctx.save();
-  ctx.filter = 'blur(28px)';
-  drawThermalRing(ctx, 540, 120, 620, 320, 0.08);
-  drawThermalRing(ctx, 840, 1780, 580, 340, -0.25);
-  ctx.filter = 'none';
-  ctx.restore();
+  // Subtle center readability backdrop so lavender typography stays crisp over bright thermal waves
+  const centerGlow = ctx.createRadialGradient(W / 2, 880, 60, W / 2, 880, 560);
+  centerGlow.addColorStop(0, 'rgba(20, 20, 24, 0.56)');
+  centerGlow.addColorStop(0.65, 'rgba(20, 20, 24, 0.24)');
+  centerGlow.addColorStop(1, 'rgba(20, 20, 24, 0)');
+  ctx.fillStyle = centerGlow;
+  ctx.fillRect(0, 280, W, 1200);
+
+  applyFilmGrainToCanvas(ctx, W, H, 22);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = '#A5B4FC';
   ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Đỉnh nóc kịch trần', W / 2, 680);
+  ctx.fillText('Đỉnh nóc kịch trần', W / 2, 668);
 
   ctx.save();
-  ctx.shadowColor = 'rgba(165, 180, 252, 0.45)';
+  ctx.shadowColor = 'rgba(165, 180, 252, 0.5)';
   ctx.shadowBlur = 46;
   ctx.fillStyle = '#A5B4FC';
-  ctx.font = '800 260px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`${member.daysTogether}`, W / 2, 956);
+  ctx.font = '800 264px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`${member.daysTogether}`, W / 2, 950);
   ctx.restore();
 
   ctx.fillStyle = '#A5B4FC';
   ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ngày đồng hành cùng Unicorn', W / 2, 1054);
+  ctx.fillText('ngày đồng hành cùng Unicorn', W / 2, 1052);
 
-  ctx.fillStyle = 'rgba(165, 180, 252, 0.85)';
+  ctx.fillStyle = 'rgba(199, 210, 254, 0.9)';
   ctx.font = '500 36px "Plus Jakarta Sans", sans-serif';
   const subLines = wrapLines(ctx, member.daysSubline, 760, 3);
   subLines.forEach((line, i) => {
-    ctx.fillText(line, W / 2, 1168 + i * 52);
+    ctx.fillText(line, W / 2, 1170 + i * 52);
   });
 
   await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${member.daysTogether} NGÀY`);
@@ -424,44 +460,36 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
 
 async function renderSlide3Personality(
   ctx: CanvasRenderingContext2D,
-  member: MemberProfile
+  member: MemberProfile,
+  flipped = false
 ) {
   ctx.fillStyle = '#151422';
   ctx.fillRect(0, 0, W, H);
+  drawLiveThermalBackdrop(ctx, 'personality', W, H);
+  applyFilmGrainToCanvas(ctx, W, H, 20);
 
-  // Aurora ribbons
-  ctx.save();
-  ctx.filter = 'blur(60px)';
-  const g1 = ctx.createRadialGradient(260, 480, 40, 260, 480, 520);
-  g1.addColorStop(0, 'rgba(139, 92, 246, 0.72)');
-  g1.addColorStop(1, 'transparent');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-
-  const g2 = ctx.createRadialGradient(840, 860, 40, 840, 860, 500);
-  g2.addColorStop(0, 'rgba(6, 182, 212, 0.65)');
-  g2.addColorStop(1, 'transparent');
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, W, H);
-
-  const g3 = ctx.createRadialGradient(480, 1280, 40, 480, 1280, 520);
-  g3.addColorStop(0, 'rgba(236, 72, 153, 0.55)');
-  g3.addColorStop(1, 'transparent');
-  ctx.fillStyle = g3;
-  ctx.fillRect(0, 0, W, H);
-  ctx.filter = 'none';
-  ctx.restore();
+  // Characteristic floating 4-point diamond stars from Slide 3
+  const starPalette = ['#8B5CF6', '#06B6D4', '#EC4899', '#FFFFFF', '#BAE6FD'];
+  for (let i = 0; i < 16; i++) {
+    const sx = (0.06 + ((i * 53 + 11) % 88) / 100) * W;
+    const sy = (0.08 + ((i * 37 + 19) % 80) / 100) * H;
+    // Skip central card footprint so stars frame the card cleanly
+    if (sx > 130 && sx < 950 && sy > 260 && sy < 1440) continue;
+    const sz = 28 + (i % 4) * 12;
+    drawFourPointStar(ctx, sx, sy, sz, starPalette[i % starPalette.length], 0.85);
+  }
 
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#A5B4FC';
   ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Thẻ tính cách 2026 của bạn', W / 2, 210);
+  ctx.fillText('Thẻ tính cách 2026 của bạn', W / 2, 204);
 
-  // Centered asymmetric card
+  // Centered asymmetric card (no outer blurry box-shadow)
   const cw = 780;
-  const ch = 1120;
+  const ch = 1140;
   const cx = (W - cw) / 2;
-  const cy = 286;
+  const cy = 276;
 
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
@@ -477,15 +505,17 @@ async function renderSlide3Personality(
 
   // Contained subtle diagonal metallic sheen inside card frame
   const sheen = ctx.createLinearGradient(cx, cy, cx + cw * 0.85, cy + ch * 0.65);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.20)');
+  sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
   sheen.addColorStop(0.45, 'rgba(255,255,255,0.06)');
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(cx, cy, cw, ch);
 
+  drawCardStardust(ctx, cx, cy, cw, ch, 64);
+
   // Right vertical strip
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.24)';
+  ctx.fillStyle = 'rgba(255,255,255,0.26)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
   ctx.strokeStyle = 'rgba(255,255,255,0.28)';
   ctx.lineWidth = 2;
@@ -497,73 +527,177 @@ async function renderSlide3Personality(
   await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(10,10,10,0.35)');
 
   ctx.save();
-  ctx.translate(cx + cw - stripW / 2, cy + ch / 2);
+  ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
   ctx.rotate(Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
-  ctx.font = '900 38px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('2026 WRAPPED  ·  TÍNH CÁCH', 0, 0);
+  ctx.font = '900 36px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(
+    flipped
+      ? `EDITION 2026  ·  #${String(member.rank).padStart(2, '0')}`
+      : '2026 WRAPPED  ·  TÍNH CÁCH',
+    0,
+    0
+  );
   ctx.restore();
 
-  // Circular portrait inside top-left curve
-  const pSize = 440;
-  const px = cx + 64;
-  const py = cy + 68;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 6, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fill();
+  const contentX = cx + 60;
+  const contentMaxW = cw - stripW - 104;
+
+  if (!flipped) {
+    // FRONT FACE
+    const pSize = 430;
+    const px = cx + 60;
+    const py = cy + 68;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fill();
+    ctx.restore();
+    await drawMemberPortrait(ctx, member, px, py, pSize, true);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 58px "Plus Jakarta Sans", sans-serif';
+    const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
+    archLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, cy + 626 + idx * 68);
+    });
+
+    const tagY = cy + 626 + archLines.length * 68 + 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+    const tagLines = wrapLines(ctx, member.personality.tagline, contentMaxW, 3);
+    tagLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, tagY + idx * 38);
+    });
+
+    const divY = cy + 910;
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX, divY);
+    ctx.lineTo(contentX + contentMaxW, divY);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(member.personality.topTraitLabel.toUpperCase(), contentX, divY + 52);
+    ctx.fillText(member.personality.energyScoreLabel.toUpperCase(), contentX + 286, divY + 52);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(member.personality.topTraitValue, contentX, divY + 122);
+    ctx.fillText(member.personality.energyScoreValue, contentX + 286, divY + 122);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(member.personality.badgeText, contentX + 286, divY + 164);
+  } else {
+    // BACK FACE (Hồ sơ năng lực + 3 thanh chỉ số Unicorn + Quote)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = 'rgba(30, 27, 75, 0.84)';
+    ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
+    const headerLines = wrapLines(
+      ctx,
+      `HỒ SƠ NĂNG LỰC · ${member.name.toUpperCase()}`,
+      contentMaxW,
+      2
+    );
+    headerLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, cy + 124 + idx * 34);
+    });
+
+    const archStartY = cy + 124 + headerLines.length * 34 + 34;
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+    const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
+    archLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, archStartY + idx * 62);
+    });
+
+    // Dark frosted glass card with 3 Unicorn traits
+    const boxY = archStartY + archLines.length * 62 + 12;
+    const boxH = 420;
+    ctx.save();
+    drawRoundedRect(ctx, contentX, boxY, contentMaxW, boxH, 36);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.64)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    const traits = member.personality.backTraits.slice(0, 3);
+    traits.forEach((trait, idx) => {
+      const rowY = boxY + 76 + idx * 124;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(trait.label, contentX + 34, rowY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${trait.score}/100`, contentX + contentMaxW - 34, rowY);
+
+      // Bar track
+      const barX = contentX + 34;
+      const barY = rowY + 24;
+      const barW = contentMaxW - 68;
+      const barH = 18;
+      ctx.save();
+      drawRoundedRect(ctx, barX, barY, barW, barH, 9);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.fill();
+
+      const fillW = Math.max(barH, (barW * Math.min(100, Math.max(1, trait.score))) / 100);
+      drawRoundedRect(ctx, barX, barY, fillW, barH, 9);
+      const barGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      barGrad.addColorStop(0, '#FDE68A');
+      barGrad.addColorStop(0.5, '#A7F3D0');
+      barGrad.addColorStop(1, '#BAE6FD');
+      ctx.fillStyle = barGrad;
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Quote & Role at bottom of card back
+    const quoteTopY = cy + 876;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX, quoteTopY);
+    ctx.lineTo(contentX + contentMaxW, quoteTopY);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'italic 600 30px "Plus Jakarta Sans", sans-serif';
+    const quoteLines = wrapLines(ctx, `"${member.personality.quote}"`, contentMaxW, 3);
+    quoteLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, quoteTopY + 54 + idx * 42);
+    });
+
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+    const roleLines = wrapLines(ctx, `${member.role} · ${member.department}`, contentMaxW, 2);
+    roleLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, cy + 1048 + idx * 34);
+    });
+  }
+
   ctx.restore();
-  await drawMemberPortrait(ctx, member, px, py, pSize, true);
 
-  // Archetype + tagline + stats
-  const contentX = cx + 64;
-  const contentMaxW = cw - stripW - 110;
-
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 62px "Plus Jakarta Sans", sans-serif';
-  const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
-  archLines.forEach((line, idx) => {
-    ctx.fillText(line, contentX, cy + 640 + idx * 72);
-  });
-
-  ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
-  const tagLines = wrapLines(ctx, member.personality.tagline, contentMaxW, 2);
-  tagLines.forEach((line, idx) => {
-    ctx.fillText(line, contentX, cy + 790 + idx * 40);
-  });
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(contentX, cy + 892);
-  ctx.lineTo(contentX + contentMaxW, cy + 892);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(member.personality.topTraitLabel, contentX, cy + 946);
-  ctx.fillText(member.personality.energyScoreLabel, contentX + 290, cy + 946);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 56px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(member.personality.topTraitValue, contentX, cy + 1018);
-  ctx.fillText(member.personality.energyScoreValue, contentX + 290, cy + 1018);
-
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(member.personality.badgeText, contentX + 290, cy + 1060);
-
-  ctx.restore();
-
+  // Crisp 3px border around card frame
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.38)';
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
@@ -577,35 +711,45 @@ async function renderSlide4Projects(
 ) {
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
+  drawLiveThermalBackdrop(ctx, 'projects', W, H);
 
-  ctx.save();
-  ctx.filter = 'blur(28px)';
-  drawThermalRing(ctx, 540, 140, 620, 320, 0.05);
-  drawThermalRing(ctx, 220, 1760, 420, 280, 0.25);
-  ctx.filter = 'none';
-  ctx.restore();
+  // Dark matte center vignette framing edge thermal waves so full project list + roles stay crisp
+  const centerVignette = ctx.createRadialGradient(W / 2, 920, 120, W / 2, 920, 680);
+  centerVignette.addColorStop(0, 'rgba(20, 20, 24, 0.72)');
+  centerVignette.addColorStop(0.65, 'rgba(20, 20, 24, 0.45)');
+  centerVignette.addColorStop(1, 'rgba(20, 20, 24, 0)');
+  ctx.fillStyle = centerVignette;
+  ctx.fillRect(0, 220, W, 1460);
+
+  applyFilmGrainToCanvas(ctx, W, H, 22);
 
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#D9F99D';
   ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, 330 + idx * 70);
+    ctx.fillText(line, W / 2, 278 + idx * 70);
   });
 
-  const listX = 96;
-  const listW = W - 192;
-  let startY = 480;
-  const rowH = 204;
+  const projects = member.projects;
+  const listX = 88;
+  const listW = W - 176;
+  const availTop = 428;
+  const availBottom = 1690;
+  const count = Math.max(1, projects.length);
+  const rowH = Math.min(238, Math.floor((availBottom - availTop) / count));
+  const compactMode = count > 5;
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  let startY = availTop + Math.max(0, Math.floor((availBottom - availTop - rowH * count) / 2));
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.24)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(listX, startY);
   ctx.lineTo(listX + listW, startY);
   ctx.stroke();
 
-  const projects = member.projects.slice(0, 5);
   for (let idx = 0; idx < projects.length; idx++) {
     const proj = projects[idx];
     const rowMidY = startY + rowH / 2;
@@ -613,13 +757,12 @@ async function renderSlide4Projects(
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = idx === 0 ? '#FFFFFF' : 'rgba(217, 249, 157, 0.88)';
-    ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = idx === 0 ? '#FFFFFF' : 'rgba(217, 249, 157, 0.9)';
+    ctx.font = `800 ${compactMode ? 34 : 42}px "Plus Jakarta Sans", sans-serif`;
     ctx.fillText(`${idx + 1}`, listX, rowMidY);
 
-    // Thumbnail square (uploaded image or gradient + initials fallback)
-    const thumbSize = 112;
-    const tx = listX + 64;
+    const thumbSize = compactMode ? 88 : 112;
+    const tx = listX + 58;
     const ty = rowMidY - thumbSize / 2;
     ctx.save();
     drawRoundedRect(ctx, tx, ty, thumbSize, thumbSize, 16);
@@ -647,7 +790,7 @@ async function renderSlide4Projects(
       ctx.fillRect(tx, ty, thumbSize, thumbSize);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+      ctx.font = `800 ${compactMode ? 28 : 36}px "Plus Jakarta Sans", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
@@ -660,29 +803,47 @@ async function renderSlide4Projects(
 
     ctx.save();
     drawRoundedRect(ctx, tx, ty, thumbSize, thumbSize, 16);
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
 
-    const textX = tx + thumbSize + 36;
-    const textMaxW = listX + listW - textX - 24;
+    // Full Project Name + Full Role/Impact without ellipsis truncation
+    const textX = tx + thumbSize + 32;
+    const textMaxW = listX + listW - textX - 12;
+
+    const nameSize = compactMode ? 30 : 36;
+    const roleSize = compactMode ? 23 : 27;
+    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+    const nameLines = wrapLines(ctx, proj.name, textMaxW, 2);
+
+    ctx.font = `600 ${roleSize}px "Plus Jakarta Sans", sans-serif`;
+    const roleLines = wrapLines(ctx, `${proj.role} · ${proj.impact}`, textMaxW, 2);
+
+    const nameLineH = nameSize * 1.18;
+    const roleLineH = roleSize * 1.24;
+    const blockH = nameLines.length * nameLineH + 6 + roleLines.length * roleLineH;
+    let textY = rowMidY - blockH / 2 + nameSize * 0.85;
+
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = idx === 0 ? '#FFFFFF' : '#D9F99D';
-    ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(fitSingleLine(ctx, proj.name, textMaxW), textX, rowMidY - 8);
+    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+    nameLines.forEach((line) => {
+      ctx.fillText(line, textX, textY);
+      textY += nameLineH;
+    });
 
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.font = '500 30px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      fitSingleLine(ctx, `${proj.role} · ${proj.impact}`, textMaxW),
-      textX,
-      rowMidY + 38
-    );
+    textY += 4;
+    ctx.fillStyle = 'rgba(255,255,255,0.84)';
+    ctx.font = `600 ${roleSize}px "Plus Jakarta Sans", sans-serif`;
+    roleLines.forEach((line) => {
+      ctx.fillText(line, textX, textY);
+      textY += roleLineH;
+    });
 
     startY += rowH;
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.24)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(listX, startY);
@@ -690,36 +851,52 @@ async function renderSlide4Projects(
     ctx.stroke();
   }
 
-  await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · TOP 5 DỰ ÁN`);
+  await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · DẤU ẤN DỰ ÁN`);
 }
 
 async function renderSlide5RankCard(
   ctx: CanvasRenderingContext2D,
-  member: MemberProfile
+  member: MemberProfile,
+  flipped = false
 ) {
   ctx.fillStyle = '#151624';
   ctx.fillRect(0, 0, W, H);
+  drawLiveThermalBackdrop(ctx, 'pack', W, H);
+  applyFilmGrainToCanvas(ctx, W, H, 20);
 
+  // Orbiting shimmering holographic stardust particles matching Slide 5 background
+  const orbitColors = ['#CFFAFE', '#06B6D4', '#8B5CF6', '#FBBF24', '#FFFFFF'];
   ctx.save();
-  ctx.filter = 'blur(72px)';
-  const g1 = ctx.createRadialGradient(540, 780, 60, 540, 780, 620);
-  g1.addColorStop(0, 'rgba(103, 232, 249, 0.34)');
-  g1.addColorStop(0.55, 'rgba(165, 180, 252, 0.24)');
-  g1.addColorStop(1, 'transparent');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-  ctx.filter = 'none';
+  for (let i = 0; i < 32; i++) {
+    const angle = (i / 32) * Math.PI * 2;
+    const rx = (0.36 + (i % 4) * 0.06) * W;
+    const ry = (0.38 + (i % 3) * 0.05) * H;
+    const px = W * 0.5 + Math.cos(angle) * rx;
+    const py = H * 0.48 + Math.sin(angle) * ry;
+    if (px > 130 && px < 950 && py > 260 && py < 1440) continue;
+    const r = i % 4 === 0 ? 5 : i % 2 === 0 ? 3.5 : 2.5;
+    const col = orbitColors[i % orbitColors.length];
+    ctx.globalAlpha = 0.65;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#A5B4FC';
   ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Thứ hạng 2026 của bạn', W / 2, 210);
+  ctx.fillText('Thứ hạng 2026 của bạn', W / 2, 204);
 
+  // Centered asymmetric card (strictly clipped, no top-left blurry corner halo)
   const cw = 780;
-  const ch = 1120;
+  const ch = 1140;
   const cx = (W - cw) / 2;
-  const cy = 286;
+  const cy = 276;
 
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
@@ -740,6 +917,8 @@ async function renderSlide5RankCard(
   ctx.fillStyle = sheen5;
   ctx.fillRect(cx, cy, cw, ch);
 
+  drawCardStardust(ctx, cx, cy, cw, ch, 64);
+
   const stripW = 110;
   ctx.fillStyle = 'rgba(255,255,255,0.26)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
@@ -753,92 +932,170 @@ async function renderSlide5RankCard(
   await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(10,10,10,0.35)');
 
   ctx.save();
-  ctx.translate(cx + cw - stripW / 2, cy + ch / 2);
+  ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
   ctx.rotate(Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
-  ctx.font = '900 38px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  ctx.font = '900 36px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
   ctx.fillText(`2026 WRAPPED  ·  #${member.rank} / 50`, 0, 0);
   ctx.restore();
 
-  const pSize = 400;
-  const px = cx + 64;
-  const py = cy + 62;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
-  ctx.fillStyle = '#CFFAFE';
-  ctx.fill();
-  ctx.restore();
-  await drawMemberPortrait(ctx, member, px, py, pSize, true);
+  const contentX = cx + 60;
+  const contentMaxW = cw - stripW - 104;
 
-  const contentX = cx + 64;
-  const contentMaxW = cw - stripW - 110;
+  if (!flipped) {
+    // FRONT FACE
+    const pSize = 370;
+    const px = cx + 60;
+    const py = cy + 62;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#CFFAFE';
+    ctx.fill();
+    ctx.restore();
+    await drawMemberPortrait(ctx, member, px, py, pSize, true);
 
-  // Rank badge cleanly above full name so name uses 100% width
-  const rankBadgeText = `#${member.rank} / 50`;
-  ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  const badgeW = ctx.measureText(rankBadgeText).width + 36;
-  ctx.save();
-  drawRoundedRect(ctx, contentX, cy + 528, badgeW, 48, 12);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
+    // Rank badge cleanly above full name so name uses 100% width
+    const rankBadgeText = `#${member.rank} / 50`;
+    ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    const badgeW = ctx.measureText(rankBadgeText).width + 36;
+    ctx.save();
+    drawRoundedRect(ctx, contentX, cy + 490, badgeW, 46, 12);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
 
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FDE68A';
-  ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(rankBadgeText, contentX + 18, cy + 553);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(rankBadgeText, contentX + 18, cy + 514);
 
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#FFFFFF';
-  let nameFontSize = 70;
-  ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
-  while (nameFontSize > 46 && ctx.measureText(member.name).width > contentMaxW) {
-    nameFontSize -= 4;
+    // Full member name (never truncated with ellipsis)
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#FFFFFF';
+    let nameFontSize = 68;
     ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+    while (nameFontSize > 46 && ctx.measureText(member.name).width > contentMaxW) {
+      nameFontSize -= 4;
+      ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+    }
+    const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
+    const nameStartY = cy + 610;
+    nameLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, nameStartY + idx * (nameFontSize * 1.1));
+    });
+
+    // Full "Thành viên Nhà Unicorn · Unicorn House 2026" (never truncated with ellipsis)
+    const afterNameY = nameStartY + (nameLines.length - 1) * (nameFontSize * 1.1);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = '600 27px "Plus Jakarta Sans", sans-serif';
+    const identityLine = `${member.role} · ${member.department}`;
+    const identityLines = wrapLines(ctx, identityLine, contentMaxW, 2);
+    identityLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, afterNameY + 52 + idx * 36);
+    });
+
+    const divY = Math.max(cy + 876, afterNameY + 52 + identityLines.length * 36 + 22);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX, divY);
+    ctx.lineTo(contentX + contentMaxW, divY);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('TỔNG ĐIỂM', contentX, divY + 58);
+    ctx.fillText('TOP % UNICORN', contentX + 290, divY + 58);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 66px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(member.rankScore, contentX, divY + 136);
+    ctx.fillText(member.topPercent, contentX + 290, divY + 136);
+  } else {
+    // BACK FACE (Danh sách dự án & vai trò)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = '#0F172A';
+    let nameFontSize = 62;
+    ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+    while (nameFontSize > 44 && ctx.measureText(member.name).width > contentMaxW) {
+      nameFontSize -= 3;
+      ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+    }
+    const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
+    nameLines.forEach((line, idx) => {
+      ctx.fillText(line, contentX, cy + 150 + idx * (nameFontSize * 1.12));
+    });
+
+    const boxY = cy + 150 + nameLines.length * (nameFontSize * 1.12) + 22;
+    const boxBottom = cy + 1018;
+    const boxH = boxBottom - boxY;
+    ctx.save();
+    drawRoundedRect(ctx, contentX, boxY, contentMaxW, boxH, 36);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.64)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    const projects = member.projects.slice(0, 5);
+    const rowStep = (boxH - 32) / Math.max(1, projects.length);
+    projects.forEach((proj, idx) => {
+      const rowY = boxY + 24 + idx * rowStep;
+      if (idx > 0) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(contentX + 28, rowY - 10);
+        ctx.lineTo(contentX + contentMaxW - 28, rowY - 10);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${idx + 1}`, contentX + 28, rowY + 26);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+      const pLines = wrapLines(ctx, proj.name, contentMaxW - 96, 2);
+      pLines.forEach((line, li) => {
+        ctx.fillText(line, contentX + 66, rowY + 26 + li * 30);
+      });
+
+      const roleStartY = rowY + 26 + pLines.length * 30 + 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
+      const rLines = wrapLines(ctx, `${proj.role} · ${proj.impact}`, contentMaxW - 96, 2);
+      rLines.forEach((line, li) => {
+        ctx.fillText(line, contentX + 66, roleStartY + li * 25);
+      });
+    });
+
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = '800 27px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(member.personality.archetype, contentX, cy + 1076);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`${member.daysTogether} ngày`, contentX + contentMaxW, cy + 1076);
+    ctx.textAlign = 'left';
   }
-  const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
-  nameLines.forEach((line, idx) => {
-    ctx.fillText(line, contentX, cy + 654 + idx * (nameFontSize * 1.04));
-  });
-
-  const subOffsetY = nameLines.length > 1 ? 68 : 0;
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(
-    fitSingleLine(ctx, `${member.role} · ${member.department}`, contentMaxW),
-    contentX,
-    cy + 716 + subOffsetY
-  );
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(contentX, cy + 836);
-  ctx.lineTo(contentX + contentMaxW, cy + 836);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TỔNG ĐIỂM', contentX, cy + 910);
-  ctx.fillText('TOP % UNICORN', contentX + 290, cy + 910);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 66px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(member.rankScore, contentX, cy + 990);
-  ctx.fillText(member.topPercent, contentX + 290, cy + 990);
 
   ctx.restore();
 
+  // Crisp 3px border around card frame (no blurry outer glow)
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.38)';
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
@@ -848,7 +1105,8 @@ async function renderSlide5RankCard(
 
 export async function renderSlidePngBlob(
   member: MemberProfile,
-  slideIndex: number
+  slideIndex: number,
+  options?: SlideExportOptions
 ): Promise<Blob> {
   if (slideIndex === 5) {
     return exportRecapPosterBlob(member);
@@ -868,26 +1126,26 @@ export async function renderSlidePngBlob(
       await renderSlide2Days(ctx, member);
       break;
     case 2:
-      await renderSlide3Personality(ctx, member);
+      await renderSlide3Personality(ctx, member, Boolean(options?.slide3Flipped));
       break;
     case 3:
       await renderSlide4Projects(ctx, member);
       break;
     case 4:
     default:
-      await renderSlide5RankCard(ctx, member);
+      await renderSlide5RankCard(ctx, member, Boolean(options?.slide5Flipped));
       break;
   }
 
-  applyFilmGrain(ctx);
   return canvasToBlob(canvas);
 }
 
 export async function downloadSlidePng(
   member: MemberProfile,
-  slideIndex: number
+  slideIndex: number,
+  options?: SlideExportOptions
 ): Promise<Blob> {
-  const blob = await renderSlidePngBlob(member, slideIndex);
+  const blob = await renderSlidePngBlob(member, slideIndex, options);
   const suffix = slideIndex === 5 ? '' : `-slide-${slideIndex + 1}`;
   triggerBlobDownload(blob, `unicorn-wrapped-2026-${member.id}${suffix}.png`);
   return blob;

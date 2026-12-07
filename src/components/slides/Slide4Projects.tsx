@@ -101,13 +101,13 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
               {/* Project title & role/impact */}
               <div className="min-w-0 flex-1">
                 <div
-                  className={`font-display-wrapped truncate text-[17px] leading-[1.2] tracking-[-0.025em] transition-colors sm:text-[18px] ${
+                  className={`font-display-wrapped truncate text-[17px] leading-[1.35] tracking-[-0.025em] transition-colors sm:text-[18px] ${
                     isActive ? 'text-white' : 'text-[#D9F99D]'
                   }`}
                 >
                   {proj.name}
                 </div>
-                <div className="mt-0.5 truncate text-[12px] font-medium text-white/75">
+                <div className="mt-0.5 truncate text-[12px] leading-[1.38] font-medium text-white/75">
                   {proj.role} · {proj.impact}
                 </div>
               </div>

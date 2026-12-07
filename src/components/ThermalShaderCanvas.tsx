@@ -24,6 +24,33 @@ interface ThermalShaderCanvasProps {
   className?: string;
 }
 
+type ThermalCaptureHandler = (
+  destCtx: CanvasRenderingContext2D,
+  variant: ThermalVariant,
+  destWidth: number,
+  destHeight: number
+) => boolean;
+
+let activeThermalCapture: ThermalCaptureHandler | null = null;
+
+/**
+ * Captures the live rendered shader frame directly from ThermalShaderCanvas
+ * at 9:16 portrait aspect ratio onto a 2D export canvas.
+ */
+export function drawLiveThermalBackdrop(
+  destCtx: CanvasRenderingContext2D,
+  variant: ThermalVariant,
+  destWidth: number,
+  destHeight: number
+): boolean {
+  if (!activeThermalCapture) return false;
+  try {
+    return activeThermalCapture(destCtx, variant, destWidth, destHeight);
+  } catch {
+    return false;
+  }
+}
+
 const VARIANT_INDEX: Record<ThermalVariant, number> = {
   selector: 0,
   intro: 1,
@@ -342,6 +369,7 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
       antialias: false,
       depth: false,
       stencil: false,
+      preserveDrawingBuffer: true,
       powerPreference: 'low-power',
     });
 
@@ -473,11 +501,41 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
     };
 
     syncLoopRef.current = syncLoop;
+    activeThermalCapture = (destCtx, targetVariant, destW, destH) => {
+      if (gl.isContextLost()) return false;
+      const prevW = canvas.width;
+      const prevH = canvas.height;
+      const capW = isMobileViewport() ? 540 : 720;
+      const capH = isMobileViewport() ? 960 : 1280;
+
+      canvas.width = capW;
+      canvas.height = capH;
+      gl.viewport(0, 0, capW, capH);
+
+      const smooth = smoothedPtrRef.current;
+      gl.uniform1f(timeLoc, activeElapsedSec);
+      gl.uniform2f(resLoc, capW, capH);
+      gl.uniform1f(varLoc, VARIANT_INDEX[targetVariant]);
+      gl.uniform2f(ptrLoc, smooth.nx, smooth.ny);
+      gl.uniform1f(impLoc, smooth.impulse);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.finish();
+
+      destCtx.drawImage(canvas, 0, 0, capW, capH, 0, 0, destW, destH);
+
+      canvas.width = prevW;
+      canvas.height = prevH;
+      gl.viewport(0, 0, prevW, prevH);
+      drawFrame(activeElapsedSec);
+      return true;
+    };
+
     document.addEventListener('visibilitychange', syncLoop);
     syncLoop();
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      activeThermalCapture = null;
       syncLoopRef.current = null;
       drawOnceRef.current = null;
       document.removeEventListener('visibilitychange', syncLoop);

@@ -115,12 +115,12 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
               {projects.map((p, idx) => (
                 <li
                   key={p.id || idx}
-                  className="flex items-baseline gap-1.5 text-[12.5px] font-extrabold leading-[1.2] tracking-[-0.02em]"
+                  className="flex items-baseline gap-1.5 text-[12.5px] font-extrabold leading-[1.34] tracking-[-0.02em]"
                 >
                   <span className="tabular-nums opacity-80 shrink-0 w-3">
                     {idx + 1}
                   </span>
-                  <span className="truncate">{p.name}</span>
+                  <span className="truncate leading-[1.34]">{p.name}</span>
                 </li>
               ))}
             </ol>
@@ -135,7 +135,7 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
               <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-[#FCA5A5]">
                 {member.personality.archetype}
               </div>
-              <p className="mt-1 text-[11px] leading-[1.3] text-[#FCA5A5]/80 line-clamp-2">
+              <p className="mt-1 text-[11px] leading-[1.38] pb-0.5 text-[#FCA5A5]/80 line-clamp-2">
                 {member.personality.tagline}
               </p>
             </div>

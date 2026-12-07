@@ -6,7 +6,7 @@ import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
 import { ShareInitialPayload, ShareSlideModal } from './ShareSlideModal';
 import { unlockAudioContext } from '../utils/soundEffects';
-import { renderSlidePngBlob } from '../utils/slideExporter';
+import { renderSlidePngBlob, SlideExportOptions } from '../utils/slideExporter';
 import {
   createSlidePngFilename,
   isIosDevice,
@@ -78,6 +78,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   const waveActive = isMusicPlaying ?? soundEnabled;
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [slide3Flipped, setSlide3Flipped] = useState(false);
+  const [slide5Flipped, setSlide5Flipped] = useState(false);
   const [shareInitialPayload, setShareInitialPayload] =
     useState<ShareInitialPayload | null>(null);
   const [downloadState, setDownloadState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -99,7 +101,14 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     onVariantChange(SLIDE_VARIANTS[slideIndex]);
     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
     setDownloadState('idle');
-  }, [slideIndex, onVariantChange, onShaderInteraction]);
+    setSlide3Flipped(false);
+    setSlide5Flipped(false);
+  }, [slideIndex, member.id, onVariantChange, onShaderInteraction]);
+
+  const exportOptions: SlideExportOptions = {
+    slide3Flipped,
+    slide5Flipped,
+  };
 
   const openShareModalWithFallback = useCallback(
     (blob: Blob, targetSlideIndex: number) => {
@@ -121,7 +130,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
       if (downloadState === 'saving') return;
       setDownloadState('saving');
       try {
-        const blob = await renderSlidePngBlob(member, slideIndex);
+        const blob = await renderSlidePngBlob(member, slideIndex, {
+          slide3Flipped,
+          slide5Flipped,
+        });
         const filename = createSlidePngFilename(member.id, slideIndex);
         const result = await shareOrDownloadImageBlob(blob, filename);
         if (result === 'cancelled') {
@@ -137,7 +149,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
         setDownloadState('idle');
       }
     },
-    [downloadState, member, openShareModalWithFallback, slideIndex]
+    [downloadState, member, openShareModalWithFallback, slide3Flipped, slide5Flipped, slideIndex]
   );
 
   const goToSlide = useCallback((nextIdx: number) => {
@@ -333,6 +345,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 member={member}
                 soundEnabled={soundEnabled}
                 onShaderInteraction={onShaderInteraction}
+                onFlipChange={setSlide3Flipped}
               />
             )}
             {slideIndex === 3 && <Slide4Projects member={member} />}
@@ -342,6 +355,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 allMembers={allMembers}
                 soundEnabled={soundEnabled}
                 onShaderInteraction={onShaderInteraction}
+                onFlipChange={setSlide5Flipped}
               />
             )}
             {slideIndex === 5 && (
@@ -497,6 +511,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
         member={member}
         slideIndex={slideIndex}
         slideLabel={SLIDE_LABELS[slideIndex]}
+        exportOptions={exportOptions}
         initialPayload={shareInitialPayload}
       />
     </div>
