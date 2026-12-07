@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   Check,
   Cloud,
   CloudUpload,
@@ -16,15 +14,32 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { ADMIN_PIN, MAX_MEMBERS, MemberProfile } from '../types';
+import {
+  ADMIN_PIN,
+  MAX_MEMBERS,
+  MemberProfile,
+  UnicornActivityEntry,
+  UnicornActivityId,
+} from '../types';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { compressPortraitFile } from '../utils/imageCompressor';
+import {
+  UNICORN_ACTIVITIES,
+  UNICORN_BASE_SCORE,
+  applyActivitySyncToMember,
+  calculateFromActivities,
+  formatScoreNumber,
+  getActivityPoints,
+  normalizeActivities,
+  rankAndScoreAllMembers,
+} from '../utils/unicornScoring';
 import {
   DEFAULT_BACK_TRAITS,
   MembersSyncStatus,
@@ -45,6 +60,7 @@ interface AdminPanelProps {
     member: MemberProfile,
     nextList: MemberProfile[]
   ) => Promise<CloudWriteResult>;
+  onBatchUpdateMembers: (nextList: MemberProfile[]) => Promise<CloudWriteResult>;
   onDeleteMember: (
     memberId: string,
     nextList: MemberProfile[]
@@ -59,6 +75,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   members,
   syncStatus,
   onUpsertMember,
+  onBatchUpdateMembers,
   onDeleteMember,
   onResetDefaults,
   onSyncAllToCloud,
@@ -80,10 +97,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [statusTone, setStatusTone] = useState<'ok' | 'warn'>('ok');
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
-  const [uploadingProjIdx, setUploadingProjIdx] = useState<number | null>(null);
+  const [uploadingActivityId, setUploadingActivityId] =
+    useState<UnicornActivityId | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const projectFileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const activityFileInputRefs = useRef<
+    Partial<Record<UnicornActivityId, HTMLInputElement | null>>
+  >({});
 
   useEffect(() => {
     if (!auth) return;
@@ -175,7 +195,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const res = await onUpsertMember(blank, next);
       selectMember(blank);
       if (res.cloudSaved) {
-        setFeedback('Đã thêm thành viên mới và đồng bộ lên Firestore.');
+        setFeedback(
+          res.message || 'Đã thêm thành viên mới và đồng bộ lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
       } else {
         setFeedback(
           res.message || 'Đã thêm thành viên mới (lưu cục bộ).',
@@ -194,7 +217,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const next = members.map((m) => (m.id === draft.id ? draft : m));
       const res = await onUpsertMember(draft, next);
       if (res.cloudSaved) {
-        setFeedback('Đã lưu và đồng bộ thời gian thực lên Firestore.');
+        setFeedback(
+          res.message || 'Đã lưu và đồng bộ thời gian thực lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
         return true;
       }
       setFeedback(
@@ -205,6 +231,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
       );
       return res.localSaved;
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleAutoScoreAndRank = async () => {
+    setCloudBusy(true);
+    try {
+      const merged = draft
+        ? members.map((m) => (m.id === draft.id ? draft : m))
+        : members;
+      const ranked = rankAndScoreAllMembers(merged);
+      const nextSelected =
+        ranked.find((m) => m.id === selectedId) || ranked[0] || null;
+      if (nextSelected) {
+        setDraft(JSON.parse(JSON.stringify(nextSelected)) as MemberProfile);
+      }
+      const res = await onBatchUpdateMembers(ranked);
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message ||
+            `Đã tính điểm, cập nhật 3 chỉ số Thẻ 3D, Slide 4 & xếp hạng #1–#${ranked.length} tự động cho toàn bộ thành viên.`,
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message ||
+            `Đã tính điểm & xếp hạng tự động cho ${ranked.length} thành viên.`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
     } finally {
       setCloudBusy(false);
     }
@@ -240,7 +297,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const res = await onResetDefaults();
       if (res.cloudSaved) {
-        setFeedback('Đã khôi phục dữ liệu mẫu lên Firestore.');
+        setFeedback(
+          res.message || 'Đã khôi phục dữ liệu mẫu lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
       } else {
         setFeedback(
           res.message || 'Đã khôi phục dữ liệu mẫu ban đầu.',
@@ -257,7 +317,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const res = await onSyncAllToCloud();
       if (res.cloudSaved) {
-        setFeedback('Đã đẩy toàn bộ danh sách thành viên lên Firestore.');
+        setFeedback(
+          res.message || 'Đã đẩy toàn bộ danh sách thành viên lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
       } else {
         setFeedback(res.message || 'Chưa thể đồng bộ lên Firestore.', 'warn');
       }
@@ -298,32 +361,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleUploadProjectImage = async (
-    idx: number,
+  const updateActivityEntry = (
+    actId: UnicornActivityId,
+    patch: Partial<UnicornActivityEntry>
+  ) => {
+    if (!draft) return;
+    const current = normalizeActivities(draft.activities);
+    const nextActivities = current.map((entry) =>
+      entry.id === actId ? { ...entry, ...patch } : entry
+    );
+    setDraft(
+      applyActivitySyncToMember({
+        ...draft,
+        activities: nextActivities,
+      })
+    );
+  };
+
+  const handleUploadActivityImage = async (
+    actId: UnicornActivityId,
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     if (!file || !draft) return;
-    setUploadingProjIdx(idx);
+    setUploadingActivityId(actId);
     setStatusMsg('');
     try {
       const compressed = await compressPortraitFile(file, 200, 0.78);
       if (compressed.length > 140_000) {
-        setFeedback('Ảnh dự án quá lớn, vui lòng chọn ảnh khác nhẹ hơn.', 'warn');
+        setFeedback('Ảnh hoạt động quá lớn, vui lòng chọn ảnh khác nhẹ hơn.', 'warn');
         return;
       }
-      const updatedProjects = draft.projects.map((p, i) =>
-        i === idx ? { ...p, imageUrl: compressed } : p
+      const current = normalizeActivities(draft.activities);
+      const nextActivities = current.map((entry) =>
+        entry.id === actId ? { ...entry, imageUrl: compressed } : entry
       );
-      const updated = { ...draft, projects: updatedProjects };
+      const updated = applyActivitySyncToMember({
+        ...draft,
+        activities: nextActivities,
+      });
       setDraft(updated);
       const next = members.map((m) => (m.id === updated.id ? updated : m));
       const res = await onUpsertMember(updated, next);
       if (res.cloudSaved) {
-        setFeedback(`Đã lưu ảnh dự án #${idx + 1} và đồng bộ lên Firestore.`);
+        setFeedback(
+          res.message || 'Đã lưu ảnh hoạt động và đồng bộ lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
       } else if (res.localSaved) {
         setFeedback(
-          res.message || `Đã cập nhật ảnh dự án #${idx + 1} (Slide 4).`,
+          res.message || 'Đã cập nhật ảnh hoạt động cho Slide 4.',
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       } else {
@@ -331,68 +418,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     } catch (err) {
       setFeedback(
-        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh dự án.',
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh hoạt động.',
         'warn'
       );
     } finally {
-      setUploadingProjIdx(null);
-      const inputEl = projectFileInputRefs.current[idx];
+      setUploadingActivityId(null);
+      const inputEl = activityFileInputRefs.current[actId];
       if (inputEl) inputEl.value = '';
     }
   };
 
-  const handleRemoveProjectImage = (idx: number) => {
+  const handleRemoveActivityImage = (actId: UnicornActivityId) => {
     if (!draft) return;
-    const updatedProjects = draft.projects.map((p, i) => {
-      if (i !== idx) return p;
-      const { imageUrl: _removed, ...rest } = p;
+    const current = normalizeActivities(draft.activities);
+    const nextActivities = current.map((entry) => {
+      if (entry.id !== actId) return entry;
+      const { imageUrl: _removed, ...rest } = entry;
       return rest;
     });
-    setDraft({ ...draft, projects: updatedProjects });
-  };
-
-  const handleAddProject = () => {
-    if (!draft || draft.projects.length >= 5) return;
-    const palettes: [string, string][] = [
-      ['#F87171', '#FBBF24'],
-      ['#3B82F6', '#65A30D'],
-      ['#A5B4FC', '#F87171'],
-      ['#65A30D', '#E0F2FE'],
-      ['#FBBF24', '#3B82F6'],
-    ];
-    const nextIdx = draft.projects.length;
-    const newProject = {
-      id: `p-${Date.now().toString(36)}-${nextIdx + 1}`,
-      name: `Dự án #${nextIdx + 1}`,
-      role: 'Thành viên cốt lõi',
-      impact: 'Hoàn thành mục tiêu',
-      palette: palettes[nextIdx % palettes.length],
-    };
-    setDraft({
-      ...draft,
-      projects: [...draft.projects, newProject],
-    });
-  };
-
-  const handleRemoveProject = (idx: number) => {
-    if (!draft || draft.projects.length <= 1) {
-      setFeedback('Cần giữ lại ít nhất 1 dự án.', 'warn');
-      return;
-    }
-    setDraft({
-      ...draft,
-      projects: draft.projects.filter((_, i) => i !== idx),
-    });
-  };
-
-  const handleMoveProject = (idx: number, direction: -1 | 1) => {
-    if (!draft) return;
-    const targetIdx = idx + direction;
-    if (targetIdx < 0 || targetIdx >= draft.projects.length) return;
-    const copy = [...draft.projects];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(targetIdx, 0, moved);
-    setDraft({ ...draft, projects: copy });
+    setDraft(
+      applyActivitySyncToMember({
+        ...draft,
+        activities: nextActivities,
+      })
+    );
   };
 
   const handleCopyShareLink = () => {
@@ -479,7 +528,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAutoScoreAndRank}
+              disabled={cloudBusy}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FDE68A] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FEF08A] disabled:opacity-45 cursor-pointer"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Tính điểm &amp; Xếp hạng tự động</span>
+            </button>
+
             <button
               type="button"
               onClick={handleResetAll}
@@ -945,48 +1004,294 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
-            {/* Top 5 Projects */}
-            <div className="space-y-3 border-t border-white/10 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[14px] font-extrabold text-[#D9F99D]">
-                    Top 5 dự án tham gia (Slide 4 &amp; Poster)
-                  </h3>
-                  <p className="text-[11.5px] text-white/55">
-                    Thêm, sắp xếp thứ tự và tải ảnh riêng cho từng dự án trên Slide 4 ({draft.projects.length}/5).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddProject}
-                  disabled={draft.projects.length >= 5 || cloudBusy}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm dự án</span>
-                </button>
-              </div>
+            {/* Nhật ký 8 Dự án & Hoạt động 2026 */}
+            {(() => {
+              const normalizedActs = normalizeActivities(draft.activities);
+              const actById = new Map(normalizedActs.map((a) => [a.id, a]));
+              const calcPreview = calculateFromActivities(normalizedActs, draft);
 
-              <div className="space-y-2.5">
-                {draft.projects.slice(0, 5).map((proj, idx) => {
-                  const [c1, c2] = proj.palette;
-                  const isUploadingThis = uploadingProjIdx === idx;
-                  return (
-                    <div
-                      key={proj.id || idx}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-extrabold tabular-nums text-[13px] text-[#D9F99D]">
-                            #{idx + 1}
-                          </span>
+              return (
+                <div className="space-y-4 border-t border-white/10 pt-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-[14.5px] font-extrabold text-[#D9F99D]">
+                        Nhật ký 8 Dự án &amp; Hoạt động 2026
+                      </h3>
+                      <p className="mt-0.5 text-[11.5px] text-white/60">
+                        Bật hoạt động đã tham gia &amp; nhập Role cụ thể (+1.500đ/mục). Hệ thống tự động cộng vào Điểm tổng kết (nền {formatScoreNumber(UNICORN_BASE_SCORE)}đ), 3 chỉ số Thẻ 3D và Top dự án Slide 4.
+                      </p>
+                    </div>
 
-                          {/* Project thumbnail preview */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg border border-white/12 bg-white/6 px-2.5 py-1 text-[11.5px] font-bold text-white/85 tabular-nums">
+                        Tham gia: {calcPreview.participatedCount}/8
+                      </span>
+                      <span className="rounded-lg border border-[#D9F99D]/35 bg-[#D9F99D]/12 px-2.5 py-1 text-[11.5px] font-extrabold text-[#D9F99D] tabular-nums">
+                        Điểm dự kiến: {calcPreview.formattedScore}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {UNICORN_ACTIVITIES.map((def, idx) => {
+                      const entry = actById.get(def.id) ?? {
+                        id: def.id,
+                        participated: false,
+                        role: '',
+                        ...(def.hasLevel ? { level: 'participant' as const } : {}),
+                        ...(def.hasDays ? { days: 0 } : {}),
+                      };
+                      const points = getActivityPoints(entry);
+                      const isUploadingThis = uploadingActivityId === def.id;
+                      const [c1, c2] = def.palette;
+
+                      return (
+                        <div
+                          key={def.id}
+                          className={`rounded-xl border p-3.5 transition-colors ${
+                            entry.participated
+                              ? 'border-[#D9F99D]/35 bg-[#D9F99D]/[0.05]'
+                              : 'border-white/10 bg-white/[0.02]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[12px] font-extrabold tabular-nums text-[#D9F99D]">
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                                <span className="text-[13.5px] font-bold text-white">
+                                  {def.title}
+                                </span>
+                                {def.badge && (
+                                  <span className="rounded-md bg-[#FCA5A5]/18 px-2 py-0.5 text-[10.5px] font-extrabold text-[#FCA5A5]">
+                                    {def.badge}
+                                  </span>
+                                )}
+                                {entry.participated && (
+                                  <span className="rounded-md bg-[#D9F99D]/18 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#D9F99D]">
+                                    +{formatScoreNumber(points)}đ
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11.5px] text-white/55">
+                                {def.description}
+                              </p>
+                            </div>
+
+                            {/* Participated Toggle Switch */}
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={entry.participated}
+                              onClick={() =>
+                                updateActivityEntry(def.id, {
+                                  participated: !entry.participated,
+                                  ...(def.hasDays && !entry.participated && !entry.days
+                                    ? { days: 1 }
+                                    : {}),
+                                })
+                              }
+                              className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/12 bg-black/35 px-2.5 py-1.5 text-[11.5px] font-bold text-white/85 hover:bg-white/10 cursor-pointer"
+                            >
+                              <span>
+                                {entry.participated ? 'Đã tham gia' : 'Chưa tham gia'}
+                              </span>
+                              <span
+                                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                                  entry.participated ? 'bg-[#D9F99D]' : 'bg-white/20'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#141414] transition-transform ${
+                                    entry.participated ? 'translate-x-4.5' : 'translate-x-1'
+                                  }`}
+                                />
+                              </span>
+                            </button>
+                          </div>
+
+                          {entry.participated && (
+                            <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3">
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[auto_1fr]">
+                                {def.hasLevel && (
+                                  <div className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/40 p-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateActivityEntry(def.id, { level: 'core' })
+                                      }
+                                      className={`h-7 rounded-md px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer ${
+                                        entry.level === 'core'
+                                          ? 'bg-[#FCA5A5] text-[#141414]'
+                                          : 'text-white/70 hover:text-white'
+                                      }`}
+                                    >
+                                      Nòng cốt (+12.000đ)
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateActivityEntry(def.id, {
+                                          level: 'participant',
+                                        })
+                                      }
+                                      className={`h-7 rounded-md px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer ${
+                                        entry.level !== 'core'
+                                          ? 'bg-[#D9F99D] text-[#141414]'
+                                          : 'text-white/70 hover:text-white'
+                                      }`}
+                                    >
+                                      Tham gia (+8.500đ)
+                                    </button>
+                                  </div>
+                                )}
+
+                                {def.hasDays && (
+                                  <div className="flex items-center gap-2 rounded-lg border border-white/12 bg-black/40 px-2.5 py-1">
+                                    <span className="text-[11.5px] font-bold text-white/75 whitespace-nowrap">
+                                      Số ngày trực (0–14):
+                                    </span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={14}
+                                      value={entry.days ?? 0}
+                                      onChange={(e) => {
+                                        const val = Math.min(
+                                          14,
+                                          Math.max(0, Math.round(Number(e.target.value) || 0))
+                                        );
+                                        updateActivityEntry(def.id, { days: val });
+                                      }}
+                                      aria-label="Số ngày tham gia trực Orientation"
+                                      className="h-7 w-16 rounded-md border border-white/15 bg-white/8 px-2 text-center text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
+                                    />
+                                    <span className="text-[11px] font-semibold text-white/55 tabular-nums whitespace-nowrap">
+                                      = {formatScoreNumber((entry.days ?? 0) * 2500)}đ
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div
+                                  className={
+                                    def.hasLevel || def.hasDays ? '' : 'sm:col-span-2'
+                                  }
+                                >
+                                  <div className="relative">
+                                    <input
+                                      type="text"
+                                      value={entry.role}
+                                      onChange={(e) =>
+                                        updateActivityEntry(def.id, {
+                                          role: e.target.value,
+                                        })
+                                      }
+                                      placeholder={`Vai trò / Role (${def.rolePlaceholder})`}
+                                      aria-label={`Vai trò trong ${def.title}`}
+                                      className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-20 pl-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                                    />
+                                    <span
+                                      className={`pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10.5px] font-extrabold ${
+                                        entry.role.trim()
+                                          ? 'text-[#D9F99D]'
+                                          : 'text-white/35'
+                                      }`}
+                                    >
+                                      +1.500đ
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Optional thumbnail image for Slide 4 */}
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <div
+                                  className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md ring-1 ring-white/20"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                                  }}
+                                >
+                                  {entry.imageUrl ? (
+                                    <img
+                                      src={entry.imageUrl}
+                                      alt={def.slideTitle}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="flex h-full w-full items-center justify-center text-[9.5px] font-extrabold text-white">
+                                      {idx + 1}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <input
+                                  ref={(el) => {
+                                    activityFileInputRefs.current[def.id] = el;
+                                  }}
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) =>
+                                    void handleUploadActivityImage(def.id, e)
+                                  }
+                                  className="hidden"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    activityFileInputRefs.current[def.id]?.click()
+                                  }
+                                  disabled={isUploadingThis || cloudBusy}
+                                  className="inline-flex h-7 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-2.5 text-[11px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <ImagePlus className="h-3 w-3 text-[#D9F99D]" />
+                                  <span>
+                                    {isUploadingThis
+                                      ? 'Đang nén...'
+                                      : entry.imageUrl
+                                        ? 'Đổi ảnh Slide 4'
+                                        : 'Thêm ảnh Slide 4'}
+                                  </span>
+                                </button>
+
+                                {entry.imageUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveActivityImage(def.id)}
+                                    className="inline-flex h-7 items-center gap-1 rounded-md border border-white/12 px-2 text-[11px] font-semibold text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
+                                  >
+                                    <X className="h-3 w-3" />
+                                    <span>Xóa ảnh</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Auto-synced Slide 4 Preview */}
+                  <div className="rounded-xl border border-white/10 bg-black/35 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-extrabold text-white/85">
+                        Xem trước Slide 4 ({draft.projects.length} cột mốc hiển thị tự động)
+                      </span>
+                      <span className="text-[11px] text-white/50">
+                        Tự lấp đầy tối thiểu 3 cột mốc tích cực
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {draft.projects.slice(0, 5).map((proj, i) => (
+                        <div
+                          key={proj.id || i}
+                          className="flex items-center gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2"
+                        >
                           <div
-                            className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/20"
+                            className="h-8 w-8 shrink-0 overflow-hidden rounded-md"
                             style={{
-                              background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                              background: `linear-gradient(135deg, ${proj.palette[0]} 0%, ${proj.palette[1]} 100%)`,
                             }}
                           >
                             {proj.imageUrl ? (
@@ -996,122 +1301,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <span className="flex h-full w-full items-center justify-center text-[11px] font-extrabold text-white">
-                                {proj.name.trim().slice(0, 2).toUpperCase() || 'PR'}
+                              <span className="flex h-full w-full items-center justify-center text-[10px] font-extrabold text-white">
+                                #{i + 1}
                               </span>
                             )}
                           </div>
-
-                          <input
-                            ref={(el) => {
-                              projectFileInputRefs.current[idx] = el;
-                            }}
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => void handleUploadProjectImage(idx, e)}
-                            className="hidden"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => projectFileInputRefs.current[idx]?.click()}
-                            disabled={isUploadingThis || cloudBusy}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11.5px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
-                          >
-                            <ImagePlus className="h-3.5 w-3.5 text-[#D9F99D]" />
-                            <span>
-                              {isUploadingThis
-                                ? 'Đang nén...'
-                                : proj.imageUrl
-                                  ? 'Đổi ảnh'
-                                  : 'Thêm ảnh'}
-                            </span>
-                          </button>
-
-                          {proj.imageUrl && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveProjectImage(idx)}
-                              aria-label={`Xóa ảnh dự án #${idx + 1}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 px-2 text-[11px] font-semibold text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
-                            >
-                              <X className="h-3 w-3" />
-                              <span>Xóa ảnh</span>
-                            </button>
-                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[12px] font-bold text-white">
+                              {proj.name}
+                            </div>
+                            <div className="truncate text-[11px] text-white/60">
+                              {proj.role} · {proj.impact}
+                            </div>
+                          </div>
                         </div>
-
-                        {/* Reorder & Remove project */}
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleMoveProject(idx, -1)}
-                            disabled={idx === 0}
-                            aria-label={`Di chuyển dự án #${idx + 1} lên`}
-                            className="flex h-7 w-7 items-center justify-center rounded-md border border-white/12 text-white/75 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveProject(idx, 1)}
-                            disabled={idx === draft.projects.length - 1}
-                            aria-label={`Di chuyển dự án #${idx + 1} xuống`}
-                            className="flex h-7 w-7 items-center justify-center rounded-md border border-white/12 text-white/75 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveProject(idx)}
-                            disabled={draft.projects.length <= 1}
-                            aria-label={`Xóa dự án #${idx + 1}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-md border border-[#F87171]/30 text-[#F87171] hover:bg-[#F87171]/15 disabled:opacity-30 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
-                        <input
-                          type="text"
-                          value={proj.name}
-                          onChange={(e) => {
-                            const updatedProjects = [...draft.projects];
-                            updatedProjects[idx] = { ...proj, name: e.target.value };
-                            setDraft({ ...draft, projects: updatedProjects });
-                          }}
-                          placeholder="Tên dự án"
-                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] font-semibold text-white focus:border-[#D9F99D] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={proj.role}
-                          onChange={(e) => {
-                            const updatedProjects = [...draft.projects];
-                            updatedProjects[idx] = { ...proj, role: e.target.value };
-                            setDraft({ ...draft, projects: updatedProjects });
-                          }}
-                          placeholder="Vai trò"
-                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={proj.impact}
-                          onChange={(e) => {
-                            const updatedProjects = [...draft.projects];
-                            updatedProjects[idx] = { ...proj, impact: e.target.value };
-                            setDraft({ ...draft, projects: updatedProjects });
-                          }}
-                          placeholder="Kết quả"
-                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
-                        />
-                      </div>
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Danger Zone */}
             <div className="flex items-center justify-end border-t border-white/10 pt-4">

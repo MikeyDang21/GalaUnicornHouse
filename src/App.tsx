@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MemberProfile } from './types';
+import { MAX_MEMBERS, MemberProfile } from './types';
 import {
   MembersSyncStatus,
   deleteMemberFromFirestore,
@@ -200,8 +200,60 @@ export default function App() {
       }
 
       try {
-        await saveMemberToFirestore(cleanMember);
-        return { localSaved: localOk, cloudSaved: true };
+        const { activitiesSynced } = await saveMemberToFirestore(cleanMember);
+        return {
+          localSaved: localOk,
+          cloudSaved: true,
+          ...(activitiesSynced
+            ? {}
+            : {
+                message:
+                  'Đã đồng bộ điểm, Thẻ 3D & Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để đồng bộ cả nhật ký 8 hoạt động).',
+              }),
+        };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
+  const handleBatchUpdateMembers = useCallback(
+    async (nextList: MemberProfile[]): Promise<CloudWriteResult> => {
+      const cleanList = nextList
+        .slice(0, MAX_MEMBERS)
+        .map((m) => normalizeMemberProfile(m));
+      const localOk = saveMembers(cleanList);
+      setMembers(cleanList);
+
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã tính điểm & xếp hạng tự động trên trình duyệt. Hãy đăng nhập Google Admin để đồng bộ lên Firestore.',
+        };
+      }
+
+      try {
+        const { activitiesSynced } = await syncMembersBatchToFirestore(cleanList);
+        return {
+          localSaved: localOk,
+          cloudSaved: true,
+          ...(activitiesSynced
+            ? {}
+            : {
+                message:
+                  'Đã tính điểm & đồng bộ hạng/Thẻ 3D/Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký 8 hoạt động).',
+              }),
+        };
       } catch (err) {
         return {
           localSaved: localOk,
@@ -264,9 +316,19 @@ export default function App() {
     }
 
     try {
-      const synced = await resetMembersInFirestore(members);
+      const { members: synced, activitiesSynced } =
+        await resetMembersInFirestore(members);
       setMembers(synced);
-      return { localSaved: true, cloudSaved: true };
+      return {
+        localSaved: true,
+        cloudSaved: true,
+        ...(activitiesSynced
+          ? {}
+          : {
+              message:
+                'Đã khôi phục dữ liệu mẫu lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký 8 hoạt động).',
+            }),
+      };
     } catch (err) {
       return {
         localSaved: true,
@@ -285,8 +347,17 @@ export default function App() {
       };
     }
     try {
-      await syncMembersBatchToFirestore(members);
-      return { localSaved: true, cloudSaved: true };
+      const { activitiesSynced } = await syncMembersBatchToFirestore(members);
+      return {
+        localSaved: true,
+        cloudSaved: true,
+        ...(activitiesSynced
+          ? {}
+          : {
+              message:
+                'Đã đồng bộ điểm & Slide lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký 8 hoạt động).',
+            }),
+      };
     } catch (err) {
       return {
         localSaved: true,
@@ -346,6 +417,7 @@ export default function App() {
             members={members}
             syncStatus={syncStatus}
             onUpsertMember={handleUpsertMember}
+            onBatchUpdateMembers={handleBatchUpdateMembers}
             onDeleteMember={handleDeleteMember}
             onResetDefaults={handleResetDefaults}
             onSyncAllToCloud={handleSyncAllToCloud}

@@ -7,6 +7,25 @@ export interface ProjectItem {
   imageUrl?: string;
 }
 
+export type UnicornActivityId =
+  | 'coc-nhap-ngu'
+  | 'nhay-10-nam'
+  | 'su-kien-fu20'
+  | 'truc-orientation'
+  | 'trung-thu-cho-em'
+  | 'on-thi-tieng-anh'
+  | 'da-banh-unicorn'
+  | 'the-thao-khac';
+
+export interface UnicornActivityEntry {
+  id: UnicornActivityId;
+  participated: boolean;
+  role: string;
+  level?: 'core' | 'participant'; // For Cóc Nhập Ngũ 2026
+  days?: number; // 0..14 for Trực Orientation
+  imageUrl?: string;
+}
+
 export interface PersonalityTrait {
   label: string;
   score: number;
@@ -39,7 +58,8 @@ export interface MemberProfile {
   daysTogether: number;
   daysSubline: string;
   personality: PersonalityProfile;
-  projects: ProjectItem[]; // Always 1..5 items
+  projects: ProjectItem[]; // Always 1..5 items (synced from activities for Slide 4)
+  activities?: UnicornActivityEntry[]; // Fixed 8 Unicorn 2026 events log
   rank: number; // 1..50
   rankScore: string;
   topPercent: string;

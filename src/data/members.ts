@@ -11,7 +11,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { MAX_MEMBERS, MemberProfile } from '../types';
+import { MAX_MEMBERS, MemberProfile, UnicornActivityEntry } from '../types';
 import {
   OperationType,
   buildFirestoreErrorInfo,
@@ -19,16 +19,38 @@ import {
   handleFirestoreError,
   testConnection,
 } from '../lib/firebase';
+import {
+  UNICORN_TRAIT_LABELS,
+  applyActivitySyncToMember,
+  createDefaultActivities,
+  normalizeActivities,
+  rankAndScoreAllMembers,
+} from '../utils/unicornScoring';
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 
 export const DEFAULT_BACK_TRAITS = [
-  { label: 'Nhiệt huyết & Lăn xả', score: 96 },
-  { label: 'Năng lượng & Độ mặn', score: 94 },
-  { label: 'Gắn kết đồng đội', score: 98 },
+  { label: UNICORN_TRAIT_LABELS[0], score: 96 },
+  { label: UNICORN_TRAIT_LABELS[1], score: 94 },
+  { label: UNICORN_TRAIT_LABELS[2], score: 98 },
 ] as const;
 
-export const DEFAULT_MEMBERS: MemberProfile[] = [
+function buildSeedActivities(
+  overrides: Array<Partial<UnicornActivityEntry> & { id: UnicornActivityEntry['id'] }>
+): UnicornActivityEntry[] {
+  const map = new Map(overrides.map((o) => [o.id, o]));
+  return createDefaultActivities().map((base) => {
+    const ov = map.get(base.id);
+    if (!ov) return base;
+    return {
+      ...base,
+      ...ov,
+      participated: ov.participated ?? true,
+    };
+  });
+}
+
+const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
   {
     id: 'minh-anh',
     name: 'Minh Anh',
@@ -95,6 +117,13 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#FBBF24', '#3B82F6'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'coc-nhap-ngu', level: 'core', role: 'Media & Thiết kế ấn phẩm' },
+      { id: 'nhay-10-nam', role: 'Dancer chính' },
+      { id: 'su-kien-fu20', role: 'Hỗ trợ sự kiện & Hình ảnh' },
+      { id: 'truc-orientation', days: 5, role: 'Hỗ trợ tân sinh viên' },
+      { id: 'trung-thu-cho-em', role: 'Bán bánh tráng NVH Sinh viên' },
+    ]),
     rank: 3,
     rankScore: '67.773',
     topPercent: '0,6%',
@@ -165,6 +194,15 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#D9F99D', '#65A30D'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'coc-nhap-ngu', level: 'core', role: 'Ban tổ chức' },
+      { id: 'nhay-10-nam', role: 'Dancer chính' },
+      { id: 'su-kien-fu20', role: 'Trình diễn sân khấu' },
+      { id: 'truc-orientation', days: 10, role: 'Đội trưởng trực sảnh' },
+      { id: 'on-thi-tieng-anh', role: 'Mentor đứng lớp' },
+      { id: 'da-banh-unicorn', role: 'Cầu thủ ra sân' },
+      { id: 'the-thao-khac', role: 'Vận động viên chạy bộ' },
+    ]),
     rank: 1,
     rankScore: '84.120',
     topPercent: '0,3%',
@@ -235,6 +273,13 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#FBBF24', '#A5B4FC'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'coc-nhap-ngu', level: 'core', role: 'Trưởng ban Truyền thông' },
+      { id: 'nhay-10-nam', role: 'Biên đạo & Dancer' },
+      { id: 'su-kien-fu20', role: 'Truyền thông sự kiện' },
+      { id: 'truc-orientation', days: 7, role: 'Hỗ trợ tân sinh viên' },
+      { id: 'trung-thu-cho-em', role: 'Điều phối quà cô nhi viện' },
+    ]),
     rank: 2,
     rankScore: '75.490',
     topPercent: '0,5%',
@@ -305,6 +350,13 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#FBBF24', '#65A30D'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'coc-nhap-ngu', level: 'participant', role: 'Hậu cần & Kỹ thuật' },
+      { id: 'su-kien-fu20', role: 'Hỗ trợ kỹ thuật' },
+      { id: 'truc-orientation', days: 4, role: 'Hỗ trợ tân sinh viên' },
+      { id: 'on-thi-tieng-anh', role: 'Soạn tài liệu & Mentor' },
+      { id: 'da-banh-unicorn', role: 'Thủ môn' },
+    ]),
     rank: 4,
     rankScore: '62.880',
     topPercent: '0,8%',
@@ -375,6 +427,12 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#3B82F6', '#FBBF24'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'coc-nhap-ngu', level: 'core', role: 'Điều phối Hậu cần' },
+      { id: 'truc-orientation', days: 6, role: 'Đội trưởng trực sảnh' },
+      { id: 'trung-thu-cho-em', role: 'Điều phối quà cô nhi viện' },
+      { id: 'the-thao-khac', role: 'Hậu cần & Cổ động viên' },
+    ]),
     rank: 5,
     rankScore: '59.340',
     topPercent: '1,0%',
@@ -445,11 +503,20 @@ export const DEFAULT_MEMBERS: MemberProfile[] = [
         palette: ['#3B82F6', '#65A30D'],
       },
     ],
+    activities: buildSeedActivities([
+      { id: 'nhay-10-nam', role: 'Media & Quay dựng' },
+      { id: 'su-kien-fu20', role: 'Truyền thông & Recap' },
+      { id: 'da-banh-unicorn', role: 'Cổ động viên cháy hết mình' },
+      { id: 'the-thao-khac', role: 'Vận động viên cầu lông' },
+    ]),
     rank: 8,
     rankScore: '48.920',
     topPercent: '1,4%',
   },
 ];
+
+export const DEFAULT_MEMBERS: MemberProfile[] =
+  rankAndScoreAllMembers(RAW_DEFAULT_MEMBERS);
 
 export function loadMembers(): MemberProfile[] {
   try {
@@ -484,12 +551,12 @@ export function resetMembersToDefault(): MemberProfile[] {
 export function createBlankMember(existingCount: number): MemberProfile {
   const idx = existingCount + 1;
   const rank = Math.min(50, idx);
-  return {
+  const base: MemberProfile = {
     id: `member-${Date.now().toString(36)}`,
     name: `Thành viên #${idx}`,
     mssv: `UNI2026${String(idx).padStart(2, '0')}`,
-    role: 'Unicorn Builder',
-    department: 'Product & Engineering',
+    role: 'Unicorn Member',
+    department: 'Nhà Unicorn',
     portraitUrl: '',
     avatarSeed: idx,
     avatarPalette: ['#FCA5A5', '#3B82F6', '#FBBF24'],
@@ -502,28 +569,20 @@ export function createBlankMember(existingCount: number): MemberProfile {
       code: `UNI-${String(rank).padStart(2, '0')}`,
       tagline: 'Luôn sẵn sàng bùng nổ vì mục tiêu chung của Unicorn.',
       topTraitLabel: '% TOP ĐÓNG GÓP',
-      topTraitValue: '2,5%',
+      topTraitValue: '5,0%',
       energyScoreLabel: 'CHỈ SỐ CỘNG HƯỞNG',
-      energyScoreValue: '42.500',
+      energyScoreValue: '15.000',
       badgeText: 'ĐỒNG HÀNH',
       quote: 'Không ngừng tiến bước, không ngừng tạo giá trị.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
-        { label: 'Năng lượng & Độ mặn', score: 94 },
-        { label: 'Gắn kết đồng đội', score: 98 },
-      ],
+      backTraits: DEFAULT_BACK_TRAITS.map((t) => ({ ...t })),
     },
-    projects: [
-      { id: 'p1', name: 'Unicorn Horizon 4.0', role: 'Core Contributor', impact: 'Ra mắt Q2 thành công', palette: ['#F87171', '#FBBF24'] },
-      { id: 'p2', name: 'Lumina Mobile App', role: 'Team Member', impact: '+25% hài lòng', palette: ['#3B82F6', '#65A30D'] },
-      { id: 'p3', name: 'Aurora Brand Sprint', role: 'Collaborator', impact: 'Đạt KPI chiến dịch', palette: ['#A5B4FC', '#F87171'] },
-      { id: 'p4', name: 'Pulse Analytics', role: 'Supporter', impact: 'Tối ưu quy trình', palette: ['#65A30D', '#E0F2FE'] },
-      { id: 'p5', name: 'Unicorn Wrapped 2026', role: 'Member Spotlight', impact: 'Dấu ấn cuối năm', palette: ['#FBBF24', '#3B82F6'] },
-    ],
+    projects: [],
+    activities: createDefaultActivities(),
     rank,
-    rankScore: '42.500',
-    topPercent: '2,5%',
+    rankScore: '15.000',
+    topPercent: '5,0%',
   };
+  return applyActivitySyncToMember(base);
 }
 
 export function normalizeVietnameseText(input: string): string {
@@ -650,6 +709,8 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     Math.max(1, Math.round(Number(member.rank) || 1))
   );
 
+  const safeActivities = normalizeActivities(member.activities);
+
   return {
     id: safeId,
     name: clampString(member.name, 'Thành viên Unicorn', 120) || 'Thành viên Unicorn',
@@ -670,22 +731,25 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
       topTraitLabel: clampString(member.personality?.topTraitLabel, '% TOP ĐÓNG GÓP', 80),
       topTraitValue: clampString(member.personality?.topTraitValue, '1,0%', 40),
       energyScoreLabel: clampString(member.personality?.energyScoreLabel, 'CHỈ SỐ CỘNG HƯỞNG', 80),
-      energyScoreValue: clampString(member.personality?.energyScoreValue, '50.000', 40),
+      energyScoreValue: clampString(member.personality?.energyScoreValue, '15.000', 40),
       badgeText: clampString(member.personality?.badgeText, 'ĐỒNG HÀNH', 40),
       quote: clampString(member.personality?.quote, 'Không ngừng tiến bước.', 350),
       backTraits: safeTraits,
     },
     projects: safeProjects,
+    activities: safeActivities,
     rank: safeRank,
-    rankScore: clampString(member.rankScore, '50.000', 64),
+    rankScore: clampString(member.rankScore, '15.000', 64),
     topPercent: clampString(member.topPercent, '1,0%', 32),
   };
 }
 
-function toFirestoreMemberDoc(member: MemberProfile) {
+function toFirestoreMemberDoc(member: MemberProfile, includeActivities = true) {
   const clean = normalizeMemberProfile(member);
+  const { activities, ...rest } = clean;
   return {
-    ...clean,
+    ...rest,
+    ...(includeActivities && activities ? { activities } : {}),
     mssv: clean.mssv ?? '',
     visibility: 'public' as const,
     updatedAt: serverTimestamp(),
@@ -694,12 +758,21 @@ function toFirestoreMemberDoc(member: MemberProfile) {
 
 function fromFirestoreMemberDoc(
   data: DocumentData,
-  docId: string
+  docId: string,
+  localFallbackById?: Map<string, MemberProfile>
 ): MemberProfile | null {
   if (!data || typeof data !== 'object') return null;
+  const resolvedId = typeof data.id === 'string' && data.id ? data.id : docId;
+  const hasCloudActivities = Array.isArray(data.activities);
+  const localMatch = localFallbackById?.get(resolvedId);
   const candidate = {
     ...(data as Partial<MemberProfile>),
-    id: typeof data.id === 'string' && data.id ? data.id : docId,
+    id: resolvedId,
+    ...(hasCloudActivities
+      ? {}
+      : localMatch?.activities
+        ? { activities: localMatch.activities }
+        : {}),
   } as MemberProfile;
   return normalizeMemberProfile(candidate);
 }
@@ -729,8 +802,9 @@ export function subscribeMembersFromFirestore(
         return;
       }
 
+      const localById = new Map(loadMembers().map((m) => [m.id, m]));
       const parsed = snapshot.docs
-        .map((d) => fromFirestoreMemberDoc(d.data(), d.id))
+        .map((d) => fromFirestoreMemberDoc(d.data(), d.id, localById))
         .filter((m): m is MemberProfile => m !== null)
         .sort((a, b) => a.rank - b.rank)
         .slice(0, MAX_MEMBERS);
@@ -753,18 +827,34 @@ export function subscribeMembersFromFirestore(
   return unsubscribe;
 }
 
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string' && code.includes('permission-denied')) return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient permissions');
+}
+
 export async function saveMemberToFirestore(
   member: MemberProfile
-): Promise<MemberProfile> {
+): Promise<{ member: MemberProfile; activitiesSynced: boolean }> {
   const clean = normalizeMemberProfile(member);
   if (!db) {
     throw new Error('Firebase chưa được cấu hình.');
   }
   const path = `members/${clean.id}`;
   try {
-    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean));
-    return clean;
+    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, true));
+    return { member: clean, activitiesSynced: true };
   } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, false));
+        return { member: clean, activitiesSynced: false };
+      } catch (fallbackError) {
+        handleFirestoreError(fallbackError, OperationType.WRITE, path);
+      }
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -784,45 +874,74 @@ export async function deleteMemberFromFirestore(memberId: string): Promise<void>
 
 export async function syncMembersBatchToFirestore(
   members: MemberProfile[]
-): Promise<void> {
+): Promise<{ activitiesSynced: boolean }> {
   if (!db) {
     throw new Error('Firebase chưa được cấu hình.');
   }
+  const firestoreDb = db;
   const bounded = members.slice(0, MAX_MEMBERS);
-  try {
-    const batch = writeBatch(db);
+
+  const commitBatch = async (includeActivities: boolean) => {
+    const batch = writeBatch(firestoreDb);
     for (const member of bounded) {
-      const payload = toFirestoreMemberDoc(member);
-      batch.set(doc(db, 'members', payload.id), payload);
+      const payload = toFirestoreMemberDoc(member, includeActivities);
+      batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();
+  };
+
+  try {
+    await commitBatch(true);
+    return { activitiesSynced: true };
   } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        await commitBatch(false);
+        return { activitiesSynced: false };
+      } catch (fallbackError) {
+        handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
+      }
+    }
     handleFirestoreError(error, OperationType.WRITE, 'members');
   }
 }
 
 export async function resetMembersInFirestore(
   currentMembers: MemberProfile[]
-): Promise<MemberProfile[]> {
+): Promise<{ members: MemberProfile[]; activitiesSynced: boolean }> {
   const defaults = resetMembersToDefault();
   if (!db) {
-    return defaults;
+    return { members: defaults, activitiesSynced: false };
   }
+  const firestoreDb = db;
   const defaultIds = new Set(defaults.map((m) => m.id));
-  try {
-    const batch = writeBatch(db);
+
+  const commitReset = async (includeActivities: boolean) => {
+    const batch = writeBatch(firestoreDb);
     for (const existing of currentMembers) {
       if (!defaultIds.has(existing.id)) {
-        batch.delete(doc(db, 'members', sanitizeId(existing.id)));
+        batch.delete(doc(firestoreDb, 'members', sanitizeId(existing.id)));
       }
     }
     for (const defMember of defaults) {
-      const payload = toFirestoreMemberDoc(defMember);
-      batch.set(doc(db, 'members', payload.id), payload);
+      const payload = toFirestoreMemberDoc(defMember, includeActivities);
+      batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();
-    return defaults;
+  };
+
+  try {
+    await commitReset(true);
+    return { members: defaults, activitiesSynced: true };
   } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        await commitReset(false);
+        return { members: defaults, activitiesSynced: false };
+      } catch (fallbackError) {
+        handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
+      }
+    }
     handleFirestoreError(error, OperationType.WRITE, 'members');
   }
 }

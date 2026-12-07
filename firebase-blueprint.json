@@ -71,6 +71,10 @@
           "type": "array",
           "description": "Top 1 to 5 projects contributed in 2026 (with optional compressed thumbnail imageUrl)."
         },
+        "activities": {
+          "type": "array",
+          "description": "Fixed 8-item Unicorn House 2026 event participation log used for automatic scoring and ranking."
+        },
         "rank": {
           "type": "number",
           "description": "Leaderboard rank from 1 to 50."

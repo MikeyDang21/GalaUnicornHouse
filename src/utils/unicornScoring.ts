@@ -1,0 +1,451 @@
+import {
+  MemberProfile,
+  PersonalityTrait,
+  ProjectItem,
+  UnicornActivityEntry,
+  UnicornActivityId,
+} from '../types';
+
+export interface UnicornActivityDefinition {
+  id: UnicornActivityId;
+  title: string;
+  slideTitle: string;
+  badge?: string;
+  description: string;
+  rolePlaceholder: string;
+  defaultRole: string;
+  hasLevel?: boolean;
+  hasDays?: boolean;
+  basePoints?: number;
+  palette: [string, string];
+}
+
+export const UNICORN_BASE_SCORE = 15_000;
+export const UNICORN_ROLE_BONUS = 1_500;
+
+export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
+  {
+    id: 'coc-nhap-ngu',
+    title: 'Cóc Nhập Ngũ 2026',
+    slideTitle: 'Cóc Nhập Ngũ 2026',
+    badge: 'Sự kiện trọng điểm',
+    description: 'Nòng cốt (+12.000đ) hoặc Tham gia (+8.500đ)',
+    rolePlaceholder: 'Ban tổ chức, Hậu cần, Media, Chiến sĩ...',
+    defaultRole: 'Chiến sĩ Cóc Nhập Ngũ',
+    hasLevel: true,
+    palette: ['#F87171', '#FBBF24'],
+  },
+  {
+    id: 'nhay-10-nam',
+    title: 'Nhảy kỷ niệm 10 năm Brothers & Sisters',
+    slideTitle: 'Nhảy 10 năm Brothers & Sisters',
+    badge: 'Sự kiện lớn',
+    description: 'Tập luyện & trình diễn công phu (+10.000đ)',
+    rolePlaceholder: 'Dancer chính, Biên đạo, Hậu cần tập luyện, Media...',
+    defaultRole: 'Thành viên trình diễn',
+    basePoints: 10_000,
+    palette: ['#A5B4FC', '#EC4899'],
+  },
+  {
+    id: 'su-kien-fu20',
+    title: 'Sự kiện FU20 (Kỷ niệm 20 năm FPTU)',
+    slideTitle: 'Sự kiện FU20 (20 năm FPTU)',
+    description: 'Tham gia nhảy & đồng hành FU20 (+8.500đ)',
+    rolePlaceholder: 'Trình diễn, Hỗ trợ sự kiện, Truyền thông, Tham dự nhiệt tình...',
+    defaultRole: 'Đồng hành cùng FU20',
+    basePoints: 8_500,
+    palette: ['#FBBF24', '#3B82F6'],
+  },
+  {
+    id: 'truc-orientation',
+    title: 'Trực Orientation (Tuần lễ định hướng FPTU)',
+    slideTitle: 'Trực Orientation FPTU',
+    description: 'Số ngày tham gia × 2.500đ (0–14 ngày)',
+    rolePlaceholder: 'Đội trưởng trực sảnh, Hỗ trợ tân sinh viên...',
+    defaultRole: 'Hỗ trợ Tân sinh viên',
+    hasDays: true,
+    palette: ['#3B82F6', '#65A30D'],
+  },
+  {
+    id: 'trung-thu-cho-em',
+    title: 'Trung Thu Cho Em (Bán bánh tráng gây quỹ & Thăm cô nhi viện)',
+    slideTitle: 'Trung Thu Cho Em',
+    description: 'Gây quỹ & trao quà cô nhi viện (+7.500đ)',
+    rolePlaceholder: 'Bán bánh tráng NVH Sinh viên, Điều phối quà cô nhi viện...',
+    defaultRole: 'Tình nguyện viên gây quỹ',
+    basePoints: 7_500,
+    palette: ['#FCA5A5', '#FBBF24'],
+  },
+  {
+    id: 'on-thi-tieng-anh',
+    title: 'Ôn thi Tiếng Anh đầu vào',
+    slideTitle: 'Ôn thi Tiếng Anh đầu vào',
+    description: 'Hỗ trợ khóa ôn thi cho thành viên (+6.500đ)',
+    rolePlaceholder: 'Mentor đứng lớp, Soạn tài liệu, Hỗ trợ kỹ thuật...',
+    defaultRole: 'Đồng hành Ôn thi Tiếng Anh',
+    basePoints: 6_500,
+    palette: ['#65A30D', '#E0F2FE'],
+  },
+  {
+    id: 'da-banh-unicorn',
+    title: 'Đá banh Nhà Unicorn',
+    slideTitle: 'Đá banh Nhà Unicorn',
+    description: 'Giao lưu & giải đấu bóng đá (+6.000đ)',
+    rolePlaceholder: 'Cầu thủ ra sân, Thủ môn, Cổ động viên cháy hết mình, Hậu cần nước uống...',
+    defaultRole: 'Thành viên đội bóng Unicorn',
+    basePoints: 6_000,
+    palette: ['#3B82F6', '#E0F2FE'],
+  },
+  {
+    id: 'the-thao-khac',
+    title: 'Hoạt động Thể thao khác',
+    slideTitle: 'Hoạt động Thể thao khác',
+    description: 'Cầu lông, chạy bộ, thể thao tập thể (+5.000đ)',
+    rolePlaceholder: 'Vận động viên, Hậu cần, Cổ động viên...',
+    defaultRole: 'Vận động viên & Cổ động viên',
+    basePoints: 5_000,
+    palette: ['#D9F99D', '#65A30D'],
+  },
+];
+
+export const UNICORN_TRAIT_LABELS = [
+  'Nhiệt huyết & Lăn xả',
+  'Tài năng & Sẻ chia',
+  'Năng lượng & Gắn kết',
+] as const;
+
+export function formatScoreNumber(score: number): string {
+  const safe = Math.max(0, Math.round(score));
+  return String(safe).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function parseScoreNumber(formatted: string | number | undefined): number {
+  if (typeof formatted === 'number' && Number.isFinite(formatted)) {
+    return Math.max(0, Math.round(formatted));
+  }
+  if (typeof formatted !== 'string') return UNICORN_BASE_SCORE;
+  const digits = formatted.replace(/[^\d]/g, '');
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : UNICORN_BASE_SCORE;
+}
+
+export function createDefaultActivities(): UnicornActivityEntry[] {
+  return UNICORN_ACTIVITIES.map((def) => ({
+    id: def.id,
+    participated: false,
+    role: '',
+    ...(def.hasLevel ? { level: 'participant' as const } : {}),
+    ...(def.hasDays ? { days: 0 } : {}),
+  }));
+}
+
+export function normalizeActivities(
+  raw?: UnicornActivityEntry[]
+): UnicornActivityEntry[] {
+  const byId = new Map<string, UnicornActivityEntry>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item.id === 'string') {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  return UNICORN_ACTIVITIES.map((def) => {
+    const found = byId.get(def.id);
+    const participated = Boolean(found?.participated);
+    const role = typeof found?.role === 'string' ? found.role.slice(0, 120) : '';
+    const imageUrl =
+      typeof found?.imageUrl === 'string' && found.imageUrl.length <= 145_000
+        ? found.imageUrl
+        : undefined;
+
+    return {
+      id: def.id,
+      participated,
+      role,
+      ...(def.hasLevel
+        ? { level: found?.level === 'core' ? 'core' : 'participant' }
+        : {}),
+      ...(def.hasDays
+        ? {
+            days: Math.min(
+              14,
+              Math.max(0, Math.round(Number(found?.days ?? 0) || 0))
+            ),
+          }
+        : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    };
+  });
+}
+
+export function getActivityPoints(entry: UnicornActivityEntry): number {
+  if (!entry.participated) return 0;
+
+  let base = 0;
+  switch (entry.id) {
+    case 'coc-nhap-ngu':
+      base = entry.level === 'core' ? 12_000 : 8_500;
+      break;
+    case 'nhay-10-nam':
+      base = 10_000;
+      break;
+    case 'su-kien-fu20':
+      base = 8_500;
+      break;
+    case 'truc-orientation': {
+      const days = Math.min(14, Math.max(0, Math.round(Number(entry.days ?? 0) || 0)));
+      base = days * 2_500;
+      break;
+    }
+    case 'trung-thu-cho-em':
+      base = 7_500;
+      break;
+    case 'on-thi-tieng-anh':
+      base = 6_500;
+      break;
+    case 'da-banh-unicorn':
+      base = 6_000;
+      break;
+    case 'the-thao-khac':
+      base = 5_000;
+      break;
+  }
+
+  const roleBonus = entry.role.trim().length > 0 ? UNICORN_ROLE_BONUS : 0;
+  return base + roleBonus;
+}
+
+export interface ActivityCalculationResult {
+  totalScore: number;
+  formattedScore: string;
+  participatedCount: number;
+  backTraits: PersonalityTrait[];
+  projects: ProjectItem[];
+}
+
+export function calculateFromActivities(
+  rawActivities: UnicornActivityEntry[] | undefined,
+  memberContext: Pick<MemberProfile, 'role' | 'department'>
+): ActivityCalculationResult {
+  const activities = normalizeActivities(rawActivities);
+  const byId = new Map(activities.map((a) => [a.id, a]));
+
+  let activityPointsSum = 0;
+  let participatedCount = 0;
+
+  for (const act of activities) {
+    if (act.participated) {
+      participatedCount += 1;
+      activityPointsSum += getActivityPoints(act);
+    }
+  }
+
+  const totalScore = UNICORN_BASE_SCORE + activityPointsSum;
+  const formattedScore = formatScoreNumber(totalScore);
+
+  // 1. Nhiệt huyết & Lăn xả (Cóc Nhập Ngũ + Trực Orientation + FU20) -> 82..99
+  const coc = byId.get('coc-nhap-ngu');
+  const ori = byId.get('truc-orientation');
+  const fu20 = byId.get('su-kien-fu20');
+  let rawEnthusiasm = 0;
+  if (coc?.participated) {
+    rawEnthusiasm += coc.level === 'core' ? 7 : 5;
+    if (coc.role.trim()) rawEnthusiasm += 0.5;
+  }
+  if (ori?.participated) {
+    const d = Math.min(14, Math.max(0, ori.days ?? 0));
+    rawEnthusiasm += Math.min(7, Math.max(1, Math.round(d / 2)));
+    if (ori.role.trim()) rawEnthusiasm += 0.5;
+  }
+  if (fu20?.participated) {
+    rawEnthusiasm += 4;
+    if (fu20.role.trim()) rawEnthusiasm += 0.5;
+  }
+  const scoreEnthusiasm = Math.min(
+    99,
+    Math.max(82, Math.round(82 + (rawEnthusiasm / 18.5) * 17))
+  );
+
+  // 2. Tài năng & Sẻ chia (Nhảy 10 năm + Trung Thu + Ôn thi Tiếng Anh) -> 84..99
+  const nhay = byId.get('nhay-10-nam');
+  const trungThu = byId.get('trung-thu-cho-em');
+  const tiengAnh = byId.get('on-thi-tieng-anh');
+  let rawTalent = 0;
+  if (nhay?.participated) {
+    rawTalent += 6;
+    if (nhay.role.trim()) rawTalent += 0.5;
+  }
+  if (trungThu?.participated) {
+    rawTalent += 5;
+    if (trungThu.role.trim()) rawTalent += 0.5;
+  }
+  if (tiengAnh?.participated) {
+    rawTalent += 4;
+    if (tiengAnh.role.trim()) rawTalent += 0.5;
+  }
+  const scoreTalent = Math.min(
+    99,
+    Math.max(84, Math.round(84 + (rawTalent / 16.5) * 15))
+  );
+
+  // 3. Năng lượng & Gắn kết (Đá banh + Thể thao + Tổng số sự kiện góp mặt) -> 85..99
+  const daBanh = byId.get('da-banh-unicorn');
+  const theThao = byId.get('the-thao-khac');
+  let rawEnergy = participatedCount * 1.0;
+  if (daBanh?.participated) {
+    rawEnergy += 4.5;
+    if (daBanh.role.trim()) rawEnergy += 0.5;
+  }
+  if (theThao?.participated) {
+    rawEnergy += 3.5;
+    if (theThao.role.trim()) rawEnergy += 0.5;
+  }
+  const scoreEnergy = Math.min(
+    99,
+    Math.max(85, Math.round(85 + (rawEnergy / 16.0) * 14))
+  );
+
+  const backTraits: PersonalityTrait[] = [
+    { label: UNICORN_TRAIT_LABELS[0], score: scoreEnthusiasm },
+    { label: UNICORN_TRAIT_LABELS[1], score: scoreTalent },
+    { label: UNICORN_TRAIT_LABELS[2], score: scoreEnergy },
+  ];
+
+  // Sync top participated activities into Slide 4 projects (up to 5)
+  const defById = new Map(UNICORN_ACTIVITIES.map((d) => [d.id, d]));
+  const participatedItems = activities
+    .filter((a) => a.participated)
+    .map((a) => ({
+      entry: a,
+      def: defById.get(a.id)!,
+      points: getActivityPoints(a),
+    }))
+    .sort((a, b) => b.points - a.points);
+
+  const syncedProjects: ProjectItem[] = participatedItems
+    .slice(0, 5)
+    .map(({ entry, def, points }) => {
+      const displayRole =
+        entry.role.trim() ||
+        (entry.id === 'coc-nhap-ngu' && entry.level === 'core'
+          ? 'Thành viên Nòng cốt'
+          : def.defaultRole);
+
+      let impact = `+${formatScoreNumber(points)} điểm`;
+      if (entry.id === 'coc-nhap-ngu') {
+        impact = `${entry.level === 'core' ? 'Nòng cốt' : 'Tham gia'} · +${formatScoreNumber(points)}đ`;
+      } else if (entry.id === 'truc-orientation') {
+        const d = Math.min(14, Math.max(0, entry.days ?? 0));
+        impact = `${d} ngày trực · +${formatScoreNumber(points)}đ`;
+      }
+
+      return {
+        id: `act-${entry.id}`,
+        name: def.slideTitle,
+        role: displayRole,
+        impact,
+        palette: def.palette,
+        ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
+      };
+    });
+
+  // Pad to at least 3 meaningful milestones if member participated in < 3 events
+  const fallbackMilestones: ProjectItem[] = [
+    {
+      id: 'milestone-unicorn-family',
+      name: 'Đồng hành cùng Đại gia đình Unicorn 2026',
+      role: memberContext.role || 'Thành viên Unicorn',
+      impact: 'Gắn kết & lan tỏa năng lượng tích cực',
+      palette: ['#FCA5A5', '#FBBF24'],
+    },
+    {
+      id: 'milestone-fptu-memories',
+      name: 'Khoảnh khắc Thanh xuân FPTU 2026',
+      role: memberContext.department || 'Nhà Unicorn',
+      impact: 'Lưu giữ kỷ niệm đáng nhớ cùng đồng đội',
+      palette: ['#A5B4FC', '#3B82F6'],
+    },
+    {
+      id: 'milestone-unicorn-2027',
+      name: 'Hành trình Trưởng thành Unicorn 2026',
+      role: 'Unicorn Member',
+      impact: 'Sẵn sàng bứt phá năm mới 2027',
+      palette: ['#65A30D', '#E0F2FE'],
+    },
+  ];
+
+  for (let i = 0; syncedProjects.length < 3 && i < fallbackMilestones.length; i++) {
+    syncedProjects.push(fallbackMilestones[i]);
+  }
+
+  return {
+    totalScore,
+    formattedScore,
+    participatedCount,
+    backTraits,
+    projects: syncedProjects.slice(0, 5),
+  };
+}
+
+export function applyActivitySyncToMember(member: MemberProfile): MemberProfile {
+  const activities = normalizeActivities(member.activities);
+  const calc = calculateFromActivities(activities, member);
+
+  return {
+    ...member,
+    activities,
+    rankScore: calc.formattedScore,
+    projects: calc.projects,
+    personality: {
+      ...member.personality,
+      energyScoreValue: calc.formattedScore,
+      backTraits: calc.backTraits,
+    },
+  };
+}
+
+export function formatPositiveTopPercent(rankIndex: number, totalCount: number): string {
+  if (totalCount <= 1 || rankIndex <= 0) return '0,5%';
+  const ratio = rankIndex / Math.max(totalCount - 1, 1);
+  const rawPct = 0.5 + ratio * 14.5; // 0.5% .. 15%
+  if (rawPct >= 10) {
+    const rounded = Math.round(rawPct);
+    return `${rounded}%`;
+  }
+  const oneDecimal = Math.round(rawPct * 10) / 10;
+  return `${String(oneDecimal).replace('.', ',')}%`;
+}
+
+export function rankAndScoreAllMembers(members: MemberProfile[]): MemberProfile[] {
+  const recalculated = members.map((m, originalIdx) => {
+    const synced = applyActivitySyncToMember(m);
+    const numericScore = parseScoreNumber(synced.rankScore);
+    const participatedCount = (synced.activities || []).filter((a) => a.participated).length;
+    return {
+      member: synced,
+      numericScore,
+      participatedCount,
+      originalIdx,
+    };
+  });
+
+  recalculated.sort((a, b) => {
+    if (b.numericScore !== a.numericScore) return b.numericScore - a.numericScore;
+    if (b.participatedCount !== a.participatedCount) {
+      return b.participatedCount - a.participatedCount;
+    }
+    if (b.member.daysTogether !== a.member.daysTogether) {
+      return b.member.daysTogether - a.member.daysTogether;
+    }
+    return a.originalIdx - b.originalIdx;
+  });
+
+  const total = recalculated.length;
+  return recalculated.map((item, idx) => ({
+    ...item.member,
+    rank: Math.min(50, idx + 1),
+    topPercent: formatPositiveTopPercent(idx, total),
+  }));
+}

@@ -73,7 +73,7 @@ service cloud.firestore {
           'id', 'name', 'mssv', 'role', 'department', 'portraitUrl',
           'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
           'daysTogether', 'daysSubline', 'personality', 'projects',
-          'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
+          'activities', 'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.id == memberId
@@ -101,6 +101,20 @@ service cloud.firestore {
         && data.projects[0].impact is string && data.projects[0].impact.size() <= 160
         && data.projects[0].palette is list && data.projects[0].palette.size() == 2
         && (!('imageUrl' in data.projects[0]) || (data.projects[0].imageUrl is string && data.projects[0].imageUrl.size() <= 150000))
+        && (!('activities' in data) || (
+          data.activities is list
+          && data.activities.size() <= 8
+          && (data.activities.size() == 0 || (
+            data.activities[0] is map
+            && data.activities[0].keys().hasOnly(['id', 'participated', 'role', 'level', 'days', 'imageUrl'])
+            && data.activities[0].id is string && data.activities[0].id.size() <= 64
+            && data.activities[0].participated is bool
+            && data.activities[0].role is string && data.activities[0].role.size() <= 120
+            && (!('level' in data.activities[0]) || data.activities[0].level in ['core', 'participant'])
+            && (!('days' in data.activities[0]) || (data.activities[0].days is number && data.activities[0].days >= 0 && data.activities[0].days <= 14))
+            && (!('imageUrl' in data.activities[0]) || (data.activities[0].imageUrl is string && data.activities[0].imageUrl.size() <= 150000))
+          ))
+        ))
         && data.rank is number && data.rank >= 1 && data.rank <= 50
         && data.rankScore is string && data.rankScore.size() <= 64
         && data.topPercent is string && data.topPercent.size() <= 32
@@ -132,7 +146,7 @@ service cloud.firestore {
           'name', 'mssv', 'role', 'department', 'portraitUrl',
           'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
           'daysTogether', 'daysSubline', 'personality', 'projects',
-          'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
+          'activities', 'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(memberId);
     }
