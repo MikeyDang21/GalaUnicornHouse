@@ -46,22 +46,26 @@ function wrapLines(
 export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     if (typeof canvas.toBlob === 'function') {
-      canvas.toBlob((blob) => {
-        if (blob) {
-          resolve(blob);
-          return;
-        }
-        reject(new Error('Không thể tạo file PNG'));
-      }, 'image/png');
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(blob);
+            return;
+          }
+          reject(new Error('Không thể tạo file ảnh JPEG'));
+        },
+        'image/jpeg',
+        0.94
+      );
       return;
     }
     try {
-      const dataUrl = canvas.toDataURL('image/png');
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
       const [, base64] = dataUrl.split(',');
       const bin = atob(base64);
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      resolve(new Blob([arr], { type: 'image/png' }));
+      resolve(new Blob([arr], { type: 'image/jpeg' }));
     } catch (err) {
       reject(err);
     }
@@ -398,5 +402,5 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
 export async function exportRecapPosterPng(member: MemberProfile): Promise<void> {
   const blob = await exportRecapPosterBlob(member);
-  triggerBlobDownload(blob, `unicorn-wrapped-2026-${member.id}.png`);
+  triggerBlobDownload(blob, 'Unicorn Wrapped 2026.jpg');
 }

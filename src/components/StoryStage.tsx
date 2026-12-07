@@ -5,12 +5,12 @@ import { MemberProfile } from '../types';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
 import { ShareInitialPayload, ShareSlideModal } from './ShareSlideModal';
+import { SpotifyToast } from './SpotifyToast';
 import { unlockAudioContext } from '../utils/soundEffects';
 import { renderSlidePngBlob, SlideExportOptions } from '../utils/slideExporter';
 import {
-  createSlidePngFilename,
   isIosDevice,
-  shareOrDownloadImageBlob,
+  saveImageToDevice,
 } from '../utils/mobileShare';
 import { Slide1Intro } from './slides/Slide1Intro';
 import { Slide2Days } from './slides/Slide2Days';
@@ -85,9 +85,30 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   const [shareInitialPayload, setShareInitialPayload] =
     useState<ShareInitialPayload | null>(null);
   const [downloadState, setDownloadState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const wheelLockRef = useRef<number>(0);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     onShareOpenChange?.(isShareOpen);
@@ -118,8 +139,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
         blob,
         slideIndex: targetSlideIndex,
         feedbackText: isIosDevice()
-          ? 'Đã tải ảnh 9:16! Nhấn giữ vào ảnh ở trên để Lưu vào Ảnh (Photos).'
-          : 'Đã tải ảnh PNG 1080×1920 về máy của bạn!',
+          ? 'Nhấn giữ vào ảnh ở trên để Lưu vào Ảnh (Photos).'
+          : 'Đã tải ảnh 1080×1920 về máy và sao chép đường dẫn!',
       });
       setIsShareOpen(true);
     },
@@ -136,22 +157,30 @@ export const StoryStage: React.FC<StoryStageProps> = ({
           slide3Flipped,
           slide5Flipped,
         });
-        const filename = createSlidePngFilename(member.id, slideIndex);
-        const result = await shareOrDownloadImageBlob(blob, filename);
-        if (result === 'cancelled') {
+        const outcome = await saveImageToDevice(blob, member.id);
+        if (outcome.status === 'cancelled') {
           setDownloadState('idle');
           return;
         }
         setDownloadState('saved');
         setTimeout(() => setDownloadState('idle'), 2200);
-        if (result === 'fallback-downloaded') {
+        showToast(outcome.toastMessage);
+        if (outcome.status === 'ios-fallback-downloaded') {
           openShareModalWithFallback(blob, slideIndex);
         }
       } catch {
         setDownloadState('idle');
       }
     },
-    [downloadState, member, openShareModalWithFallback, slide3Flipped, slide5Flipped, slideIndex]
+    [
+      downloadState,
+      member,
+      openShareModalWithFallback,
+      showToast,
+      slide3Flipped,
+      slide5Flipped,
+      slideIndex,
+    ]
   );
 
   const goToSlide = useCallback((nextIdx: number) => {
@@ -372,6 +401,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                   setIsShareOpen(true);
                 }}
                 onFallbackPreview={(blob) => openShareModalWithFallback(blob, 5)}
+                onSavedToast={showToast}
               />
             )}
           </motion.div>
@@ -520,6 +550,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
         exportOptions={exportOptions}
         initialPayload={shareInitialPayload}
       />
+
+      <SpotifyToast message={toastMessage} />
     </div>
   );
 };

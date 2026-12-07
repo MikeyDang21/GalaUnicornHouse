@@ -6,20 +6,21 @@ import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
 import { renderSlidePngBlob } from '../../utils/slideExporter';
 import {
-  createSlidePngFilename,
-  shareOrDownloadImageBlob,
+  saveImageToDevice,
 } from '../../utils/mobileShare';
 
 interface Slide6PosterProps {
   member: MemberProfile;
   onOpenShare?: () => void;
   onFallbackPreview?: (blob: Blob) => void;
+  onSavedToast?: (message: string) => void;
 }
 
 export const Slide6Poster: React.FC<Slide6PosterProps> = ({
   member,
   onOpenShare,
   onFallbackPreview,
+  onSavedToast,
 }) => {
   const [exportState, setExportState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const projects = member.projects.slice(0, 5);
@@ -30,17 +31,15 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
     setExportState('saving');
     try {
       const blob = await renderSlidePngBlob(member, 5);
-      const result = await shareOrDownloadImageBlob(
-        blob,
-        createSlidePngFilename(member.id, 5)
-      );
-      if (result === 'cancelled') {
+      const outcome = await saveImageToDevice(blob, member.id);
+      if (outcome.status === 'cancelled') {
         setExportState('idle');
         return;
       }
       setExportState('saved');
       setTimeout(() => setExportState('idle'), 2400);
-      if (result === 'fallback-downloaded') {
+      onSavedToast?.(outcome.toastMessage);
+      if (outcome.status === 'ios-fallback-downloaded') {
         onFallbackPreview?.(blob);
       }
     } catch {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -10,9 +10,13 @@ import {
 } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { renderSlidePngBlob, SlideExportOptions } from '../utils/slideExporter';
+import { SpotifyToast } from './SpotifyToast';
 import {
+  copyMemberShareUrl,
   createSlidePngFilename,
+  getMemberShareUrl,
   isIosDevice,
+  saveImageToDevice,
   shareOrDownloadImageBlob,
 } from '../utils/mobileShare';
 
@@ -47,18 +51,36 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
   const [isSharing, setIsSharing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const isIos = useMemo(() => isIosDevice(), []);
 
-  const shareUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    return `${window.location.origin}/?member=${encodeURIComponent(member.id)}`;
-  }, [member.id]);
+  const shareUrl = useMemo(() => getMemberShareUrl(member.id), [member.id]);
 
   const filename = useMemo(
     () => createSlidePngFilename(member.id, slideIndex),
     [member.id, slideIndex]
   );
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -132,19 +154,26 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
     setIsSharing(true);
     try {
       const activeBlob = await ensureBlob();
-      const result = await shareOrDownloadImageBlob(activeBlob, filename);
 
+      if (intent === 'save') {
+        const outcome = await saveImageToDevice(activeBlob, member.id, filename);
+        if (outcome.status !== 'cancelled') {
+          showToast(outcome.toastMessage);
+          setFeedback(outcome.toastMessage);
+        }
+        return;
+      }
+
+      const result = await shareOrDownloadImageBlob(activeBlob, filename);
       if (result === 'shared') {
         setFeedback(
-          intent === 'story'
-            ? 'Đã mở bảng chia sẻ! Chọn Facebook, Instagram, TikTok hoặc Messenger để đăng ảnh.'
-            : 'Đã mở bảng chia sẻ! Chọn "Lưu hình ảnh" (Save Image) để lưu vào Ảnh.'
+          'Đã mở bảng chia sẻ! Chọn Messenger, Zalo, Facebook hoặc Instagram để gửi ảnh.'
         );
       } else if (result === 'fallback-downloaded') {
         setFeedback(
           isIos
             ? 'Đã tải ảnh 9:16! Nhấn giữ vào ảnh ở trên để Lưu vào Ảnh (Photos).'
-            : 'Đã tải ảnh PNG 1080×1920 về máy của bạn!'
+            : 'Đã tải ảnh 1080×1920 về máy của bạn!'
         );
       }
     } catch {
@@ -155,23 +184,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
   };
 
   const handleCopyLink = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      ok = true;
-    } catch {
-      try {
-        const input = document.createElement('input');
-        input.value = shareUrl;
-        document.body.appendChild(input);
-        input.select();
-        ok = document.execCommand('copy');
-        document.body.removeChild(input);
-      } catch {
-        ok = false;
-      }
-    }
-
+    const ok = await copyMemberShareUrl(member.id);
     if (ok) {
       setCopiedLink(true);
       setFeedback('Đã sao chép link trang Unicorn Wrapped!');
@@ -257,7 +270,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
               <p className="mt-2.5 text-center text-[11.5px] font-medium text-white/60">
                 {isIos
                   ? 'Ảnh chuẩn 9:16 · Có thể nhấn giữ vào ảnh để Lưu vào Ảnh (Photos)'
-                  : `Ảnh PNG 1080×1920 sắc nét của ${member.name}`}
+                  : `Ảnh 1080×1920 sắc nét của ${member.name}`}
               </p>
             </div>
 
@@ -317,6 +330,11 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
               </button>
             </div>
           </motion.div>
+
+          <SpotifyToast
+            message={toastMessage}
+            bottomOffsetClass="bottom-[max(20px,calc(env(safe-area-inset-bottom)+16px))]"
+          />
         </motion.div>
       )}
     </AnimatePresence>

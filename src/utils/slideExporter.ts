@@ -1179,7 +1179,6 @@ export async function downloadSlidePng(
   options?: SlideExportOptions
 ): Promise<Blob> {
   const blob = await renderSlidePngBlob(member, slideIndex, options);
-  const suffix = slideIndex === 5 ? '' : `-slide-${slideIndex + 1}`;
-  triggerBlobDownload(blob, `unicorn-wrapped-2026-${member.id}${suffix}.png`);
+  triggerBlobDownload(blob, 'Unicorn Wrapped 2026.jpg');
   return blob;
 }
