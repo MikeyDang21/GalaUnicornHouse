@@ -197,8 +197,8 @@ const FRAGMENT_SHADER = `
     float aspect = u_resolution.x / max(u_resolution.y, 1.0);
     vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-    float t = u_time * 0.22;
     float v = u_variant;
+    float t = (v < 0.5) ? u_time * 0.352 : u_time * 0.22;
 
     vec3 finalCol = vec3(0.078, 0.078, 0.078);
 
@@ -225,15 +225,25 @@ const FRAGMENT_SHADER = `
       float dBotRight = length((wp - vec2(0.36 * aspect, -0.46)) * vec2(0.82, 1.28));
 
       if (v < 0.5) {
-        // Variant 0 (HomeEntry): 2 organic fluid thermal contour wave clusters at top-left & bottom-right corners
-        // leaving the center clean matte #141414 charcoal for floating typography
-        float dTopLeft = length((wp - vec2(-0.48 * aspect, 0.50)) * vec2(0.76, 1.18));
-        float dBotRight = length((wp - vec2(0.48 * aspect, -0.50)) * vec2(0.76, 1.18));
-        float potTL = exp(-dTopLeft * 2.55) * 1.28;
-        float potBR = exp(-dBotRight * 2.55) * 1.28;
+        // Variant 0 (HomeEntry): Expanded ~45-50% corner coverage with 1.6x fluid motion & subtle breathing pulse,
+        // keeping the central headline & input cleanly framed on matte #141414 charcoal + film grain
+        vec2 warpDelta = (wp - p) * vec2(0.56, 0.44);
+        float breatheTL = 1.0 + 0.055 * sin(u_time * 1.35);
+        float breatheBR = 1.0 + 0.055 * cos(u_time * 1.35 + 0.8);
+
+        vec2 qTL = vec2((uv.x + 0.04) / 0.69, (1.02 - uv.y) / 0.43);
+        float rTL = length(qTL + warpDelta);
+        float envTL = smoothstep(1.25, 0.30, length(qTL));
+        float potTL = exp(-rTL * 1.28) * 1.42 * breatheTL * envTL;
+
+        vec2 qBR = vec2((1.04 - uv.x) / 0.71, (uv.y + 0.02) / 0.45);
+        float rBR = length(qBR + warpDelta);
+        float envBR = smoothstep(1.25, 0.30, length(qBR));
+        float potBR = exp(-rBR * 1.28) * 1.42 * breatheBR * envBR;
+
         finalCol = max(
-          evalContourField(potTL, 3.2, 0.66),
-          evalContourField(potBR, 3.2, 0.66)
+          evalContourField(potTL, 3.6, 0.72),
+          evalContourField(potBR, 3.6, 0.72)
         );
       } else if (v < 1.5) {
         // Variant 1 (Slide 1 Intro): Thermal waves concentrated at TOP edge & behind portrait (uv.y > 0.38)

@@ -151,13 +151,6 @@ export default function App() {
     window.history.pushState({}, '', '/');
   }, []);
 
-  const handleOpenAdmin = useCallback(() => {
-    musicRef.current?.stop();
-    setShowIntroSting(false);
-    setRoute('admin');
-    window.history.pushState({}, '', '/admin');
-  }, []);
-
   const handlePlayDemo = useCallback(() => {
     const demoMember = members[0];
     if (!demoMember) return;
@@ -329,7 +322,6 @@ export default function App() {
             members={members}
             onSelectMember={handleSelectMember}
             onPlayDemo={handlePlayDemo}
-            onOpenAdmin={handleOpenAdmin}
           />
         )}
 
