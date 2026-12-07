@@ -790,12 +790,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(v) => setDraft({ ...draft, mssv: v })}
               />
               <FieldInput
-                label="Chức danh (Role)"
+                label="Danh hiệu tại Unicorn"
                 value={draft.role}
                 onChange={(v) => setDraft({ ...draft, role: v })}
               />
               <FieldInput
-                label="Bộ phận (Department)"
+                label="Nhóm / Dấu ấn"
                 value={draft.department}
                 onChange={(v) => setDraft({ ...draft, department: v })}
               />

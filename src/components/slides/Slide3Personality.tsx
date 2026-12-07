@@ -201,12 +201,16 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
           {/* FRONT FACE */}
           <div
             aria-hidden={isFlipped}
-            className="backface-hidden absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.7)] border border-white/25"
+            className="backface-hidden absolute inset-0"
             style={{
+              overflow: 'hidden',
+              isolation: 'isolate',
+              WebkitMaskImage: '-webkit-radial-gradient(white, black)',
               borderTopLeftRadius: '72px',
               borderTopRightRadius: '12px',
               borderBottomRightRadius: '12px',
               borderBottomLeftRadius: '12px',
+              border: '1px solid rgba(255, 255, 255, 0.35)',
               background:
                 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 24%, #818CF8 56%, #4F46E5 82%, #312E81 100%)',
               opacity: isFlipped ? 0 : 1,
@@ -334,12 +338,16 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
           {/* BACK FACE (180 deg) — same luminous gradient as front face with tuned high-contrast ink */}
           <div
             aria-hidden={!isFlipped}
-            className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.7)] border border-white/25"
+            className="backface-hidden rotate-y-180 absolute inset-0"
             style={{
+              overflow: 'hidden',
+              isolation: 'isolate',
+              WebkitMaskImage: '-webkit-radial-gradient(white, black)',
               borderTopLeftRadius: '72px',
               borderTopRightRadius: '12px',
               borderBottomRightRadius: '12px',
               borderBottomLeftRadius: '12px',
+              border: '1px solid rgba(255, 255, 255, 0.35)',
               background:
                 'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 24%, #818CF8 56%, #4F46E5 82%, #312E81 100%)',
               opacity: isFlipped ? 1 : 0,

@@ -20,6 +20,7 @@ export interface ShaderInteraction {
 interface ThermalShaderCanvasProps {
   variant: ThermalVariant;
   interaction?: ShaderInteraction;
+  paused?: boolean;
   className?: string;
 }
 
@@ -288,14 +289,29 @@ const FRAGMENT_SHADER = `
   }
 `;
 
+const TARGET_FRAME_INTERVAL_MS = 1000 / 40; // 40fps cap for cool mobile thermals
+
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth <= 768 ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
+
 export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
   variant,
   interaction = { nx: 0, ny: 0, impulse: 0 },
+  paused = false,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const variantRef = useRef<number>(VARIANT_INDEX[variant]);
   const interactionRef = useRef<ShaderInteraction>(interaction);
+  const pausedRef = useRef<boolean>(paused);
+  const syncLoopRef = useRef<(() => void) | null>(null);
+  const drawOnceRef = useRef<(() => void) | null>(null);
   const smoothedPtrRef = useRef<{ nx: number; ny: number; impulse: number }>({
     nx: 0,
     ny: 0,
@@ -304,11 +320,18 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
 
   useEffect(() => {
     variantRef.current = VARIANT_INDEX[variant];
+    // Immediately reflect variant transition even if paused/reduced-motion
+    drawOnceRef.current?.();
   }, [variant]);
 
   useEffect(() => {
     interactionRef.current = interaction;
   }, [interaction]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    syncLoopRef.current?.();
+  }, [paused]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -319,7 +342,7 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'low-power',
     });
 
     if (!gl) return;
@@ -370,10 +393,13 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
-    const startTime = performance.now();
+    let lastRenderNow = 0;
+    let activeElapsedSec = prefersReducedMotion ? 2.5 : 0;
+    let lastTickNow = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const maxDpr = isMobileViewport() ? 1.0 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -383,33 +409,79 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
       }
     };
 
-    resize();
-    window.addEventListener('resize', resize);
-
-    const render = (now: number) => {
-      resize();
-      const elapsed = prefersReducedMotion ? 2.5 : (now - startTime) * 0.001;
+    const drawFrame = (elapsedSec: number) => {
       const target = interactionRef.current;
       const smooth = smoothedPtrRef.current;
-      smooth.nx += (target.nx - smooth.nx) * 0.12;
-      smooth.ny += (target.ny - smooth.ny) * 0.12;
-      smooth.impulse += (target.impulse - smooth.impulse) * 0.16;
+      smooth.nx += (target.nx - smooth.nx) * 0.14;
+      smooth.ny += (target.ny - smooth.ny) * 0.14;
+      smooth.impulse += (target.impulse - smooth.impulse) * 0.18;
 
-      gl.uniform1f(timeLoc, elapsed);
+      gl.uniform1f(timeLoc, elapsedSec);
       gl.uniform2f(resLoc, canvas.width, canvas.height);
       gl.uniform1f(varLoc, variantRef.current);
       gl.uniform2f(ptrLoc, smooth.nx, smooth.ny);
       gl.uniform1f(impLoc, smooth.impulse);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      if (!prefersReducedMotion) {
+    };
+
+    drawOnceRef.current = () => {
+      drawFrame(activeElapsedSec);
+    };
+
+    resize();
+    drawFrame(activeElapsedSec);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(canvas);
+    window.addEventListener('resize', resize);
+
+    const render = (now: number) => {
+      if (document.hidden || pausedRef.current || prefersReducedMotion) {
+        rafId = 0;
+        return;
+      }
+
+      if (lastRenderNow === 0 || now - lastRenderNow >= TARGET_FRAME_INTERVAL_MS) {
+        const dt = Math.min(0.1, Math.max(0, (now - lastTickNow) * 0.001));
+        activeElapsedSec += dt;
+        lastTickNow = now;
+        lastRenderNow =
+          lastRenderNow === 0
+            ? now
+            : now - ((now - lastRenderNow) % TARGET_FRAME_INTERVAL_MS);
+        drawFrame(activeElapsedSec);
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    const syncLoop = () => {
+      const shouldRun = !prefersReducedMotion && !document.hidden && !pausedRef.current;
+      if (!shouldRun) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
+      if (!rafId) {
+        lastRenderNow = 0;
+        lastTickNow = performance.now();
         rafId = requestAnimationFrame(render);
       }
     };
 
-    rafId = requestAnimationFrame(render);
+    syncLoopRef.current = syncLoop;
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      syncLoopRef.current = null;
+      drawOnceRef.current = null;
+      document.removeEventListener('visibilitychange', syncLoop);
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', resize);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);

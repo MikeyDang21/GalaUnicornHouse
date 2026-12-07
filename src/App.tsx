@@ -77,6 +77,7 @@ export default function App() {
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const musicRef = useRef<MusicPlayerHandle | null>(null);
 
@@ -146,6 +147,7 @@ export default function App() {
   const handleExitStory = useCallback(() => {
     musicRef.current?.stop();
     setIsMusicPlaying(false);
+    setIsShareModalOpen(false);
     setShowIntroSting(false);
     setActiveMemberId('');
     setRoute('home');
@@ -380,10 +382,11 @@ export default function App() {
           onPlaybackStateChange={setIsMusicPlaying}
         />
 
-        {/* Persistent 60fps Topographic Thermal Camera Wave Shader */}
+        {/* Persistent Topographic Thermal Camera Wave Shader (40fps cap, paused when hidden/modal open) */}
         <ThermalShaderCanvas
           variant={route === 'story' ? thermalVariant : 'selector'}
           interaction={shaderInteraction}
+          paused={route === 'story' && isShareModalOpen}
           className="fixed inset-0 h-full w-full z-0"
         />
 
@@ -413,6 +416,7 @@ export default function App() {
             onExit={handleExitStory}
             onVariantChange={setThermalVariant}
             onShaderInteraction={setShaderInteraction}
+            onShareOpenChange={setIsShareModalOpen}
           />
         )}
 

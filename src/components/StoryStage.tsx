@@ -28,6 +28,7 @@ interface StoryStageProps {
   onExit: () => void;
   onVariantChange: (variant: ThermalVariant) => void;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
+  onShareOpenChange?: (isOpen: boolean) => void;
 }
 
 const SLIDE_VARIANTS: ThermalVariant[] = [
@@ -72,6 +73,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   onExit,
   onVariantChange,
   onShaderInteraction,
+  onShareOpenChange,
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
@@ -82,6 +84,16 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const wheelLockRef = useRef<number>(0);
+
+  useEffect(() => {
+    onShareOpenChange?.(isShareOpen);
+  }, [isShareOpen, onShareOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      onShareOpenChange?.(false);
+    };
+  }, [onShareOpenChange]);
 
   useEffect(() => {
     onVariantChange(SLIDE_VARIANTS[slideIndex]);

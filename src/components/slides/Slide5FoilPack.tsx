@@ -459,12 +459,16 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     {/* FRONT FACE: Iridescent Gold-Aqua to Deep Violet-Indigo Card */}
                     <div
                       aria-hidden={isFlipped}
-                      className="backface-hidden absolute inset-0 overflow-hidden border border-white/30 shadow-[0_30px_76px_rgba(0,0,0,0.78)]"
+                      className="backface-hidden absolute inset-0"
                       style={{
+                        overflow: 'hidden',
+                        isolation: 'isolate',
+                        WebkitMaskImage: '-webkit-radial-gradient(white, black)',
                         borderTopLeftRadius: '72px',
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
+                        border: '1px solid rgba(255, 255, 255, 0.35)',
                         background:
                           'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                         opacity: isFlipped ? 0 : 1,
@@ -476,12 +480,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           : 'opacity 140ms ease 90ms, visibility 0ms linear 90ms',
                       }}
                     >
-                      {/* Dynamic specular sheen */}
+                      {/* Dynamic specular sheen strictly contained inside clipped frame */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 opacity-30 mix-blend-screen transition-opacity duration-150"
+                        className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.52) 0%, rgba(167,243,208,0.18) 34%, transparent 66%)`,
+                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
                       />
 
@@ -590,12 +594,16 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     {/* BACK FACE (180° flip): Same luminous gradient as front face with high-contrast text */}
                     <div
                       aria-hidden={!isFlipped}
-                      className="backface-hidden rotate-y-180 absolute inset-0 overflow-hidden border border-white/30 shadow-[0_30px_76px_rgba(0,0,0,0.78)]"
+                      className="backface-hidden rotate-y-180 absolute inset-0"
                       style={{
+                        overflow: 'hidden',
+                        isolation: 'isolate',
+                        WebkitMaskImage: '-webkit-radial-gradient(white, black)',
                         borderTopLeftRadius: '72px',
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
+                        border: '1px solid rgba(255, 255, 255, 0.35)',
                         background:
                           'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                         opacity: isFlipped ? 1 : 0,
@@ -607,12 +615,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           : 'opacity 90ms ease, visibility 0ms linear 90ms',
                       }}
                     >
-                      {/* Mirrored specular sheen */}
+                      {/* Mirrored specular sheen strictly contained inside clipped frame */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 opacity-30 mix-blend-screen transition-opacity duration-150"
+                        className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          background: `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.52) 0%, rgba(167,243,208,0.18) 34%, transparent 66%)`,
+                          background: `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
                       />
 
@@ -782,33 +790,32 @@ const MiniTopCard: React.FC<{
   const w = compact ? 'w-[100px] h-[136px]' : 'w-[122px] h-[162px]';
   return (
     <div
-      className={`relative overflow-hidden border text-white ${w} ${
-        isSelf ? 'z-10 border-white/95' : 'border-white/30 shadow-lg'
-      }`}
+      className={`relative text-white ${w} ${isSelf ? 'z-10' : ''}`}
       style={{
+        overflow: 'hidden',
+        isolation: 'isolate',
+        WebkitMaskImage: '-webkit-radial-gradient(white, black)',
         transform: `rotate(${tilt}deg) ${isSelf ? 'scale(1.04)' : ''}`,
         borderTopLeftRadius: compact ? '28px' : '34px',
         borderTopRightRadius: '7px',
         borderBottomRightRadius: '7px',
         borderBottomLeftRadius: '7px',
+        border: isSelf
+          ? '1.5px solid rgba(255, 255, 255, 0.85)'
+          : '1px solid rgba(255, 255, 255, 0.35)',
         background:
           'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
-        boxShadow: isSelf
-          ? '0 0 22px rgba(254, 240, 138, 0.8), 0 0 42px rgba(125, 211, 252, 0.55), 0 12px 26px rgba(0, 0, 0, 0.5)'
-          : undefined,
       }}
     >
-      {/* Luminous glare spotlight & sweeping shine for the current user's card */}
+      {/* Contained metallic holographic glare & sweeping light beam strictly clipped inside card */}
       {isSelf && (
         <>
-          <motion.div
+          <div
             aria-hidden="true"
-            animate={{ opacity: [0.55, 0.95, 0.55] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-            className="pointer-events-none absolute inset-0 mix-blend-screen"
+            className="pointer-events-none absolute inset-0 opacity-25 mix-blend-screen"
             style={{
               background:
-                'radial-gradient(circle at 24% 18%, rgba(255,255,255,0.88) 0%, rgba(254,240,138,0.45) 34%, transparent 68%)',
+                'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(254,249,195,0.22) 45%, rgba(255,255,255,0.08) 100%)',
             }}
           />
           <motion.div
@@ -820,7 +827,7 @@ const MiniTopCard: React.FC<{
               repeatDelay: 0.9,
               ease: 'easeInOut',
             }}
-            className="pointer-events-none absolute inset-y-[-20%] w-[60%] skew-x-[-22deg] mix-blend-screen"
+            className="pointer-events-none absolute inset-y-0 w-[62%] skew-x-[-20deg] mix-blend-screen"
             style={{
               background:
                 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.82) 50%, rgba(254,249,195,0.4) 68%, transparent 100%)',
@@ -847,9 +854,7 @@ const MiniTopCard: React.FC<{
       <div className="relative z-10 flex h-full flex-col justify-between p-2 pr-5">
         <div
           className={`rounded-full overflow-hidden ${
-            isSelf
-              ? 'border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.9)]'
-              : 'border border-white/70'
+            isSelf ? 'border-2 border-white' : 'border border-white/70'
           } ${compact ? 'w-[54px] h-[54px]' : 'w-[68px] h-[68px]'}`}
         >
           <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />

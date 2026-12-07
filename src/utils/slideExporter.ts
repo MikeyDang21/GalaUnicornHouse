@@ -464,9 +464,6 @@ async function renderSlide3Personality(
   const cy = 286;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.68)';
-  ctx.shadowBlur = 64;
-  ctx.shadowOffsetY = 30;
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
   cardGrad.addColorStop(0, '#FDE68A');
@@ -476,11 +473,15 @@ async function renderSlide3Personality(
   cardGrad.addColorStop(1, '#312E81');
   ctx.fillStyle = cardGrad;
   ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
   ctx.clip();
+
+  // Contained subtle diagonal metallic sheen inside card frame
+  const sheen = ctx.createLinearGradient(cx, cy, cx + cw * 0.85, cy + ch * 0.65);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.20)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(cx, cy, cw, ch);
 
   // Right vertical strip
   const stripW = 110;
@@ -700,17 +701,12 @@ async function renderSlide5RankCard(
   ctx.fillRect(0, 0, W, H);
 
   ctx.save();
-  ctx.filter = 'blur(64px)';
-  const g1 = ctx.createRadialGradient(280, 420, 40, 280, 420, 560);
-  g1.addColorStop(0, 'rgba(103, 232, 249, 0.55)');
+  ctx.filter = 'blur(72px)';
+  const g1 = ctx.createRadialGradient(540, 780, 60, 540, 780, 620);
+  g1.addColorStop(0, 'rgba(103, 232, 249, 0.34)');
+  g1.addColorStop(0.55, 'rgba(165, 180, 252, 0.24)');
   g1.addColorStop(1, 'transparent');
   ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-
-  const g2 = ctx.createRadialGradient(780, 1080, 40, 780, 1080, 560);
-  g2.addColorStop(0, 'rgba(196, 181, 253, 0.55)');
-  g2.addColorStop(1, 'transparent');
-  ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
   ctx.filter = 'none';
   ctx.restore();
@@ -726,9 +722,6 @@ async function renderSlide5RankCard(
   const cy = 286;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.72)';
-  ctx.shadowBlur = 64;
-  ctx.shadowOffsetY = 30;
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
   cardGrad.addColorStop(0, '#FDE68A');
@@ -737,16 +730,20 @@ async function renderSlide5RankCard(
   cardGrad.addColorStop(1, '#4C1D95');
   ctx.fillStyle = cardGrad;
   ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
   ctx.clip();
 
+  // Contained subtle diagonal metallic sheen inside clipped card
+  const sheen5 = ctx.createLinearGradient(cx, cy, cx + cw * 0.85, cy + ch * 0.65);
+  sheen5.addColorStop(0, 'rgba(255,255,255,0.22)');
+  sheen5.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+  sheen5.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen5;
+  ctx.fillRect(cx, cy, cw, ch);
+
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.24)';
+  ctx.fillStyle = 'rgba(255,255,255,0.26)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx + cw - stripW, cy);
@@ -765,9 +762,9 @@ async function renderSlide5RankCard(
   ctx.fillText(`2026 WRAPPED  ·  #${member.rank} / 50`, 0, 0);
   ctx.restore();
 
-  const pSize = 440;
+  const pSize = 400;
   const px = cx + 64;
-  const py = cy + 68;
+  const py = cy + 62;
   ctx.save();
   ctx.beginPath();
   ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
@@ -779,42 +776,63 @@ async function renderSlide5RankCard(
   const contentX = cx + 64;
   const contentMaxW = cw - stripW - 110;
 
+  // Rank badge cleanly above full name so name uses 100% width
+  const rankBadgeText = `#${member.rank} / 50`;
+  ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  const badgeW = ctx.measureText(rankBadgeText).width + 36;
+  ctx.save();
+  drawRoundedRect(ctx, contentX, cy + 528, badgeW, 48, 12);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FDE68A';
+  ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(rankBadgeText, contentX + 18, cy + 553);
+
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 68px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(fitSingleLine(ctx, member.name, contentMaxW - 170), contentX, cy + 690);
+  let nameFontSize = 70;
+  ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+  while (nameFontSize > 46 && ctx.measureText(member.name).width > contentMaxW) {
+    nameFontSize -= 4;
+    ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+  }
+  const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
+  nameLines.forEach((line, idx) => {
+    ctx.fillText(line, contentX, cy + 654 + idx * (nameFontSize * 1.04));
+  });
 
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#FDE68A';
-  ctx.font = '900 54px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`#${member.rank} / 50`, contentX + contentMaxW, cy + 690);
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  const subOffsetY = nameLines.length > 1 ? 68 : 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(
     fitSingleLine(ctx, `${member.role} · ${member.department}`, contentMaxW),
     contentX,
-    cy + 754
+    cy + 716 + subOffsetY
   );
 
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(contentX, cy + 840);
-  ctx.lineTo(contentX + contentMaxW, cy + 840);
+  ctx.moveTo(contentX, cy + 836);
+  ctx.lineTo(contentX + contentMaxW, cy + 836);
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TỔNG ĐIỂM', contentX, cy + 912);
-  ctx.fillText('TOP % UNICORN', contentX + 290, cy + 912);
+  ctx.fillText('TỔNG ĐIỂM', contentX, cy + 910);
+  ctx.fillText('TOP % UNICORN', contentX + 290, cy + 910);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '900 66px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(member.rankScore, contentX, cy + 992);
-  ctx.fillText(member.topPercent, contentX + 290, cy + 992);
+  ctx.fillText(member.rankScore, contentX, cy + 990);
+  ctx.fillText(member.topPercent, contentX + 290, cy + 990);
 
   ctx.restore();
 

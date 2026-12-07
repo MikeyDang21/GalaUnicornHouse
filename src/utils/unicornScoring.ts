@@ -225,6 +225,82 @@ export interface ActivityCalculationResult {
   projects: ProjectItem[];
 }
 
+export const DEFAULT_UNICORN_ROLE = 'Thành viên Nhà Unicorn';
+export const DEFAULT_UNICORN_GROUP = 'Unicorn House 2026';
+
+const LEGACY_CORPORATE_ROLES = new Set([
+  'lead product designer',
+  'staff frontend engineer',
+  'growth & brand lead',
+  'ai systems engineer',
+  'product manager',
+  'motion & 3d designer',
+  'unicorn builder',
+  'unicorn member',
+  'member',
+]);
+
+const LEGACY_CORPORATE_GROUPS = new Set([
+  'product & design',
+  'engineering',
+  'growth & brand',
+  'data & ai',
+  'nhà unicorn',
+  'unicorn house',
+]);
+
+export function deriveUnicornTitle(rawActivities?: UnicornActivityEntry[]): string {
+  const activities = normalizeActivities(rawActivities);
+  const byId = new Map(activities.map((a) => [a.id, a]));
+
+  const coc = byId.get('coc-nhap-ngu');
+  if (coc?.participated && coc.level === 'core') return 'Chiến sĩ Cóc Nhập Ngũ';
+
+  const nhay = byId.get('nhay-10-nam');
+  if (nhay?.participated) return 'Dancer 10 Năm B&S';
+
+  const tiengAnh = byId.get('on-thi-tieng-anh');
+  if (tiengAnh?.participated) return 'Mentor Nhà Unicorn';
+
+  if (coc?.participated) return 'Chiến sĩ Cóc Nhập Ngũ';
+
+  const ori = byId.get('truc-orientation');
+  if (ori?.participated) return 'Đội ngũ Orientation Unicorn';
+
+  const trungThu = byId.get('trung-thu-cho-em');
+  if (trungThu?.participated) return 'Trái tim Trung Thu Unicorn';
+
+  const fu20 = byId.get('su-kien-fu20');
+  if (fu20?.participated) return 'Dấu ấn FU20 Unicorn';
+
+  const hoiThao = byId.get('da-banh-unicorn');
+  if (hoiThao?.participated) return 'Tuyển thủ Hội Thao B&S';
+
+  const fcamp = byId.get('the-thao-khac');
+  if (fcamp?.participated) return 'Thành viên F-Camp Unicorn';
+
+  return DEFAULT_UNICORN_ROLE;
+}
+
+export function sanitizeUnicornIdentity(
+  rawRole: unknown,
+  rawDepartment: unknown,
+  activities?: UnicornActivityEntry[]
+): { role: string; department: string } {
+  const roleStr = typeof rawRole === 'string' ? rawRole.trim() : '';
+  const deptStr = typeof rawDepartment === 'string' ? rawDepartment.trim() : '';
+
+  const needsRoleUpgrade =
+    !roleStr || LEGACY_CORPORATE_ROLES.has(roleStr.toLowerCase());
+  const needsDeptUpgrade =
+    !deptStr || LEGACY_CORPORATE_GROUPS.has(deptStr.toLowerCase());
+
+  return {
+    role: needsRoleUpgrade ? deriveUnicornTitle(activities) : roleStr,
+    department: needsDeptUpgrade ? DEFAULT_UNICORN_GROUP : deptStr,
+  };
+}
+
 export function calculateFromActivities(
   rawActivities: UnicornActivityEntry[] | undefined,
   memberContext: Pick<MemberProfile, 'role' | 'department'>
@@ -356,21 +432,21 @@ export function calculateFromActivities(
     {
       id: 'milestone-unicorn-family',
       name: 'Đồng hành cùng Đại gia đình Unicorn 2026',
-      role: memberContext.role || 'Thành viên Unicorn',
+      role: memberContext.role || DEFAULT_UNICORN_ROLE,
       impact: 'Gắn kết & lan tỏa năng lượng tích cực',
       palette: ['#FCA5A5', '#FBBF24'],
     },
     {
       id: 'milestone-fptu-memories',
       name: 'Khoảnh khắc Thanh xuân FPTU 2026',
-      role: memberContext.department || 'Nhà Unicorn',
+      role: memberContext.department || DEFAULT_UNICORN_GROUP,
       impact: 'Lưu giữ kỷ niệm đáng nhớ cùng đồng đội',
       palette: ['#A5B4FC', '#3B82F6'],
     },
     {
       id: 'milestone-unicorn-2027',
       name: 'Hành trình Trưởng thành Unicorn 2026',
-      role: 'Unicorn Member',
+      role: DEFAULT_UNICORN_ROLE,
       impact: 'Sẵn sàng bứt phá năm mới 2027',
       palette: ['#65A30D', '#E0F2FE'],
     },
@@ -392,9 +468,12 @@ export function calculateFromActivities(
 export function applyActivitySyncToMember(member: MemberProfile): MemberProfile {
   const activities = normalizeActivities(member.activities);
   const calc = calculateFromActivities(activities, member);
+  const identity = sanitizeUnicornIdentity(member.role, member.department, activities);
 
   return {
     ...member,
+    role: identity.role,
+    department: identity.department,
     activities,
     rankScore: calc.formattedScore,
     projects: calc.projects,
