@@ -1,21 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, ArrowUp, ChevronLeft } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { UnicornMark } from './UnicornMark';
 import { FoilPouchShader } from './FoilPouchShader';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import {
+  playCardFlip,
   playFoilRustle,
   triggerMobileHaptic,
   unlockAudioContext,
 } from '../utils/soundEffects';
 
 export type IntroStep = 'logo' | 'seatbelt' | 'momentPrompt' | 'momentPack';
+export type MomentPackPhase = 'sealed' | 'ripping' | 'revealed';
 
 interface UnicornIntroStingProps {
   member: MemberProfile;
   initialStep?: IntroStep;
+  initialPackPhase?: MomentPackPhase;
   soundEnabled?: boolean;
   isMusicPlaying?: boolean;
   onToggleSound?: () => void;
@@ -24,6 +27,31 @@ interface UnicornIntroStingProps {
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onComplete: () => void;
 }
+
+interface MomentPhotoItem {
+  order: number;
+  src: string;
+}
+
+const MOMENT_GALLERY_PHOTOS: MomentPhotoItem[] = [
+  { order: 1, src: '/assets/aistudio/1_63ce9c86.jpg' },
+  { order: 2, src: '/assets/aistudio/2_82783b0b.jpg' },
+  { order: 3, src: '/assets/aistudio/3_9bc76fd7.jpg' },
+  { order: 4, src: '/assets/aistudio/4_6c50b310.jpg' },
+  { order: 5, src: '/assets/aistudio/5_eab10e62.jpg' },
+  { order: 6, src: '/assets/aistudio/6_eef1b341.jpg' },
+  { order: 7, src: '/assets/aistudio/7_70684bbd.jpg' },
+  { order: 9, src: '/assets/aistudio/9_179c2bb9.jpg' },
+  { order: 10, src: '/assets/aistudio/10_80baac16.jpg' },
+  { order: 11, src: '/assets/aistudio/11_0a07d549.jpg' },
+  { order: 12, src: '/assets/aistudio/12_97ef38a9.jpg' },
+  { order: 13, src: '/assets/aistudio/13_6f488468.jpg' },
+  { order: 14, src: '/assets/aistudio/14_646d49b7.jpg' },
+  { order: 15, src: '/assets/aistudio/15_29a37361.jpg' },
+  { order: 16, src: '/assets/aistudio/16_40305ccc.jpg' },
+  { order: 17, src: '/assets/aistudio/17_3ad64fbe.jpg' },
+  { order: 18, src: '/assets/aistudio/18jpg_e131e9aa.jpg' },
+];
 
 interface StardustParticle {
   id: number;
@@ -57,6 +85,7 @@ const INTRO_STARDUST: StardustParticle[] = [
 export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   member,
   initialStep = 'logo',
+  initialPackPhase = 'sealed',
   soundEnabled = true,
   isMusicPlaying = false,
   onToggleSound,
@@ -66,20 +95,25 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   onComplete,
 }) => {
   const [step, setStep] = useState<IntroStep>(initialStep);
-  const [packPhase, setPackPhase] = useState<'sealed' | 'ripping'>('sealed');
+  const [packPhase, setPackPhase] = useState<MomentPackPhase>(initialPackPhase);
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [photoDir, setPhotoDir] = useState(1);
   const [tearProgress, setTearProgress] = useState(0);
   const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
+  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const packDragStartRef = useRef<{ x: number; y: number } | null>(null);
   const packRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef<number>(0);
   const ripTimerRef = useRef<number | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   const waveActive = isMusicPlaying && soundEnabled;
+  const activePhoto = MOMENT_GALLERY_PHOTOS[photoIdx] ?? MOMENT_GALLERY_PHOTOS[0];
 
   // Shimmering holographic stardust particles circulating around the moment foil pack
   const orbitParticles = useMemo(() => {
@@ -121,11 +155,41 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     });
   }, []);
 
+  // Fine twinkling micro-glitter sparkles inside the revealed moment card (matches Slide 5)
+  const cardGlitter = useMemo(() => {
+    return Array.from({ length: 64 }, (_, i) => {
+      const s1 = ((i * 71 + 19) % 100) / 100;
+      const s2 = ((i * 43 + 53) % 100) / 100;
+      return {
+        x: 6 + s1 * 80,
+        y: 22 + s2 * 74,
+        size: i % 5 === 0 ? 2.6 : i % 2 === 0 ? 1.8 : 1.2,
+        delay: (i % 8) * 0.28,
+        opacity: 0.32 + (i % 4) * 0.17,
+      };
+    });
+  }, []);
+
   // Keep parent ThermalShaderCanvas synced with the current intro step
   useEffect(() => {
     onVariantChange?.(step === 'momentPack' ? 'pack' : 'days');
     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
   }, [step, onVariantChange, onShaderInteraction]);
+
+  // Preload adjacent gallery images when card is revealed for zero-flicker browsing
+  useEffect(() => {
+    if (step !== 'momentPack' || packPhase !== 'revealed') return;
+    const total = MOMENT_GALLERY_PHOTOS.length;
+    const preloadIndices = [
+      (photoIdx + 1) % total,
+      (photoIdx + 2) % total,
+      (photoIdx - 1 + total) % total,
+    ];
+    preloadIndices.forEach((idx) => {
+      const img = new Image();
+      img.src = MOMENT_GALLERY_PHOTOS[idx].src;
+    });
+  }, [packPhase, photoIdx, step]);
 
   useEffect(() => {
     return () => {
@@ -149,7 +213,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   }, [step]);
 
   const triggerOpenMomentPack = useCallback(() => {
-    if (packPhase === 'ripping') return;
+    if (packPhase !== 'sealed') return;
     if (soundEnabled) unlockAudioContext();
     triggerMobileHaptic(18);
     setPackPhase('ripping');
@@ -158,10 +222,41 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     playFoilRustle(soundEnabled);
     ripTimerRef.current = window.setTimeout(() => {
       triggerMobileHaptic([55, 35, 90]);
-      onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
-      onCompleteRef.current();
+      setPackPhase('revealed');
+      setPhotoIdx(0);
+      setPhotoDir(1);
+      window.setTimeout(() => {
+        onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+      }, 650);
     }, 560);
   }, [onShaderInteraction, packPhase, soundEnabled]);
+
+  const goNextPhoto = useCallback(() => {
+    if (soundEnabled) unlockAudioContext();
+    playCardFlip(soundEnabled);
+    setPhotoDir(1);
+    setPhotoIdx((prev) => (prev + 1) % MOMENT_GALLERY_PHOTOS.length);
+  }, [soundEnabled]);
+
+  const goPrevPhoto = useCallback(() => {
+    if (soundEnabled) unlockAudioContext();
+    playCardFlip(soundEnabled);
+    setPhotoDir(-1);
+    setPhotoIdx(
+      (prev) => (prev - 1 + MOMENT_GALLERY_PHOTOS.length) % MOMENT_GALLERY_PHOTOS.length
+    );
+  }, [soundEnabled]);
+
+  const handleResetMomentPack = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (soundEnabled) unlockAudioContext();
+      setPackPhase('sealed');
+      setTearProgress(0);
+      setPhotoIdx(0);
+    },
+    [soundEnabled]
+  );
 
   const goForwardStep = useCallback(() => {
     if (soundEnabled) unlockAudioContext();
@@ -174,15 +269,20 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
       setTearProgress(0);
       setStep('momentPack');
     } else if (step === 'momentPack') {
-      triggerOpenMomentPack();
+      if (packPhase === 'sealed') {
+        triggerOpenMomentPack();
+      } else if (packPhase === 'revealed') {
+        onCompleteRef.current();
+      }
     }
-  }, [soundEnabled, step, triggerOpenMomentPack]);
+  }, [packPhase, soundEnabled, step, triggerOpenMomentPack]);
 
   const goBackwardStep = useCallback(() => {
     if (packPhase === 'ripping') return;
     if (soundEnabled) unlockAudioContext();
     if (step === 'momentPack') {
       setTearProgress(0);
+      setPackPhase('sealed');
       setStep('momentPrompt');
     } else if (step === 'momentPrompt') {
       setStep('seatbelt');
@@ -193,6 +293,29 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   useEffect(() => {
     if (step === 'logo') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (step === 'momentPack' && packPhase === 'revealed') {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goNextPhoto();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goPrevPhoto();
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          goForwardStep();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          goBackwardStep();
+          return;
+        }
+      }
+
       if (
         e.key === 'ArrowDown' ||
         e.key === 'ArrowRight' ||
@@ -210,7 +333,15 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [step, goForwardStep, goBackwardStep, onBackHome]);
+  }, [
+    step,
+    packPhase,
+    goForwardStep,
+    goBackwardStep,
+    goNextPhoto,
+    goPrevPhoto,
+    onBackHome,
+  ]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const t = e.touches[0];
@@ -224,6 +355,18 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     const dx = t.clientX - touchStartRef.current.x;
     const dy = touchStartRef.current.y - t.clientY; // positive = swipe up
     touchStartRef.current = null;
+
+    if (
+      step === 'momentPack' &&
+      packPhase === 'revealed' &&
+      Math.abs(dx) > 28 &&
+      Math.abs(dx) > Math.abs(dy) * 1.05
+    ) {
+      if (dx < 0) goNextPhoto();
+      else goPrevPhoto();
+      return;
+    }
+
     if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 0.9) {
       if (dy > 0) goForwardStep();
       else goBackwardStep();
@@ -240,6 +383,18 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     const dx = e.clientX - pointerStartRef.current.x;
     const dy = pointerStartRef.current.y - e.clientY;
     pointerStartRef.current = null;
+
+    if (
+      step === 'momentPack' &&
+      packPhase === 'revealed' &&
+      Math.abs(dx) > 32 &&
+      Math.abs(dx) > Math.abs(dy) * 1.05
+    ) {
+      if (dx < 0) goNextPhoto();
+      else goPrevPhoto();
+      return;
+    }
+
     if (Math.abs(dy) > 32 && Math.abs(dy) > Math.abs(dx) * 0.9) {
       if (dy > 0) goForwardStep();
       else goBackwardStep();
@@ -254,6 +409,18 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     wheelLockRef.current = now;
     if (e.deltaY > 0) goForwardStep();
     else goBackwardStep();
+  };
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const ry = (px - 0.5) * 16;
+    const rx = (0.5 - py) * 14;
+    setCardTilt({ rx, ry, gx: px * 100, gy: py * 100 });
+    onShaderInteraction?.({ nx: (px - 0.5) * 2, ny: (0.5 - py) * 2, impulse: 0 });
   };
 
   // Foil pouch horizontal tear / glare interactions
@@ -581,17 +748,19 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               }}
               className="absolute flex items-center justify-center gap-5"
             >
-              <button
+              <motion.button
                 type="button"
                 onClick={goBackwardStep}
+                animate={{ y: [0, 4, 0] }}
+                transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
                 aria-label="Vuốt xuống để xem lại"
-                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/75 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
               >
                 <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                 <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                   Vuốt xuống
                 </span>
-              </button>
+              </motion.button>
 
               <motion.button
                 type="button"
@@ -693,141 +862,408 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               </div>
             )}
 
-            {/* Exact Copy of the Levitating 3D Foil Pouch */}
-            <div className="relative z-10 flex flex-col items-center">
-              <motion.div
-                animate={
-                  packPhase === 'sealed'
-                    ? {
-                        y: [0, -10, 0, 6, 0],
-                        rotateZ: [-0.45, 0.45, -0.45],
-                      }
-                    : { y: 0, rotateZ: 0 }
-                }
-                transition={
-                  packPhase === 'sealed'
-                    ? {
-                        y: { duration: 3.1, repeat: Infinity, ease: 'easeInOut' },
-                        rotateZ: { duration: 4.2, repeat: Infinity, ease: 'easeInOut' },
-                      }
-                    : { duration: 0.18 }
-                }
-                style={{ perspective: 1200 }}
-              >
+            <AnimatePresence mode="wait">
+              {packPhase !== 'revealed' ? (
+                /* Exact Copy of the Levitating 3D Foil Pouch */
                 <motion.div
-                  ref={packRef}
-                  onPointerDown={handlePackPointerDown}
-                  onPointerMove={handlePackPointerMove}
-                  onPointerUp={handlePackPointerUp}
-                  onPointerLeave={() => {
-                    setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
-                    if (packPhase === 'sealed') setTearProgress(0);
-                  }}
-                  animate={{
-                    rotateX: glare.rx,
-                    rotateY: glare.ry,
-                  }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                  className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
-                  style={{ transformStyle: 'preserve-3d' }}
+                  key="moment-foil-pack-stage"
+                  initial={{ opacity: 0, scale: 0.92, y: 20 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.86, y: 30 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative z-10 flex flex-col items-center"
                 >
-                  {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
                   <motion.div
                     animate={
-                      packPhase === 'ripping'
-                        ? { y: -72, x: 28, rotate: -13, opacity: 0 }
-                        : { y: -tearProgress * 14, rotate: -tearProgress * 3.5, opacity: 1 }
+                      packPhase === 'sealed'
+                        ? {
+                            y: [0, -10, 0, 6, 0],
+                            rotateZ: [-0.45, 0.45, -0.45],
+                          }
+                        : { y: 0, rotateZ: 0 }
                     }
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative z-20 h-[28px] shrink-0 w-full overflow-hidden border-b border-slate-900/15"
+                    transition={
+                      packPhase === 'sealed'
+                        ? {
+                            y: { duration: 3.1, repeat: Infinity, ease: 'easeInOut' },
+                            rotateZ: { duration: 4.2, repeat: Infinity, ease: 'easeInOut' },
+                          }
+                        : { duration: 0.18 }
+                    }
+                    style={{ perspective: 1200 }}
                   >
-                    <FoilPouchShader mode="top-crimp" tiltX={glare.nx} tiltY={glare.ny} />
-
                     <motion.div
-                      aria-hidden="true"
-                      animate={{ x: ['-100%', '220%'] }}
-                      transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}
-                      className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/80 to-transparent skew-x-[-20deg]"
-                    />
-                    <div
-                      className="absolute bottom-0 left-0 h-[2px] bg-[#0A0A0A]/45 transition-all"
-                      style={{ width: `${Math.max(12, tearProgress * 100)}%` }}
-                    />
+                      ref={packRef}
+                      onPointerDown={handlePackPointerDown}
+                      onPointerMove={handlePackPointerMove}
+                      onPointerUp={handlePackPointerUp}
+                      onPointerLeave={() => {
+                        setGlare({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
+                        if (packPhase === 'sealed') setTearProgress(0);
+                      }}
+                      animate={{
+                        rotateX: glare.rx,
+                        rotateY: glare.ry,
+                      }}
+                      transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+                      className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y ring-1 ring-white/50 drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
+                      style={{ transformStyle: 'preserve-3d' }}
+                    >
+                      {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
+                      <motion.div
+                        animate={
+                          packPhase === 'ripping'
+                            ? { y: -72, x: 28, rotate: -13, opacity: 0 }
+                            : { y: -tearProgress * 14, rotate: -tearProgress * 3.5, opacity: 1 }
+                        }
+                        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                        className="relative z-20 h-[28px] shrink-0 w-full overflow-hidden border-b border-slate-900/15"
+                      >
+                        <FoilPouchShader mode="top-crimp" tiltX={glare.nx} tiltY={glare.ny} />
+
+                        <motion.div
+                          aria-hidden="true"
+                          animate={{ x: ['-100%', '220%'] }}
+                          transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}
+                          className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/80 to-transparent skew-x-[-20deg]"
+                        />
+                        <div
+                          className="absolute bottom-0 left-0 h-[2px] bg-[#0A0A0A]/45 transition-all"
+                          style={{ width: `${Math.max(12, tearProgress * 100)}%` }}
+                        />
+                      </motion.div>
+
+                      {/* Main Puffed Bright Pearl-Silver Mylar Foil Body + Bottom Crimped Seam */}
+                      <div className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
+                        <FoilPouchShader
+                          mode="pouch-body"
+                          tiltX={glare.nx}
+                          tiltY={glare.ny}
+                          className="absolute inset-0"
+                        />
+
+                        {/* Right Edge Vertical Strip: Badge + 2026 (solid) + WRAPPED (outline) */}
+                        <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#0A0A0A] z-10 pointer-events-none">
+                          <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <div
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(26px,4.1dvh,34px)] leading-none font-black tracking-[-0.025em] uppercase"
+                            style={{ writingMode: 'vertical-rl' }}
+                          >
+                            <span className="text-[#0A0A0A]">2026</span>
+                            <span className="text-wrapped-outline">WRAPPED</span>
+                          </div>
+                        </div>
+
+                        {/* Left Side: Giant Condensed Black Stacked Flush-Left Typography */}
+                        <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#0A0A0A] pointer-events-none">
+                          <div
+                            className="pr-12 font-condensed-wrapped text-left text-[clamp(44px,6.9dvh,58px)] text-[#0A0A0A]"
+                            style={{
+                              fontWeight: 900,
+                              lineHeight: 0.96,
+                              letterSpacing: '-0.035em',
+                            }}
+                          >
+                            <div>Khoảnh</div>
+                            <div>Khắc</div>
+                            <div>2026</div>
+                          </div>
+
+                          {/* Full-width Bottom Pack Metadata sitting cleanly above the bottom crimp */}
+                          <div className="flex items-end justify-between text-[#0A0A0A]">
+                            <span
+                              className="font-condensed-wrapped text-[20px] leading-none uppercase tracking-[-0.02em]"
+                              style={{ fontWeight: 900 }}
+                            >
+                              BỘ THẺ
+                            </span>
+                            <span
+                              className="font-condensed-wrapped tabular-nums text-[19px] leading-none tracking-[-0.02em]"
+                              style={{ fontWeight: 900 }}
+                            >
+                              17 ẢNH
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
                   </motion.div>
 
-                  {/* Main Puffed Bright Pearl-Silver Mylar Foil Body + Bottom Crimped Seam */}
-                  <div className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
-                    <FoilPouchShader
-                      mode="pouch-body"
-                      tiltX={glare.nx}
-                      tiltY={glare.ny}
-                      className="absolute inset-0"
-                    />
+                  {/* Swipe Prompt Below Pack */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerOpenMomentPack();
+                    }}
+                    className="mt-4 flex flex-col items-center text-center cursor-pointer focus:outline-none"
+                  >
+                    <span className="text-[15px] font-semibold tracking-[-0.01em] text-white/95">
+                      Vuốt để khui ngay
+                    </span>
+                    <span className="mt-0.5 text-[14px] italic text-white/75">
+                      *sột soạt*
+                    </span>
+                  </button>
+                </motion.div>
+              ) : (
+                /* REVEALED STATE: Slide-5 Asymmetric Holographic Card Showcasing Ordered 2026 Photos */
+                <motion.div
+                  key="moment-pack-revealed"
+                  initial={{ opacity: 0, y: 40, scale: 0.88 }}
+                  animate={{
+                    opacity: 1,
+                    x: [0, -5, 5, -3, 2, 0],
+                    y: [36, -6, 3, -1, 0],
+                    scale: [0.88, 1.04, 0.99, 1],
+                  }}
+                  transition={{
+                    duration: 0.44,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="relative z-10 flex flex-col items-center"
+                >
+                  <p className="mb-2 text-[14px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                    Khoảnh khắc Nhà Unicorn 2026
+                  </p>
 
-                    {/* Right Edge Vertical Strip: Badge + 2026 (solid) + WRAPPED (outline) */}
-                    <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#0A0A0A] z-10 pointer-events-none">
-                      <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                  {/* 3D Interactive Perspective Container matching Slide 5's Asymmetric Card */}
+                  <div
+                    ref={cardRef}
+                    onPointerMove={handleCardPointerMove}
+                    onPointerLeave={() => {
+                      setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
+                      onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+                    }}
+                    className="perspective-1200 relative w-[clamp(272px,40dvh,332px)] h-[clamp(358px,52.5dvh,444px)]"
+                  >
+                    <motion.div
+                      initial={{ y: 50, rotate: -3 }}
+                      animate={{
+                        y: 0,
+                        rotate: 0,
+                        rotateY: cardTilt.ry,
+                        rotateX: cardTilt.rx,
+                      }}
+                      transition={{
+                        y: { type: 'spring', stiffness: 180, damping: 18 },
+                        rotateY: { type: 'spring', stiffness: 185, damping: 20 },
+                        rotateX: { type: 'spring', stiffness: 220, damping: 24 },
+                      }}
+                      className="relative h-full w-full shadow-[0_28px_60px_rgba(0,0,0,0.68)]"
+                      style={{
+                        overflow: 'hidden',
+                        isolation: 'isolate',
+                        WebkitMaskImage: '-webkit-radial-gradient(white, black)',
+                        borderTopLeftRadius: '72px',
+                        borderTopRightRadius: '14px',
+                        borderBottomRightRadius: '14px',
+                        borderBottomLeftRadius: '14px',
+                        border: '1px solid rgba(255, 255, 255, 0.35)',
+                        background:
+                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                      }}
+                    >
+                      {/* Dynamic specular sheen strictly contained inside clipped frame */}
                       <div
-                        className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(26px,4.1dvh,34px)] leading-none font-black tracking-[-0.025em] uppercase"
-                        style={{ writingMode: 'vertical-rl' }}
-                      >
-                        <span className="text-[#0A0A0A]">2026</span>
-                        <span className="text-wrapped-outline">WRAPPED</span>
-                      </div>
-                    </div>
-
-                    {/* Left Side: Giant Condensed Black Stacked Flush-Left Typography */}
-                    <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#0A0A0A] pointer-events-none">
-                      <div
-                        className="pr-12 font-condensed-wrapped text-left text-[clamp(44px,6.9dvh,58px)] text-[#0A0A0A]"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          fontWeight: 900,
-                          lineHeight: 0.96,
-                          letterSpacing: '-0.035em',
+                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
-                      >
-                        <div>Khoảnh</div>
-                        <div>Khắc</div>
-                        <div>2026</div>
+                      />
+
+                      {/* Animated micro-glitter sparkles inside card */}
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                        {cardGlitter.map((dot, idx) => (
+                          <motion.span
+                            key={idx}
+                            animate={{ opacity: [dot.opacity * 0.3, dot.opacity, dot.opacity * 0.3] }}
+                            transition={{
+                              duration: 2.1 + (idx % 4) * 0.45,
+                              repeat: Infinity,
+                              delay: dot.delay,
+                              ease: 'easeInOut',
+                            }}
+                            className="absolute rounded-full bg-white"
+                            style={{
+                              left: `${dot.x}%`,
+                              top: `${dot.y}%`,
+                              width: `${dot.size}px`,
+                              height: `${dot.size}px`,
+                              boxShadow: dot.size > 2 ? '0 0 6px rgba(255,255,255,0.9)' : 'none',
+                            }}
+                          />
+                        ))}
                       </div>
 
-                      {/* Full-width Bottom Pack Metadata sitting cleanly above the bottom crimp */}
-                      <div className="flex items-end justify-between text-[#0A0A0A]">
-                        <span
-                          className="font-condensed-wrapped text-[20px] leading-none uppercase tracking-[-0.02em]"
-                          style={{ fontWeight: 900 }}
+                      {/* Distinct Vertical Right-Side Strip matching Slide 5 */}
+                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A] z-20">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <div
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            style={{ writingMode: 'vertical-rl' }}
+                          >
+                            2026 WRAPPED
+                          </div>
+                        </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div
+                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          style={{ writingMode: 'vertical-rl' }}
                         >
-                          BỘ THẺ
-                        </span>
-                        <span
-                          className="font-condensed-wrapped tabular-nums text-[19px] leading-none tracking-[-0.02em]"
-                          style={{ fontWeight: 900 }}
+                          KHOẢNH KHẮC
+                        </div>
+                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div
+                          className="text-[11px] font-extrabold tabular-nums"
+                          style={{ writingMode: 'vertical-rl' }}
                         >
-                          KÝ ỨC
-                        </span>
+                          {String(photoIdx + 1).padStart(2, '0')} / {MOMENT_GALLERY_PHOTOS.length}
+                        </div>
                       </div>
+
+                      {/* Card Left Content Area: Landscape-Adaptive Photo Frame + Clean Stats */}
+                      <div className="relative z-10 flex h-full flex-col justify-between pr-[52px] pl-3.5 pt-3.5 pb-4 text-white">
+                        {/* Curved Photo Showcase Frame (Object-Contain + Ambient Blur Fill for Landscape/Square Shots) */}
+                        <div
+                          className="relative w-full flex-1 min-h-0 overflow-hidden border border-white/45 bg-[#0F172A]/50 shadow-[0_14px_30px_rgba(15,23,42,0.42)]"
+                          style={{
+                            borderTopLeftRadius: '58px',
+                            borderTopRightRadius: '14px',
+                            borderBottomRightRadius: '14px',
+                            borderBottomLeftRadius: '14px',
+                          }}
+                        >
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                              key={activePhoto.src}
+                              initial={{ opacity: 0, x: photoDir > 0 ? 18 : -18 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: photoDir > 0 ? -18 : 18 }}
+                              transition={{ duration: 0.22, ease: 'easeOut' }}
+                              className="relative h-full w-full"
+                            >
+                              {/* Ambient same-photo blurred backdrop so landscape photos fit cleanly inside portrait card */}
+                              <img
+                                src={activePhoto.src}
+                                alt=""
+                                aria-hidden="true"
+                                className="absolute inset-0 h-full w-full object-cover scale-110 blur-lg opacity-65 select-none pointer-events-none"
+                              />
+                              <img
+                                src={activePhoto.src}
+                                alt={`Khoảnh khắc Unicorn 2026 số ${activePhoto.order}`}
+                                draggable={false}
+                                className="relative z-10 h-full w-full object-contain select-none"
+                              />
+                            </motion.div>
+                          </AnimatePresence>
+
+                          {/* Tap left / right halves of photo frame to cycle cleanly */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              goPrevPhoto();
+                            }}
+                            aria-label="Ảnh trước"
+                            className="absolute inset-y-0 left-0 z-20 w-1/3 cursor-pointer focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              goNextPhoto();
+                            }}
+                            aria-label="Ảnh tiếp theo"
+                            className="absolute inset-y-0 right-0 z-20 w-2/3 cursor-pointer focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Metadata Typography Matching Slide 5 Template */}
+                        <div className="pt-2.5">
+                          <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2 py-0.5 text-[11px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                            ẢNH {String(photoIdx + 1).padStart(2, '0')} / {MOMENT_GALLERY_PHOTOS.length}
+                          </div>
+                          <h3
+                            className="font-condensed-wrapped font-black text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                            style={{ fontSize: 'clamp(1.2rem, 5vw, 1.58rem)' }}
+                          >
+                            Ký ức Nhà Unicorn
+                          </h3>
+                          <p className="mt-0.5 text-[11px] leading-[1.35] font-semibold text-white/90">
+                            Vuốt ngang hoặc chạm ảnh để xem tiếp
+                          </p>
+
+                          <div className="my-2 h-[1px] w-full bg-white/50" />
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                                THỨ TỰ ẢNH
+                              </div>
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[22px] leading-none font-black text-white">
+                                #{photoIdx + 1} / {MOMENT_GALLERY_PHOTOS.length}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                                HÀNH TRÌNH
+                              </div>
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[22px] leading-none font-black text-white">
+                                2026
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </div>
+
+                  {/* Interactive Photo Switcher & Re-seal Controls Below Card */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => e.stopPropagation()}
+                    className="mt-3 flex flex-col items-center gap-1.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={goPrevPhoto}
+                        aria-label="Xem ảnh trước"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+
+                      <span className="min-w-[68px] text-center text-[12px] font-bold tabular-nums text-white/90">
+                        {photoIdx + 1} / {MOMENT_GALLERY_PHOTOS.length}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={goNextPhoto}
+                        aria-label="Xem ảnh tiếp theo"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleResetMomentPack}
+                        className="ml-1 px-2.5 py-1 text-[12px] font-semibold text-white/75 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Khui lại
+                      </button>
                     </div>
                   </div>
                 </motion.div>
-              </motion.div>
-
-              {/* Swipe Prompt Below Pack */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  triggerOpenMomentPack();
-                }}
-                className="mt-4 flex flex-col items-center text-center cursor-pointer focus:outline-none"
-              >
-                <span className="text-[15px] font-semibold tracking-[-0.01em] text-white/95">
-                  Vuốt để khui ngay
-                </span>
-                <span className="mt-0.5 text-[14px] italic text-white/75">
-                  *sột soạt*
-                </span>
-              </button>
-            </div>
+              )}
+            </AnimatePresence>
 
             {/* Bottom Swipe Navigation Cues */}
             <div
@@ -839,24 +1275,33 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               }}
               className="absolute flex items-center justify-center gap-5"
             >
-              <button
+              <motion.button
                 type="button"
                 onClick={goBackwardStep}
+                animate={{ y: [0, 4, 0] }}
+                transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
                 aria-label="Vuốt xuống để xem lại"
-                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/75 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
               >
                 <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                 <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                   Vuốt xuống
                 </span>
-              </button>
+              </motion.button>
 
               <motion.button
                 type="button"
-                onClick={triggerOpenMomentPack}
+                onClick={() => {
+                  if (packPhase === 'sealed') triggerOpenMomentPack();
+                  else if (packPhase === 'revealed') onCompleteRef.current();
+                }}
                 animate={{ y: [0, -5, 0] }}
                 transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-                aria-label="Lướt lên để vào Slide 1"
+                aria-label={
+                  packPhase === 'revealed'
+                    ? 'Lướt lên để vào Slide 1'
+                    : 'Lướt lên để khui bao thẻ khoảnh khắc'
+                }
                 className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/95 hover:text-white cursor-pointer focus:outline-none"
               >
                 <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />

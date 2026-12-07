@@ -450,21 +450,23 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             {/* Center: Bidirectional Swipe Affordances (Vuốt xuống ← / Vuốt lên →) */}
             <div className="pointer-events-auto flex items-center gap-2">
               {(slideIndex > 0 || Boolean(onRewindToIntroPack)) && (
-                <button
+                <motion.button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (soundEnabled) unlockAudioContext();
                     goPrev();
                   }}
+                  animate={{ y: [0, 4, 0] }}
+                  transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
                   aria-label="Vuốt xuống để xem lại trang trước"
-                  className="flex flex-col items-center gap-0.5 px-1.5 py-1 text-white/75 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                  className="flex flex-col items-center gap-0.5 px-1.5 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
                 >
                   <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                   <span className="text-[10.5px] font-bold tracking-[-0.01em] whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                     Vuốt xuống
                   </span>
-                </button>
+                </motion.button>
               )}
 
               <motion.button
@@ -519,13 +521,15 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             }}
             className="absolute right-0 left-0 z-30 flex items-center justify-center pointer-events-none"
           >
-            <button
+            <motion.button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 if (soundEnabled) unlockAudioContext();
                 goPrev();
               }}
+              animate={{ y: [0, 4, 0] }}
+              transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
               aria-label="Vuốt xuống để xem lại trang trước"
               className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
             >
@@ -533,7 +537,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                 Vuốt xuống để xem lại
               </span>
-            </button>
+            </motion.button>
           </div>
         )}
       </div>

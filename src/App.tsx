@@ -26,7 +26,7 @@ import {
   BackgroundMusicPlayer,
   MusicPlayerHandle,
 } from './components/BackgroundMusicPlayer';
-import { IntroStep, UnicornIntroSting } from './components/UnicornIntroSting';
+import { IntroStep, MomentPackPhase, UnicornIntroSting } from './components/UnicornIntroSting';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppRoute = 'home' | 'story' | 'admin';
@@ -80,6 +80,7 @@ export default function App() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
+  const [introPackPhase, setIntroPackPhase] = useState<MomentPackPhase>('sealed');
   const [introThermalVariant, setIntroThermalVariant] = useState<ThermalVariant>('days');
   const musicRef = useRef<MusicPlayerHandle | null>(null);
 
@@ -142,6 +143,7 @@ export default function App() {
     setActiveMemberId(m.id);
     setThermalVariant('intro');
     setIntroInitialStep('logo');
+    setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
     setShowIntroSting(true);
     setRoute('story');
@@ -154,6 +156,7 @@ export default function App() {
     setIsShareModalOpen(false);
     setShowIntroSting(false);
     setIntroInitialStep('logo');
+    setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
     setActiveMemberId('');
     setRoute('home');
@@ -169,6 +172,7 @@ export default function App() {
     setActiveMemberId(demoMember.id);
     setThermalVariant('intro');
     setIntroInitialStep('logo');
+    setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
     setShowIntroSting(true);
     setRoute('story');
@@ -420,6 +424,7 @@ export default function App() {
           <UnicornIntroSting
             member={activeMember}
             initialStep={introInitialStep}
+            initialPackPhase={introPackPhase}
             soundEnabled={soundEnabled}
             isMusicPlaying={isMusicPlaying}
             onToggleSound={handleToggleSound}
@@ -440,6 +445,7 @@ export default function App() {
             onExit={handleExitStory}
             onRewindToIntroPack={() => {
               setIntroInitialStep('momentPack');
+              setIntroPackPhase('revealed');
               setIntroThermalVariant('pack');
               setShowIntroSting(true);
             }}
