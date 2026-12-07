@@ -24,39 +24,86 @@ export function unlockAudioContext() {
   getCtx();
 }
 
+export function isMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth <= 768 ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
+
+export function triggerMobileHaptic(pattern: number | number[]): void {
+  if (typeof navigator === 'undefined' || !isMobileDevice()) return;
+  if (typeof navigator.vibrate !== 'function') return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // Ignore on browsers that disallow vibration
+  }
+}
+
 export function playFoilRustle(enabled: boolean) {
   if (!enabled) return;
   const ctx = getCtx();
   if (!ctx) return;
 
-  const duration = 0.36;
+  const now = ctx.currentTime;
+  const duration = 0.44;
   const bufferSize = Math.floor(ctx.sampleRate * duration);
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
 
+  // Synthesize crisp foil-tearing texture: high-frequency noise + rapid mylar micro-snaps ("xẹtttt!")
+  let burstGate = 0;
   for (let i = 0; i < bufferSize; i++) {
-    const env = Math.sin((i / bufferSize) * Math.PI);
-    data[i] = (Math.random() * 2 - 1) * env * 0.4;
+    const progress = i / bufferSize;
+    // Fast punchy attack + jagged rip cadence + sharp tail snap near 78%
+    const envelope =
+      Math.pow(Math.sin(Math.min(1, progress * 1.15) * Math.PI), 0.72) *
+      (progress > 0.74 && progress < 0.88 ? 1.25 : 1.0);
+
+    // Random micro-impulses mimicking foil crimp ridges tearing one by one
+    if (Math.random() < 0.045) {
+      burstGate = 0.65 + Math.random() * 0.75;
+    } else {
+      burstGate *= 0.965;
+    }
+
+    const white = Math.random() * 2 - 1;
+    const prev = i > 0 ? data[i - 1] : 0;
+    // Slight differentiation boosts crisp upper-mid/treble tearing edge
+    const crisp = white - prev * 0.35;
+    data[i] = crisp * envelope * (0.48 + burstGate * 0.55);
   }
 
   const src = ctx.createBufferSource();
   src.buffer = buffer;
 
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(2800, ctx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(5200, ctx.currentTime + duration);
-  filter.Q.value = 1.4;
+  // High-pass clears muddy bass so the tear sounds thin, metallic, and crisp like Mylar foil
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(1450, now);
+
+  // Fast sweeping bandpass creates the unmistakable upward "xẹt" tearing pitch contour
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(2100, now);
+  bp.frequency.exponentialRampToValueAtTime(6800, now + 0.19);
+  bp.frequency.exponentialRampToValueAtTime(3600, now + duration);
+  bp.Q.value = 1.8;
 
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.06);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.46, now + 0.018);
+  gain.gain.setValueAtTime(0.38, now + 0.24);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-  src.connect(filter);
-  filter.connect(gain);
+  src.connect(hp);
+  hp.connect(bp);
+  bp.connect(gain);
   gain.connect(ctx.destination);
-  src.start();
+  src.start(now);
 }
 
 export function playSparkleChime(enabled: boolean) {

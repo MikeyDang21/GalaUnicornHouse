@@ -5,7 +5,7 @@ import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
 import { FoilPouchShader } from '../FoilPouchShader';
 import { ShaderInteraction } from '../ThermalShaderCanvas';
-import { playCardFlip, playFoilRustle, playSparkleChime } from '../../utils/soundEffects';
+import { playCardFlip, playFoilRustle, triggerMobileHaptic, unlockAudioContext } from '../../utils/soundEffects';
 
 interface Slide5FoilPackProps {
   member: MemberProfile;
@@ -98,12 +98,14 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
   const triggerOpen = () => {
     if (phase !== 'sealed') return;
+    if (soundEnabled) unlockAudioContext();
+    triggerMobileHaptic(18);
     setPhase('ripping');
     setTearProgress(1);
     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 1 });
     playFoilRustle(soundEnabled);
     setTimeout(() => {
-      playSparkleChime(soundEnabled);
+      triggerMobileHaptic([55, 35, 90]);
       setPhase('revealed');
       setIsFlipped(false);
       onFlipChange?.(false);
@@ -116,6 +118,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (phase !== 'sealed') return;
     e.stopPropagation();
+    if (soundEnabled) unlockAudioContext();
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
@@ -412,9 +415,17 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
         ) : (
           <motion.div
             key="foil-pack-revealed"
-            initial={{ opacity: 0, y: 40, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 190, damping: 20 }}
+            initial={{ opacity: 0, y: 40, scale: 0.88 }}
+            animate={{
+              opacity: 1,
+              x: [0, -5, 5, -3, 2, 0],
+              y: [36, -6, 3, -1, 0],
+              scale: [0.88, 1.04, 0.99, 1],
+            }}
+            transition={{
+              duration: 0.44,
+              ease: [0.16, 1, 0.3, 1],
+            }}
             className="relative z-10 flex h-full w-full flex-col items-center justify-center"
           >
             {viewMode === 'rank' ? (
