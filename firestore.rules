@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'locdanghuynhtan1@gmail.com'
+      );
+    }
+
+    function isValidPersonality(p) {
+      return p is map
+        && p.keys().hasAll([
+          'archetype', 'code', 'tagline', 'topTraitLabel', 'topTraitValue',
+          'energyScoreLabel', 'energyScoreValue', 'badgeText', 'quote', 'backTraits'
+        ])
+        && p.keys().hasOnly([
+          'archetype', 'code', 'tagline', 'topTraitLabel', 'topTraitValue',
+          'energyScoreLabel', 'energyScoreValue', 'badgeText', 'quote', 'backTraits'
+        ])
+        && p.archetype is string && p.archetype.size() <= 120
+        && p.code is string && p.code.size() <= 40
+        && p.tagline is string && p.tagline.size() <= 300
+        && p.topTraitLabel is string && p.topTraitLabel.size() <= 80
+        && p.topTraitValue is string && p.topTraitValue.size() <= 40
+        && p.energyScoreLabel is string && p.energyScoreLabel.size() <= 80
+        && p.energyScoreValue is string && p.energyScoreValue.size() <= 40
+        && p.badgeText is string && p.badgeText.size() <= 40
+        && p.quote is string && p.quote.size() <= 350
+        && p.backTraits is list && p.backTraits.size() <= 5
+        && (p.backTraits.size() == 0 || (
+          p.backTraits[0] is map
+          && p.backTraits[0].keys().hasOnly(['label', 'score'])
+          && p.backTraits[0].label is string && p.backTraits[0].label.size() <= 120
+          && p.backTraits[0].score is number
+        ));
+    }
+
+    function isValidMember(data, memberId) {
+      return data.keys().hasAll([
+          'id', 'name', 'mssv', 'role', 'department', 'portraitUrl',
+          'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
+          'daysTogether', 'daysSubline', 'personality', 'projects',
+          'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'mssv', 'role', 'department', 'portraitUrl',
+          'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
+          'daysTogether', 'daysSubline', 'personality', 'projects',
+          'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == memberId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.mssv is string && data.mssv.size() <= 64
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 120
+        && data.portraitUrl is string && data.portraitUrl.size() <= 500000
+        && data.avatarSeed is number
+        && data.avatarPalette is list && data.avatarPalette.size() == 3
+        && data.avatarPalette[0] is string && data.avatarPalette[0].size() <= 24
+        && data.avatarPalette[1] is string && data.avatarPalette[1].size() <= 24
+        && data.avatarPalette[2] is string && data.avatarPalette[2].size() <= 24
+        && data.introHeadline is string && data.introHeadline.size() <= 240
+        && data.introSubline is string && data.introSubline.size() <= 400
+        && data.daysTogether is number && data.daysTogether >= 0 && data.daysTogether <= 3660
+        && data.daysSubline is string && data.daysSubline.size() <= 400
+        && isValidPersonality(data.personality)
+        && data.projects is list && data.projects.size() >= 1 && data.projects.size() <= 5
+        && data.projects[0] is map
+        && data.projects[0].keys().hasOnly(['id', 'name', 'role', 'impact', 'palette'])
+        && data.projects[0].id is string && data.projects[0].id.size() <= 64
+        && data.projects[0].name is string && data.projects[0].name.size() <= 160
+        && data.projects[0].role is string && data.projects[0].role.size() <= 120
+        && data.projects[0].impact is string && data.projects[0].impact.size() <= 160
+        && data.projects[0].palette is list && data.projects[0].palette.size() == 2
+        && data.rank is number && data.rank >= 1 && data.rank <= 50
+        && data.rankScore is string && data.rankScore.size() <= 64
+        && data.topPercent is string && data.topPercent.size() <= 32
+        && data.visibility == 'public'
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == adminId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt == request.time;
+    }
+
+    // Public Wrapped Showcase Profiles (non-PII)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(memberId)
+        && isValidMember(incoming(), memberId);
+      allow update: if isValidMember(incoming(), memberId)
+        && isAdmin()
+        && isValidId(memberId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'mssv', 'role', 'department', 'portraitUrl',
+          'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
+          'daysTogether', 'daysSubline', 'personality', 'projects',
+          'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Trusted Admin Allowlist
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming(), adminId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+  }
+}

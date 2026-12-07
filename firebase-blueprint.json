@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Public 2026 Wrapped showcase profile for a Unicorn House team member (contains zero PII such as email, phone, or address).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "URL-safe unique member slug ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the member."
+        },
+        "mssv": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Member code or MSSV used to disambiguate duplicate names."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Role or title in 2026."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Department or squad name."
+        },
+        "portraitUrl": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "Compressed 480x480 base64 data URL under 500KB or empty string."
+        },
+        "avatarSeed": {
+          "type": "number",
+          "description": "Deterministic integer seed for fallback generative avatar."
+        },
+        "avatarPalette": {
+          "type": "array",
+          "description": "3-color hex palette for fallback avatar."
+        },
+        "introHeadline": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "introSubline": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "daysTogether": {
+          "type": "number"
+        },
+        "daysSubline": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "personality": {
+          "type": "object",
+          "description": "3D personality card metadata and traits."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Top 1 to 5 projects contributed in 2026."
+        },
+        "rank": {
+          "type": "number",
+          "description": "Leaderboard rank from 1 to 50."
+        },
+        "rankScore": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "topPercent": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Marks non-PII wrapped profile as publicly readable on lookup page."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "role",
+        "department",
+        "portraitUrl",
+        "avatarSeed",
+        "avatarPalette",
+        "introHeadline",
+        "introSubline",
+        "daysTogether",
+        "daysSubline",
+        "personality",
+        "projects",
+        "rank",
+        "rankScore",
+        "topPercent",
+        "visibility",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin record granting write access to Unicorn Wrapped members.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Collection of up to 50 Unicorn Wrapped 2026 member showcase profiles."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted allowlist of admin UIDs permitted to manage wrapped member records."
+    }
+  }
+}

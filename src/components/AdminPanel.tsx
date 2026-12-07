@@ -1,10 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Cloud,
+  CloudUpload,
   Copy,
   Eye,
   Lock,
+  LogIn,
+  LogOut,
   Plus,
   RotateCcw,
   Save,
@@ -12,24 +16,44 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { ADMIN_PIN, MAX_MEMBERS, MemberProfile } from '../types';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { compressPortraitFile } from '../utils/imageCompressor';
-import { createBlankMember } from '../data/members';
+import { MembersSyncStatus, createBlankMember } from '../data/members';
+import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
+
+export interface CloudWriteResult {
+  localSaved: boolean;
+  cloudSaved: boolean;
+  message?: string;
+}
 
 interface AdminPanelProps {
   members: MemberProfile[];
-  onSaveAll: (updated: MemberProfile[]) => boolean;
-  onResetDefaults: () => void;
+  syncStatus: MembersSyncStatus;
+  onUpsertMember: (
+    member: MemberProfile,
+    nextList: MemberProfile[]
+  ) => Promise<CloudWriteResult>;
+  onDeleteMember: (
+    memberId: string,
+    nextList: MemberProfile[]
+  ) => Promise<CloudWriteResult>;
+  onResetDefaults: () => Promise<CloudWriteResult>;
+  onSyncAllToCloud: () => Promise<CloudWriteResult>;
   onPreviewMember: (member: MemberProfile) => void;
   onBackHome: () => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   members,
-  onSaveAll,
+  syncStatus,
+  onUpsertMember,
+  onDeleteMember,
   onResetDefaults,
+  onSyncAllToCloud,
   onPreviewMember,
   onBackHome,
 }) => {
@@ -37,14 +61,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
+  const [authUser, setAuthUser] = useState<User | null>(() => auth?.currentUser ?? null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
+
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [statusTone, setStatusTone] = useState<'ok' | 'warn'>('ok');
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!auth) return;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Keep selection valid if members list changes from Firestore snapshot
+  useEffect(() => {
+    if (members.length === 0) return;
+    const match = members.find((m) => m.id === selectedId);
+    if (!match) {
+      setSelectedId(members[0].id);
+      setDraft(JSON.parse(JSON.stringify(members[0])) as MemberProfile);
+    }
+  }, [members, selectedId]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -57,6 +104,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         String(m.rank).includes(q)
     );
   }, [members, search]);
+
+  const setFeedback = (msg: string, tone: 'ok' | 'warn' = 'ok') => {
+    setStatusMsg(msg);
+    setStatusTone(tone);
+  };
 
   const selectMember = (m: MemberProfile) => {
     setSelectedId(m.id);
@@ -74,43 +126,134 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleAddMember = () => {
+  const handleGoogleSignIn = async () => {
+    if (!auth) return;
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      setFeedback('Đã kết nối tài khoản Google Admin để đồng bộ Firestore.');
+    } catch {
+      setFeedback(
+        'Đăng nhập Google chưa hoàn tất. Vui lòng cho phép popup và thử lại.',
+        'warn'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    if (!auth) return;
+    setAuthBusy(true);
+    try {
+      await signOut(auth);
+      setFeedback('Đã đăng xuất tài khoản Google Admin.', 'warn');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleAddMember = async () => {
     if (members.length >= MAX_MEMBERS) {
-      setStatusMsg(`Đã đạt giới hạn tối đa ${MAX_MEMBERS} thành viên.`);
+      setFeedback(`Đã đạt giới hạn tối đa ${MAX_MEMBERS} thành viên.`, 'warn');
       return;
     }
-    const blank = createBlankMember(members.length);
-    const next = [...members, blank];
-    const ok = onSaveAll(next);
-    if (ok) {
+    setCloudBusy(true);
+    try {
+      const blank = createBlankMember(members.length);
+      const next = [...members, blank];
+      const res = await onUpsertMember(blank, next);
       selectMember(blank);
-      setStatusMsg('Đã thêm thành viên mới.');
-    } else {
-      setStatusMsg('Bộ nhớ trình duyệt đầy — hãy giảm dung lượng hoặc số lượng ảnh.');
+      if (res.cloudSaved) {
+        setFeedback('Đã thêm thành viên mới và đồng bộ lên Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã thêm thành viên mới (lưu cục bộ).',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
     }
   };
 
-  const handleSaveDraft = () => {
-    if (!draft) return;
-    const next = members.map((m) => (m.id === draft.id ? draft : m));
-    const ok = onSaveAll(next);
-    setStatusMsg(
-      ok
-        ? 'Đã lưu thông tin thành viên.'
-        : 'Lỗi lưu trữ: dung lượng localStorage đã đạt giới hạn.'
-    );
+  const handleSaveDraft = async (): Promise<boolean> => {
+    if (!draft) return false;
+    setCloudBusy(true);
+    try {
+      const next = members.map((m) => (m.id === draft.id ? draft : m));
+      const res = await onUpsertMember(draft, next);
+      if (res.cloudSaved) {
+        setFeedback('Đã lưu và đồng bộ thời gian thực lên Firestore.');
+        return true;
+      }
+      setFeedback(
+        res.message ||
+          (res.localSaved
+            ? 'Đã lưu thông tin thành viên.'
+            : 'Lỗi lưu trữ: dung lượng localStorage đã đạt giới hạn.'),
+        res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
+      );
+      return res.localSaved;
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
-  const handleDeleteMember = () => {
+  const handleDeleteMember = async () => {
     if (!draft) return;
     if (members.length <= 1) {
-      setStatusMsg('Cần giữ lại ít nhất 1 thành viên.');
+      setFeedback('Cần giữ lại ít nhất 1 thành viên.', 'warn');
       return;
     }
-    const next = members.filter((m) => m.id !== draft.id);
-    onSaveAll(next);
-    selectMember(next[0]);
-    setStatusMsg('Đã xóa thành viên.');
+    setCloudBusy(true);
+    try {
+      const targetId = draft.id;
+      const next = members.filter((m) => m.id !== targetId);
+      const res = await onDeleteMember(targetId, next);
+      selectMember(next[0]);
+      if (res.cloudSaved) {
+        setFeedback('Đã xóa thành viên khỏi Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã xóa thành viên.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleResetAll = async () => {
+    setCloudBusy(true);
+    try {
+      const res = await onResetDefaults();
+      if (res.cloudSaved) {
+        setFeedback('Đã khôi phục dữ liệu mẫu lên Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã khôi phục dữ liệu mẫu ban đầu.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleSyncSeedToCloud = async () => {
+    setCloudBusy(true);
+    try {
+      const res = await onSyncAllToCloud();
+      if (res.cloudSaved) {
+        setFeedback('Đã đẩy toàn bộ danh sách thành viên lên Firestore.');
+      } else {
+        setFeedback(res.message || 'Chưa thể đồng bộ lên Firestore.', 'warn');
+      }
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   const handleUploadPortrait = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,14 +266,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const updated = { ...draft, portraitUrl: compressed };
       setDraft(updated);
       const next = members.map((m) => (m.id === updated.id ? updated : m));
-      const ok = onSaveAll(next);
-      setStatusMsg(
-        ok
-          ? 'Đã nén vuông 480x480 và cập nhật ảnh chân dung.'
-          : 'Ảnh đã nén nhưng vượt giới hạn lưu trữ trình duyệt.'
+      const res = await onUpsertMember(updated, next);
+      if (res.cloudSaved) {
+        setFeedback('Đã nén ảnh (<500KB) và lưu trực tiếp lên Firestore.');
+      } else if (res.localSaved) {
+        setFeedback(
+          res.message || 'Đã nén vuông 480x480 và cập nhật ảnh chân dung.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback('Ảnh đã nén nhưng vượt giới hạn lưu trữ trình duyệt.', 'warn');
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh này.',
+        'warn'
       );
-    } catch {
-      setStatusMsg('Không thể xử lý tệp ảnh này.');
     } finally {
       setUploadingImg(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -224,11 +375,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => {
-                onResetDefaults();
-                setStatusMsg('Đã khôi phục dữ liệu mẫu ban đầu.');
-              }}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-bold text-white/80 hover:bg-white/10 cursor-pointer"
+              onClick={handleResetAll}
+              disabled={cloudBusy}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-bold text-white/80 hover:bg-white/10 disabled:opacity-45 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Khôi phục mẫu</span>
@@ -237,7 +386,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={handleAddMember}
-              disabled={members.length >= MAX_MEMBERS}
+              disabled={members.length >= MAX_MEMBERS || cloudBusy}
               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -247,10 +396,74 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       </header>
 
+      {/* Firebase Cloud Sync Auth Bar */}
+      {isFirebaseConfigured && (
+        <div className="border-b border-white/10 bg-black/50">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+            <div className="flex items-center gap-2 text-[12.5px]">
+              <Cloud
+                className={`h-4 w-4 shrink-0 ${
+                  authUser ? 'text-[#D9F99D]' : 'text-white/55'
+                }`}
+              />
+              {authUser ? (
+                <span className="text-white/85">
+                  Đồng bộ Firestore:{' '}
+                  <strong className="text-[#D9F99D]">
+                    {authUser.email || authUser.uid}
+                  </strong>
+                  {syncStatus === 'cloud-empty' && ' · Firestore hiện đang trống'}
+                </span>
+              ) : (
+                <span className="text-white/70">
+                  Đăng nhập tài khoản Google quản trị để lưu &amp; đồng bộ danh sách thành viên qua Firestore trên mọi thiết bị.
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {authUser && syncStatus === 'cloud-empty' && (
+                <button
+                  type="button"
+                  onClick={handleSyncSeedToCloud}
+                  disabled={cloudBusy}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] disabled:opacity-45 cursor-pointer"
+                >
+                  <CloudUpload className="h-3.5 w-3.5" />
+                  <span>Đẩy dữ liệu lên Firestore</span>
+                </button>
+              )}
+
+              {authUser ? (
+                <button
+                  type="button"
+                  onClick={handleGoogleSignOut}
+                  disabled={authBusy}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/80 hover:bg-white/10 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Đăng xuất</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={authBusy}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[12px] font-extrabold text-[#141414] hover:bg-white/90 disabled:opacity-50 cursor-pointer"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{authBusy ? 'Đang đăng nhập...' : 'Đăng nhập Google Admin'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Split Workspace */}
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[320px_1fr]">
         {/* Left: Roster List */}
-        <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-110px)]">
+        <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-130px)]">
           <div className="relative mb-3">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
             <input
@@ -319,11 +532,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    handleSaveDraft();
+                  disabled={cloudBusy}
+                  onClick={async () => {
+                    await handleSaveDraft();
                     onPreviewMember(draft);
                   }}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#A5B4FC] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#C7D2FE] cursor-pointer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#A5B4FC] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#C7D2FE] disabled:opacity-50 cursor-pointer"
                 >
                   <Eye className="h-4 w-4" />
                   <span>Xem Wrapped</span>
@@ -331,17 +545,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <button
                   type="button"
+                  disabled={cloudBusy}
                   onClick={handleSaveDraft}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FECACA] cursor-pointer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FECACA] disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="h-4 w-4" />
-                  <span>Lưu</span>
+                  <span>{cloudBusy ? 'Đang lưu...' : 'Lưu'}</span>
                 </button>
               </div>
             </div>
 
             {statusMsg && (
-              <div className="rounded-lg border border-[#D9F99D]/35 bg-[#D9F99D]/10 px-4 py-2.5 text-[13px] font-semibold text-[#D9F99D]">
+              <div
+                className={`rounded-lg border px-4 py-2.5 text-[13px] font-semibold ${
+                  statusTone === 'warn'
+                    ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FDE68A]'
+                    : 'border-[#D9F99D]/35 bg-[#D9F99D]/10 text-[#D9F99D]'
+                }`}
+              >
                 {statusMsg}
               </div>
             )}
@@ -354,10 +575,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="flex-1 space-y-2">
                 <div className="text-[14px] font-bold text-white">
-                  Ảnh chân dung (tự động cắt vuông & nén 480×480)
+                  Ảnh chân dung (tự động cắt vuông &amp; nén dưới 500KB)
                 </div>
                 <p className="text-[12px] text-white/60">
-                  Hỗ trợ JPG/PNG/WebP. Ảnh được tự động nén gọn để lưu trọn vẹn tối đa 50 thành viên.
+                  Hỗ trợ JPG/PNG/WebP. Ảnh được tự động nén gọn dưới 500KB để đồng bộ mượt mà lên Firestore cho tối đa 50 thành viên.
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <input
@@ -370,8 +591,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingImg}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white text-[12.5px] font-bold text-[#141414] px-3.5 hover:bg-white/90 cursor-pointer"
+                    disabled={uploadingImg || cloudBusy}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white text-[12.5px] font-bold text-[#141414] px-3.5 hover:bg-white/90 disabled:opacity-50 cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingImg ? 'Đang nén ảnh...' : 'Tải ảnh lên'}</span>
@@ -505,7 +726,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* Top 5 Projects */}
             <div className="space-y-3 border-t border-white/10 pt-5">
               <h3 className="text-[14px] font-extrabold text-[#D9F99D]">
-                Top 5 dự án tham gia (Slide 4 & Poster)
+                Top 5 dự án tham gia (Slide 4 &amp; Poster)
               </h3>
               <div className="space-y-2.5">
                 {draft.projects.slice(0, 5).map((proj, idx) => (
@@ -558,8 +779,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="flex items-center justify-end border-t border-white/10 pt-4">
               <button
                 type="button"
+                disabled={cloudBusy}
                 onClick={handleDeleteMember}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#F87171]/35 px-3.5 text-[12.5px] font-bold text-[#F87171] hover:bg-[#F87171]/15 cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#F87171]/35 px-3.5 text-[12.5px] font-bold text-[#F87171] hover:bg-[#F87171]/15 disabled:opacity-45 cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Xóa thành viên này</span>

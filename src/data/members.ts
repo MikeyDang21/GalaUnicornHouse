@@ -1,4 +1,24 @@
+import {
+  DocumentData,
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import { MAX_MEMBERS, MemberProfile } from '../types';
+import {
+  OperationType,
+  buildFirestoreErrorInfo,
+  db,
+  handleFirestoreError,
+  testConnection,
+} from '../lib/firebase';
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 
@@ -560,4 +580,230 @@ export function lookupMemberForEntry(
   }
 
   return { status: 'not_found' };
+}
+
+export type MembersSyncStatus = 'cloud' | 'cloud-empty' | 'fallback';
+
+function sanitizeId(rawId: string): string {
+  const cleaned = rawId.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
+  return cleaned || `member-${Date.now().toString(36)}`;
+}
+
+function clampString(val: unknown, fallback: string, maxLen: number): string {
+  const s = typeof val === 'string' ? val : fallback;
+  return s.slice(0, maxLen);
+}
+
+export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
+  const safeId = sanitizeId(member.id);
+  const safePalette: [string, string, string] = [
+    clampString(member.avatarPalette?.[0], '#FCA5A5', 24),
+    clampString(member.avatarPalette?.[1], '#3B82F6', 24),
+    clampString(member.avatarPalette?.[2], '#FBBF24', 24),
+  ];
+
+  const rawProjects = Array.isArray(member.projects) && member.projects.length > 0
+    ? member.projects.slice(0, 5)
+    : DEFAULT_MEMBERS[0].projects;
+
+  const safeProjects = rawProjects.map((p, idx) => ({
+    id: clampString(p?.id, `p${idx + 1}`, 64) || `p${idx + 1}`,
+    name: clampString(p?.name, `Dự án #${idx + 1}`, 160),
+    role: clampString(p?.role, 'Member', 120),
+    impact: clampString(p?.impact, 'Hoàn thành mục tiêu', 160),
+    palette: [
+      clampString(p?.palette?.[0], '#F87171', 24),
+      clampString(p?.palette?.[1], '#FBBF24', 24),
+    ] as [string, string],
+  }));
+
+  const rawTraits = Array.isArray(member.personality?.backTraits)
+    ? member.personality.backTraits.slice(0, 5)
+    : [];
+
+  const safeTraits = rawTraits.map((t) => ({
+    label: clampString(t?.label, 'Nổi bật', 120),
+    score: typeof t?.score === 'number' && Number.isFinite(t.score) ? t.score : 90,
+  }));
+
+  const safeRank = Math.min(
+    MAX_MEMBERS,
+    Math.max(1, Math.round(Number(member.rank) || 1))
+  );
+
+  return {
+    id: safeId,
+    name: clampString(member.name, 'Thành viên Unicorn', 120) || 'Thành viên Unicorn',
+    mssv: clampString(member.mssv, '', 64),
+    role: clampString(member.role, 'Unicorn Builder', 120) || 'Unicorn Builder',
+    department: clampString(member.department, 'Unicorn House', 120) || 'Unicorn House',
+    portraitUrl: clampString(member.portraitUrl, '', 499_999),
+    avatarSeed: Number.isFinite(member.avatarSeed) ? Number(member.avatarSeed) : 1,
+    avatarPalette: safePalette,
+    introHeadline: clampString(member.introHeadline, '2026 là hành trình đáng nhớ', 240),
+    introSubline: clampString(member.introSubline, 'Cùng đội ngũ Unicorn bứt phá giới hạn.', 400),
+    daysTogether: Math.min(3660, Math.max(0, Math.round(Number(member.daysTogether) || 0))),
+    daysSubline: clampString(member.daysSubline, 'Luôn sát cánh cùng đồng đội.', 400),
+    personality: {
+      archetype: clampString(member.personality?.archetype, 'Chiến Binh Bền Bỉ', 120),
+      code: clampString(member.personality?.code, 'UNI-01', 40),
+      tagline: clampString(member.personality?.tagline, 'Luôn tỏa sáng theo cách riêng.', 300),
+      topTraitLabel: clampString(member.personality?.topTraitLabel, '% TOP ĐÓNG GÓP', 80),
+      topTraitValue: clampString(member.personality?.topTraitValue, '1,0%', 40),
+      energyScoreLabel: clampString(member.personality?.energyScoreLabel, 'CHỈ SỐ CỘNG HƯỞNG', 80),
+      energyScoreValue: clampString(member.personality?.energyScoreValue, '50.000', 40),
+      badgeText: clampString(member.personality?.badgeText, 'ĐỒNG HÀNH', 40),
+      quote: clampString(member.personality?.quote, 'Không ngừng tiến bước.', 350),
+      backTraits: safeTraits,
+    },
+    projects: safeProjects,
+    rank: safeRank,
+    rankScore: clampString(member.rankScore, '50.000', 64),
+    topPercent: clampString(member.topPercent, '1,0%', 32),
+  };
+}
+
+function toFirestoreMemberDoc(member: MemberProfile) {
+  const clean = normalizeMemberProfile(member);
+  return {
+    ...clean,
+    mssv: clean.mssv ?? '',
+    visibility: 'public' as const,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function fromFirestoreMemberDoc(
+  data: DocumentData,
+  docId: string
+): MemberProfile | null {
+  if (!data || typeof data !== 'object') return null;
+  const candidate = {
+    ...(data as Partial<MemberProfile>),
+    id: typeof data.id === 'string' && data.id ? data.id : docId,
+  } as MemberProfile;
+  return normalizeMemberProfile(candidate);
+}
+
+export function subscribeMembersFromFirestore(
+  onMembers: (members: MemberProfile[]) => void,
+  onSyncStatus?: (status: MembersSyncStatus) => void
+): () => void {
+  if (!db) {
+    onSyncStatus?.('fallback');
+    return () => {};
+  }
+
+  void testConnection();
+
+  const membersQuery = query(
+    collection(db, 'members'),
+    where('visibility', '==', 'public'),
+    limit(MAX_MEMBERS)
+  );
+
+  const unsubscribe = onSnapshot(
+    membersQuery,
+    (snapshot) => {
+      if (snapshot.empty) {
+        onSyncStatus?.('cloud-empty');
+        return;
+      }
+
+      const parsed = snapshot.docs
+        .map((d) => fromFirestoreMemberDoc(d.data(), d.id))
+        .filter((m): m is MemberProfile => m !== null)
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, MAX_MEMBERS);
+
+      if (parsed.length > 0) {
+        saveMembers(parsed);
+        onMembers(parsed);
+        onSyncStatus?.('cloud');
+      } else {
+        onSyncStatus?.('fallback');
+      }
+    },
+    (error) => {
+      const info = buildFirestoreErrorInfo(error, OperationType.LIST, 'members');
+      console.warn('Firestore members listener fallback active:', JSON.stringify(info));
+      onSyncStatus?.('fallback');
+    }
+  );
+
+  return unsubscribe;
+}
+
+export async function saveMemberToFirestore(
+  member: MemberProfile
+): Promise<MemberProfile> {
+  const clean = normalizeMemberProfile(member);
+  if (!db) {
+    throw new Error('Firebase chưa được cấu hình.');
+  }
+  const path = `members/${clean.id}`;
+  try {
+    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean));
+    return clean;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteMemberFromFirestore(memberId: string): Promise<void> {
+  const cleanId = sanitizeId(memberId);
+  if (!db) {
+    throw new Error('Firebase chưa được cấu hình.');
+  }
+  const path = `members/${cleanId}`;
+  try {
+    await deleteDoc(doc(db, 'members', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function syncMembersBatchToFirestore(
+  members: MemberProfile[]
+): Promise<void> {
+  if (!db) {
+    throw new Error('Firebase chưa được cấu hình.');
+  }
+  const bounded = members.slice(0, MAX_MEMBERS);
+  try {
+    const batch = writeBatch(db);
+    for (const member of bounded) {
+      const payload = toFirestoreMemberDoc(member);
+      batch.set(doc(db, 'members', payload.id), payload);
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'members');
+  }
+}
+
+export async function resetMembersInFirestore(
+  currentMembers: MemberProfile[]
+): Promise<MemberProfile[]> {
+  const defaults = resetMembersToDefault();
+  if (!db) {
+    return defaults;
+  }
+  const defaultIds = new Set(defaults.map((m) => m.id));
+  try {
+    const batch = writeBatch(db);
+    for (const existing of currentMembers) {
+      if (!defaultIds.has(existing.id)) {
+        batch.delete(doc(db, 'members', sanitizeId(existing.id)));
+      }
+    }
+    for (const defMember of defaults) {
+      const payload = toFirestoreMemberDoc(defMember);
+      batch.set(doc(db, 'members', payload.id), payload);
+    }
+    await batch.commit();
+    return defaults;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'members');
+  }
 }

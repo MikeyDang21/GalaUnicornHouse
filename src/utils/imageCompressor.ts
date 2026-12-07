@@ -1,6 +1,8 @@
+const MAX_PORTRAIT_DATA_URL_CHARS = 480_000;
+
 /**
- * Compresses and square-crops an uploaded image file to 480x480 JPEG (0.82 quality)
- * so up to 50 member portraits fit smoothly in browser localStorage.
+ * Compresses and square-crops an uploaded image file to 480x480 JPEG
+ * guaranteed to stay under 500KB so it persists cleanly in Firestore documents.
  */
 export async function compressPortraitFile(
   file: File,
@@ -14,30 +16,43 @@ export async function compressPortraitFile(
       const img = new Image();
       img.onerror = () => reject(new Error('Định dạng ảnh không hợp lệ'));
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = targetSize;
-        canvas.height = targetSize;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Không thể khởi tạo bộ xử lý ảnh'));
-          return;
-        }
-
-        // Center-crop square
         const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
 
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+        const encodeAt = (size: number, q: number): string => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            throw new Error('Không thể khởi tạo bộ xử lý ảnh');
+          }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          return canvas.toDataURL('image/jpeg', q);
+        };
 
-        // Try WebP first for smaller payload, fallback to JPEG
-        let result = canvas.toDataURL('image/jpeg', quality);
-        if (result.length > 95000) {
-          result = canvas.toDataURL('image/jpeg', 0.68);
+        try {
+          let result = encodeAt(targetSize, quality);
+          if (result.length > 140_000) {
+            result = encodeAt(targetSize, 0.68);
+          }
+          if (result.length > MAX_PORTRAIT_DATA_URL_CHARS) {
+            result = encodeAt(360, 0.62);
+          }
+          if (result.length > MAX_PORTRAIT_DATA_URL_CHARS) {
+            result = encodeAt(280, 0.55);
+          }
+          if (result.length > MAX_PORTRAIT_DATA_URL_CHARS) {
+            reject(new Error('Ảnh quá lớn, vui lòng chọn ảnh nhẹ hơn dưới 500KB.'));
+            return;
+          }
+          resolve(result);
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error('Lỗi nén ảnh'));
         }
-        resolve(result);
       };
       img.src = reader.result as string;
     };

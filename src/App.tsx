@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MemberProfile } from './types';
-import { loadMembers, resetMembersToDefault, saveMembers } from './data/members';
+import {
+  MembersSyncStatus,
+  deleteMemberFromFirestore,
+  loadMembers,
+  normalizeMemberProfile,
+  resetMembersInFirestore,
+  resetMembersToDefault,
+  saveMemberToFirestore,
+  saveMembers,
+  subscribeMembersFromFirestore,
+  syncMembersBatchToFirestore,
+} from './data/members';
+import { auth, isFirebaseConfigured } from './lib/firebase';
 import {
   ShaderInteraction,
   ThermalShaderCanvas,
@@ -9,17 +21,30 @@ import {
 import { FilmGrainOverlay } from './components/FilmGrainOverlay';
 import { HomeEntry } from './components/HomeEntry';
 import { StoryStage } from './components/StoryStage';
-import { AdminPanel } from './components/AdminPanel';
+import { AdminPanel, CloudWriteResult } from './components/AdminPanel';
 import {
   BackgroundMusicPlayer,
   MusicPlayerHandle,
 } from './components/BackgroundMusicPlayer';
 import { UnicornIntroSting } from './components/UnicornIntroSting';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppRoute = 'home' | 'story' | 'admin';
 
+function formatCloudErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (raw.includes('Quota exceeded')) {
+    return 'Đã vượt hạn mức đọc/ghi Firestore miễn phí hôm nay (đặt lại lúc 0h giờ Thái Bình Dương).';
+  }
+  if (raw.toLowerCase().includes('permission') || raw.includes('insufficient permissions')) {
+    return 'Tài khoản Google hiện tại chưa có quyền ghi quản trị trên Firestore. Thay đổi mới chỉ lưu tạm trên thiết bị này.';
+  }
+  return 'Không thể đồng bộ lên Firestore lúc này; thay đổi đã được lưu tạm trên thiết bị.';
+}
+
 export default function App() {
   const [members, setMembers] = useState<MemberProfile[]>(() => loadMembers());
+  const [syncStatus, setSyncStatus] = useState<MembersSyncStatus>('fallback');
   const [route, setRoute] = useState<AppRoute>(() => {
     if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
       return 'admin';
@@ -43,6 +68,19 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const musicRef = useRef<MusicPlayerHandle | null>(null);
+
+  // Real-time Firestore listener (falls back silently to DEFAULT_MEMBERS / localStorage if unconfigured or offline)
+  useEffect(() => {
+    const unsubscribe = subscribeMembersFromFirestore(
+      (cloudMembers) => {
+        setMembers(cloudMembers);
+      },
+      (status) => {
+        setSyncStatus(status);
+      }
+    );
+    return unsubscribe;
+  }, []);
 
   // Auto-enter story if ?member=id query param matches a member
   useEffect(() => {
@@ -123,72 +161,185 @@ export default function App() {
     });
   }, []);
 
-  const handleSaveAll = useCallback((updated: MemberProfile[]) => {
-    const ok = saveMembers(updated);
-    if (ok) {
-      setMembers(updated);
-    }
-    return ok;
-  }, []);
+  const handleUpsertMember = useCallback(
+    async (
+      member: MemberProfile,
+      nextList: MemberProfile[]
+    ): Promise<CloudWriteResult> => {
+      const cleanMember = normalizeMemberProfile(member);
+      const cleanList = nextList.map((m) =>
+        m.id === cleanMember.id ? cleanMember : m
+      );
+      const localOk = saveMembers(cleanList);
+      setMembers(cleanList);
 
-  const handleResetDefaults = useCallback(() => {
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã lưu tạm trên trình duyệt. Hãy đăng nhập Google Admin để đồng bộ lên Firestore.',
+        };
+      }
+
+      try {
+        await saveMemberToFirestore(cleanMember);
+        return { localSaved: localOk, cloudSaved: true };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
+  const handleDeleteMember = useCallback(
+    async (
+      memberId: string,
+      nextList: MemberProfile[]
+    ): Promise<CloudWriteResult> => {
+      const localOk = saveMembers(nextList);
+      setMembers(nextList);
+
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã xóa tạm trên trình duyệt. Đăng nhập Google Admin để xóa trên Firestore.',
+        };
+      }
+
+      try {
+        await deleteMemberFromFirestore(memberId);
+        return { localSaved: localOk, cloudSaved: true };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
+  const handleResetDefaults = useCallback(async (): Promise<CloudWriteResult> => {
     const defaults = resetMembersToDefault();
     setMembers(defaults);
-  }, []);
+
+    if (!isFirebaseConfigured) {
+      return { localSaved: true, cloudSaved: false };
+    }
+    if (!auth?.currentUser) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message:
+          'Đã khôi phục dữ liệu mẫu cục bộ. Đăng nhập Google Admin để đồng bộ lên Firestore.',
+      };
+    }
+
+    try {
+      const synced = await resetMembersInFirestore(members);
+      setMembers(synced);
+      return { localSaved: true, cloudSaved: true };
+    } catch (err) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: formatCloudErrorMessage(err),
+      };
+    }
+  }, [members]);
+
+  const handleSyncAllToCloud = useCallback(async (): Promise<CloudWriteResult> => {
+    if (!isFirebaseConfigured || !auth?.currentUser) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: 'Vui lòng đăng nhập Google Admin trước khi đồng bộ lên Firestore.',
+      };
+    }
+    try {
+      await syncMembersBatchToFirestore(members);
+      return { localSaved: true, cloudSaved: true };
+    } catch (err) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: formatCloudErrorMessage(err),
+      };
+    }
+  }, [members]);
 
   return (
-    <div className="relative min-h-[100dvh] w-full bg-[#141414] text-white overflow-x-hidden">
-      {/* Persistent Hidden 1x1 YouTube Background Music Player (2026 Spotify Wrapped Theme) */}
-      <BackgroundMusicPlayer
-        ref={musicRef}
-        isStoryActive={route === 'story'}
-        soundEnabled={soundEnabled}
-      />
-
-      {/* Persistent 60fps Topographic Thermal Camera Wave Shader */}
-      <ThermalShaderCanvas
-        variant={route === 'story' ? thermalVariant : 'selector'}
-        interaction={shaderInteraction}
-        className="fixed inset-0 h-full w-full z-0"
-      />
-
-      {/* Tactile Analog Film Grain Overlay (opacity: 0.11) */}
-      <FilmGrainOverlay opacity={0.11} />
-
-      {/* Active Route View */}
-      {route === 'home' && (
-        <HomeEntry
-          members={members}
-          onSelectMember={handleSelectMember}
-          onPlayDemo={handlePlayDemo}
-        />
-      )}
-
-      {route === 'story' && activeMember && showIntroSting && (
-        <UnicornIntroSting onComplete={() => setShowIntroSting(false)} />
-      )}
-
-      {route === 'story' && activeMember && !showIntroSting && (
-        <StoryStage
-          member={activeMember}
-          allMembers={members}
+    <ErrorBoundary>
+      <div className="relative min-h-[100dvh] w-full bg-[#141414] text-white overflow-x-hidden">
+        {/* Persistent Hidden 1x1 YouTube Background Music Player (2026 Spotify Wrapped Theme) */}
+        <BackgroundMusicPlayer
+          ref={musicRef}
+          isStoryActive={route === 'story'}
           soundEnabled={soundEnabled}
-          onToggleSound={handleToggleSound}
-          onExit={handleExitStory}
-          onVariantChange={setThermalVariant}
-          onShaderInteraction={setShaderInteraction}
         />
-      )}
 
-      {route === 'admin' && (
-        <AdminPanel
-          members={members}
-          onSaveAll={handleSaveAll}
-          onResetDefaults={handleResetDefaults}
-          onPreviewMember={handleSelectMember}
-          onBackHome={handleExitStory}
+        {/* Persistent 60fps Topographic Thermal Camera Wave Shader */}
+        <ThermalShaderCanvas
+          variant={route === 'story' ? thermalVariant : 'selector'}
+          interaction={shaderInteraction}
+          className="fixed inset-0 h-full w-full z-0"
         />
-      )}
-    </div>
+
+        {/* Tactile Analog Film Grain Overlay (opacity: 0.11) */}
+        <FilmGrainOverlay opacity={0.11} />
+
+        {/* Active Route View */}
+        {route === 'home' && (
+          <HomeEntry
+            members={members}
+            onSelectMember={handleSelectMember}
+            onPlayDemo={handlePlayDemo}
+          />
+        )}
+
+        {route === 'story' && activeMember && showIntroSting && (
+          <UnicornIntroSting onComplete={() => setShowIntroSting(false)} />
+        )}
+
+        {route === 'story' && activeMember && !showIntroSting && (
+          <StoryStage
+            member={activeMember}
+            allMembers={members}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            onExit={handleExitStory}
+            onVariantChange={setThermalVariant}
+            onShaderInteraction={setShaderInteraction}
+          />
+        )}
+
+        {route === 'admin' && (
+          <AdminPanel
+            members={members}
+            syncStatus={syncStatus}
+            onUpsertMember={handleUpsertMember}
+            onDeleteMember={handleDeleteMember}
+            onResetDefaults={handleResetDefaults}
+            onSyncAllToCloud={handleSyncAllToCloud}
+            onPreviewMember={handleSelectMember}
+            onBackHome={handleExitStory}
+          />
+        )}
+      </div>
+    </ErrorBoundary>
   );
 }
