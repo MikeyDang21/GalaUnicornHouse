@@ -114,7 +114,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         paddingTop: 'max(66px, calc(env(safe-area-inset-top) + 54px))',
         paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
-      className="relative flex h-full w-full flex-col items-center justify-center px-5 select-none overflow-hidden"
+      className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
       {/* Floating 4-point diamond sparkles reacting dynamically to tilt & flip */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -167,7 +167,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         ref={cardRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="perspective-1200 relative z-10 w-[clamp(260px,38dvh,314px)] h-[clamp(352px,52.5dvh,436px)]"
+        className="perspective-1200 relative z-10 w-[clamp(296px,45dvh,380px)] max-w-[94%] h-[clamp(376px,56dvh,492px)]"
       >
         <motion.div
           role="button"
@@ -260,11 +260,11 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             </div>
 
             {/* Right vertical strip: 2026 WRAPPED + role strip */}
-            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+            <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
               <div className="flex flex-col items-center gap-1.5">
-                <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                 <div
-                  className="font-condensed-wrapped text-[18px] leading-none font-extrabold tracking-[-0.02em] uppercase"
+                  className="font-condensed-wrapped text-[19.5px] leading-none font-extrabold tracking-[-0.02em] uppercase"
                   style={{ writingMode: 'vertical-rl' }}
                 >
                   <span className="text-[#0A0A0A]">2026</span>
@@ -275,7 +275,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
 
               <div
-                className="text-[9px] font-bold tracking-[0.14em] uppercase text-[#0A0A0A]/80"
+                className="text-[9.5px] font-bold tracking-[0.14em] uppercase text-[#0A0A0A]/80"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 TÍNH CÁCH 2026
@@ -284,7 +284,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
 
               <div
-                className="text-[10px] font-extrabold tabular-nums tracking-[0.06em] text-[#0A0A0A]"
+                className="text-[11px] font-extrabold tabular-nums tracking-[0.06em] text-[#0A0A0A]"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 {member.personality.code}
@@ -292,9 +292,9 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             </div>
 
             {/* Card main content left of the vertical strip */}
-            <div className="relative flex h-full flex-col justify-between pr-[56px] pl-5 pt-5 pb-5">
+            <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-5 pb-5">
               {/* Circular portrait nested cleanly inside the 72px asymmetric curve */}
-              <div className="relative w-[clamp(128px,20dvh,178px)] h-[clamp(128px,20dvh,178px)] rounded-full p-[2.5px] bg-gradient-to-br from-white via-white/75 to-white/30 shadow-[0_14px_32px_rgba(20,20,60,0.28)]">
+              <div className="relative w-[clamp(136px,21dvh,196px)] h-[clamp(136px,21dvh,196px)] rounded-full p-[2.5px] bg-gradient-to-br from-white via-white/75 to-white/30 shadow-[0_14px_32px_rgba(20,20,60,0.28)]">
                 <MemberPortrait
                   member={member}
                   className="h-full w-full"
@@ -305,10 +305,10 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
 
               {/* Archetype title & stats */}
               <div className="mt-2">
-                <h2 className="font-display-wrapped text-[25px] leading-[1.06] font-extrabold tracking-[-0.035em] text-white drop-shadow-[0_2px_10px_rgba(15,23,42,0.3)] text-balance sm:text-[27px]">
+                <h2 className="font-display-wrapped text-[27px] leading-[1.06] font-extrabold tracking-[-0.035em] text-white drop-shadow-[0_2px_10px_rgba(15,23,42,0.3)] text-balance sm:text-[30px]">
                   {member.personality.archetype}
                 </h2>
-                <p className="mt-1.5 text-[11.5px] font-medium leading-[1.42] pb-0.5 text-white/88 line-clamp-2">
+                <p className="mt-1.5 text-[12.5px] font-medium leading-[1.42] pb-0.5 text-white/88 line-clamp-2">
                   {member.personality.tagline}
                 </p>
 
@@ -316,21 +316,21 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
 
                 <div className="grid grid-cols-2 gap-3 text-white">
                   <div>
-                    <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                    <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
                       {member.personality.topTraitLabel}
                     </div>
-                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[22px] leading-none font-extrabold">
+                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[25px] leading-none font-extrabold">
                       {member.personality.topTraitValue}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                    <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
                       {member.personality.energyScoreLabel}
                     </div>
-                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[22px] leading-none font-extrabold">
+                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[25px] leading-none font-extrabold">
                       {member.personality.energyScoreValue}
                     </div>
-                    <div className="mt-1 text-[9px] font-extrabold tracking-[0.08em] uppercase text-white/90">
+                    <div className="mt-1 text-[10px] font-extrabold tracking-[0.08em] uppercase text-white/90">
                       {member.personality.badgeText}
                     </div>
                   </div>
@@ -373,36 +373,36 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
             />
 
             {/* Right strip mirrored from front face */}
-            <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
-              <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+            <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+              <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
               <div
-                className="font-syne-wrapped text-[12px] font-extrabold tracking-[0.06em] uppercase"
+                className="font-syne-wrapped text-[13px] font-extrabold tracking-[0.06em] uppercase"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 EDITION 2026
               </div>
               <div
-                className="text-[10px] font-extrabold tabular-nums"
+                className="text-[11px] font-extrabold tabular-nums"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 #{String(member.rank).padStart(2, '0')}
               </div>
             </div>
 
-            <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4 pt-7 pb-5">
+            <div className="relative flex h-full flex-col justify-between pr-[58px] pl-4.5 pt-7 pb-5">
               <div>
-                <p className="text-[10.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
+                <p className="text-[11.5px] font-extrabold tracking-[0.08em] uppercase text-[#1E1B4B]/80">
                   Hồ sơ năng lực · {member.name}
                 </p>
-                <h3 className="mt-1 font-display-wrapped text-[21px] leading-[1.12] font-extrabold text-[#0F172A]">
+                <h3 className="mt-1 font-display-wrapped text-[23px] leading-[1.12] font-extrabold text-[#0F172A]">
                   {member.personality.archetype}
                 </h3>
 
                 {/* Frosted dark-slate glass card keeping all 3 Unicorn traits razor-sharp */}
-                <div className="mt-4 space-y-3 rounded-2xl border border-white/25 bg-[#0F172A]/60 p-2.5 sm:p-3 backdrop-blur-md">
+                <div className="mt-4 space-y-3 rounded-2xl border border-white/25 bg-[#0F172A]/60 p-3 sm:p-3.5 backdrop-blur-md">
                   {member.personality.backTraits.slice(0, 3).map((trait, idx) => (
                     <div key={`${trait.label}-${idx}`}>
-                      <div className="flex items-center justify-between gap-1.5 text-[11.5px] sm:text-[13px] leading-tight font-bold text-white">
+                      <div className="flex items-center justify-between gap-1.5 text-[12.5px] sm:text-[14px] leading-tight font-bold text-white">
                         <span>{trait.label}</span>
                         <span className="shrink-0 tabular-nums font-extrabold text-[#FDE68A]">
                           {trait.score}/100
@@ -420,10 +420,10 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               </div>
 
               <div className="border-t border-white/30 pt-3">
-                <p className="text-[12.5px] italic font-medium leading-[1.45] pb-0.5 text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)] line-clamp-3">
+                <p className="text-[13.5px] italic font-medium leading-[1.45] pb-0.5 text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)] line-clamp-3">
                   "{member.personality.quote}"
                 </p>
-                <p className="mt-2 text-[10.5px] leading-[1.35] font-extrabold tracking-[0.04em] text-[#FDE68A]">
+                <p className="mt-2 text-[11.5px] leading-[1.35] font-extrabold tracking-[0.04em] text-[#FDE68A]">
                   {member.role} · {member.department}
                 </p>
               </div>

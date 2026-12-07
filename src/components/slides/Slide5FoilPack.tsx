@@ -213,7 +213,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
         paddingTop: 'max(68px, calc(env(safe-area-inset-top) + 54px))',
         paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
-      className="relative flex h-full w-full flex-col items-center justify-center px-5 select-none overflow-hidden"
+      className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
       {/* Circulating shimmering holographic stardust particles */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -450,8 +450,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
             className="relative z-10 flex h-full w-full flex-col items-center justify-center"
           >
             {viewMode === 'rank' ? (
-              <div className="flex flex-col items-center">
-                <p className="mb-2 text-[14px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+              <div className="flex w-full flex-col items-center">
+                <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
                   Thứ hạng 2026 của bạn
                 </p>
 
@@ -463,7 +463,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                   }}
-                  className="perspective-1200 relative w-[clamp(260px,38dvh,314px)] h-[clamp(348px,51.5dvh,432px)]"
+                  className="perspective-1200 relative w-[clamp(292px,44.5dvh,378px)] max-w-[94%] h-[clamp(370px,55dvh,488px)]"
                 >
                   <motion.div
                     role="button"
@@ -554,11 +554,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
 
                       {/* Distinct Vertical Right-Side Strip: Single-Line 2026 WRAPPED */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
                         <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[19.5px] leading-none font-black tracking-[-0.02em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
@@ -566,14 +566,14 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           TOP 50 UNICORN
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[11px] font-extrabold tabular-nums"
+                          className="text-[12px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           #{member.rank} / 50
@@ -581,9 +581,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
 
                       {/* Card Inner Content */}
-                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-4.5 pt-4.5 pb-4.5 text-white">
+                      <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-5 pb-5 text-white">
                         {/* Large Circular Portrait with Crisp Metallic Rim */}
-                        <div className="relative w-[clamp(108px,16dvh,148px)] h-[clamp(108px,16dvh,148px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                        <div className="relative w-[clamp(122px,18dvh,170px)] h-[clamp(122px,18dvh,170px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
                             member={member}
                             className="h-full w-full"
@@ -594,16 +594,16 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
                         <div>
                           {/* Rank pill stacked cleanly above full name so name gets 100% width without ellipsis */}
-                          <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/35 px-2 py-0.5 text-[12px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                          <div className="mb-1.5 inline-flex items-center rounded-md bg-[#0F172A]/35 px-2.5 py-1 text-[13px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
                             #{member.rank} / 50
                           </div>
                           <h3
-                            className="font-condensed-wrapped font-black text-white leading-[1.18] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                            style={{ fontSize: 'clamp(1.25rem, 5.5vw, 1.75rem)' }}
+                            className="font-condensed-wrapped font-black text-white leading-[1.16] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                            style={{ fontSize: 'clamp(1.42rem, 6vw, 1.92rem)' }}
                           >
                             {member.name}
                           </h3>
-                          <p className="mt-0.5 text-[11.5px] leading-[1.38] pb-0.5 font-semibold text-white/90 line-clamp-2">
+                          <p className="mt-0.5 text-[12.5px] leading-[1.38] pb-0.5 font-semibold text-white/90 line-clamp-2">
                             {member.role} · {member.department}
                           </p>
 
@@ -611,18 +611,18 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                              <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 TỔNG ĐIỂM
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[26px] leading-none font-black text-white">
                                 {member.rankScore}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                              <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 TOP % UNICORN
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[26px] leading-none font-black text-white">
                                 {member.topPercent}
                               </div>
                             </div>
@@ -664,11 +664,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         }}
                       />
 
-                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
                         <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[19.5px] leading-none font-black tracking-[-0.02em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
@@ -676,40 +676,40 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           TOP 50 UNICORN
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[11px] font-extrabold tabular-nums"
+                          className="text-[12px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           #{member.rank} / 50
                         </div>
                       </div>
 
-                      <div className="relative flex h-full flex-col justify-between pr-[52px] pl-5 pt-6 pb-4">
+                      <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-6 pb-4">
                         <div>
                           <h3
-                            className="font-condensed-wrapped font-black text-[#0F172A] leading-[1.24] pb-0.5 break-words"
-                            style={{ fontSize: 'clamp(1.3rem, 5vw, 1.6rem)' }}
+                            className="font-condensed-wrapped font-black text-[#0F172A] leading-[1.22] pb-0.5 break-words"
+                            style={{ fontSize: 'clamp(1.4rem, 5.5vw, 1.78rem)' }}
                           >
                             {member.name}
                           </h3>
 
-                          <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3 py-0.5 backdrop-blur-md">
+                          <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3.5 py-0.5 backdrop-blur-md">
                             {member.projects.slice(0, 5).map((proj, idx) => (
                               <div key={proj.id || idx} className="py-1.5 flex items-baseline gap-2">
-                                <span className="tabular-nums text-[12px] font-extrabold text-[#FDE68A] shrink-0">
+                                <span className="tabular-nums text-[13px] font-extrabold text-[#FDE68A] shrink-0">
                                   {idx + 1}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[12.5px] font-bold text-white leading-[1.35]">
+                                  <div className="truncate text-[13.5px] font-bold text-white leading-[1.35]">
                                     {proj.name}
                                   </div>
-                                  <div className="truncate text-[10px] leading-[1.35] text-white/80">
+                                  <div className="truncate text-[11px] leading-[1.35] text-white/80">
                                     {proj.role} · {proj.impact}
                                   </div>
                                 </div>
@@ -718,7 +718,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] leading-[1.35] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
+                        <div className="flex items-center justify-between gap-2 text-[12px] leading-[1.35] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
                           <span className="truncate leading-[1.35]">{member.personality.archetype}</span>
                           <span className="shrink-0 text-white">{member.daysTogether} ngày</span>
                         </div>

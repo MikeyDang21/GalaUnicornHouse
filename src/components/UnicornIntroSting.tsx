@@ -786,7 +786,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: -24 }}
             transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex h-[100dvh] w-full flex-col items-center justify-center px-5 md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]"
+            className="relative flex h-[100dvh] w-full flex-col items-center justify-center px-3 md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]"
           >
             {renderTopBar()}
 
@@ -1021,9 +1021,9 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                     duration: 0.44,
                     ease: [0.16, 1, 0.3, 1],
                   }}
-                  className="relative z-10 flex flex-col items-center"
+                  className="relative z-10 flex w-full flex-col items-center"
                 >
-                  <p className="mb-2 text-[14px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                  <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
                     Khoảnh khắc Nhà Unicorn 2026
                   </p>
 
@@ -1035,7 +1035,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                       setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                       onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                     }}
-                    className="perspective-1200 relative w-[clamp(272px,40dvh,332px)] h-[clamp(358px,52.5dvh,444px)]"
+                    className="perspective-1200 relative w-[clamp(304px,46.5dvh,396px)] max-w-[94%] h-[clamp(388px,57dvh,512px)]"
                   >
                     <motion.div
                       initial={{ y: 50, rotate: -3 }}
@@ -1098,11 +1098,11 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                       </div>
 
                       {/* Distinct Vertical Right-Side Strip matching Slide 5 */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[44px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A] z-20">
+                      <div className="absolute top-0 right-0 bottom-0 w-[50px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A] z-20">
                         <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-9 h-9 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-black tracking-[-0.02em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[20px] leading-none font-black tracking-[-0.02em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
@@ -1110,14 +1110,14 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="whitespace-nowrap text-[9px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap text-[10px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           KHOẢNH KHẮC
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[11px] font-extrabold tabular-nums"
+                          className="text-[12px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           {String(photoIdx + 1).padStart(2, '0')} / {MOMENT_GALLERY_PHOTOS.length}
@@ -1125,7 +1125,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                       </div>
 
                       {/* Card Left Content Area: Clean Frameless Photo with Rounded Corners + Stats */}
-                      <div className="relative z-10 flex h-full flex-col justify-between pr-[52px] pl-4 pt-6 pb-4 text-white">
+                      <div className="relative z-10 flex h-full flex-col justify-between pr-[58px] pl-4.5 pt-6 pb-4.5 text-white">
                         {/* Centered Photo with 4 Slightly Rounded Corners */}
                         <div className="relative flex w-full flex-1 min-h-0 items-center justify-center">
                           <AnimatePresence mode="wait" initial={false}>
@@ -1168,36 +1168,45 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         </div>
 
                         {/* Metadata Typography Matching Slide 5 Template */}
-                        <div className="pt-2.5">
-                          <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2 py-0.5 text-[11px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                        <div className="pt-3">
+                          <div className="mb-1.5 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2.5 py-1 text-[12px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
                             ẢNH {String(photoIdx + 1).padStart(2, '0')} / {MOMENT_GALLERY_PHOTOS.length}
                           </div>
                           <h3
                             className="font-condensed-wrapped font-black text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                            style={{ fontSize: 'clamp(1.2rem, 5vw, 1.58rem)' }}
+                            style={{ fontSize: 'clamp(1.42rem, 6vw, 1.92rem)' }}
                           >
-                            Ký ức Nhà Unicorn
+                            Ký ức Nhà{' '}
+                            <span
+                              className="text-[#FF79C6]"
+                              style={{
+                                textShadow:
+                                  '0 2px 14px rgba(244, 114, 182, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
+                              }}
+                            >
+                              Unicorn
+                            </span>
                           </h3>
-                          <p className="mt-0.5 text-[11px] leading-[1.35] font-semibold text-white/90">
+                          <p className="mt-0.5 text-[12.5px] leading-[1.35] font-semibold text-white/90">
                             Vuốt ngang hoặc chạm ảnh để xem tiếp
                           </p>
 
-                          <div className="my-2 h-[1px] w-full bg-white/50" />
+                          <div className="my-2.5 h-[1px] w-full bg-white/50" />
 
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                              <div className="text-[10.5px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 THỨ TỰ ẢNH
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[22px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[25px] leading-none font-black text-white">
                                 #{photoIdx + 1} / {MOMENT_GALLERY_PHOTOS.length}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[9px] font-bold tracking-[0.06em] uppercase text-white/80">
+                              <div className="text-[10.5px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 HÀNH TRÌNH
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[22px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[25px] leading-none font-black text-white">
                                 2026
                               </div>
                             </div>
