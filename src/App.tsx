@@ -42,11 +42,21 @@ function formatCloudErrorMessage(err: unknown): string {
   return 'Không thể đồng bộ lên Firestore lúc này; thay đổi đã được lưu tạm trên thiết bị.';
 }
 
+function isAdminLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const normalizedPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (normalizedPath === '/admin') return true;
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('admin') || params.get('page') === 'admin') return true;
+  const normalizedHash = window.location.hash.replace(/\/+$/, '').toLowerCase();
+  return normalizedHash === '#/admin';
+}
+
 export default function App() {
   const [members, setMembers] = useState<MemberProfile[]>(() => loadMembers());
   const [syncStatus, setSyncStatus] = useState<MembersSyncStatus>('fallback');
   const [route, setRoute] = useState<AppRoute>(() => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
+    if (isAdminLocation()) {
       return 'admin';
     }
     return 'home';
@@ -92,10 +102,10 @@ export default function App() {
     }
   }, [activeMemberId, members, route]);
 
-  // Sync browser back/forward button
+  // Sync browser back/forward button & hash navigation
   useEffect(() => {
-    const onPopState = () => {
-      if (window.location.pathname === '/admin') {
+    const syncFromLocation = () => {
+      if (isAdminLocation()) {
         musicRef.current?.stop();
         setRoute('admin');
       } else {
@@ -111,8 +121,12 @@ export default function App() {
         }
       }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, [members]);
 
   const activeMember =
@@ -135,6 +149,13 @@ export default function App() {
     setRoute('home');
     setThermalVariant('selector');
     window.history.pushState({}, '', '/');
+  }, []);
+
+  const handleOpenAdmin = useCallback(() => {
+    musicRef.current?.stop();
+    setShowIntroSting(false);
+    setRoute('admin');
+    window.history.pushState({}, '', '/admin');
   }, []);
 
   const handlePlayDemo = useCallback(() => {
@@ -308,6 +329,7 @@ export default function App() {
             members={members}
             onSelectMember={handleSelectMember}
             onPlayDemo={handlePlayDemo}
+            onOpenAdmin={handleOpenAdmin}
           />
         )}
 

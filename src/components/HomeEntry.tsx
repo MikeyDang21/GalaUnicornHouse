@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Play } from 'lucide-react';
+import { Lock, Play } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { lookupMemberForEntry } from '../data/members';
 import { UnicornMark } from './UnicornMark';
@@ -9,12 +9,14 @@ interface HomeEntryProps {
   members: MemberProfile[];
   onSelectMember: (member: MemberProfile) => void;
   onPlayDemo: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const HomeEntry: React.FC<HomeEntryProps> = ({
   members,
   onSelectMember,
   onPlayDemo,
+  onOpenAdmin,
 }) => {
   const [fullName, setFullName] = useState('');
   const [mssv, setMssv] = useState('');
@@ -184,6 +186,22 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
             <span>Xem Demo Wrapped</span>
           </button>
         </div>
+
+        {onOpenAdmin && (
+          <div className="mt-5 flex justify-center">
+            <a
+              href="/admin"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenAdmin();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white/85"
+            >
+              <Lock className="h-3 w-3" />
+              <span>Quản trị viên (Admin)</span>
+            </a>
+          </div>
+        )}
       </motion.div>
     </div>
   );
