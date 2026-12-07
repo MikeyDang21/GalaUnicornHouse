@@ -58,35 +58,44 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
                 {index + 1}
               </span>
 
-              {/* Project geometric thumbnail */}
+              {/* Project thumbnail (uploaded image or geometric fallback) */}
               <div
                 className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[6px] shadow-md ring-1 ring-white/15"
                 style={{
                   background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
                 }}
               >
-                <svg
-                  viewBox="0 0 44 44"
-                  className="h-full w-full opacity-85"
-                  aria-hidden="true"
-                >
-                  <circle cx="34" cy="10" r="14" fill="#141414" fillOpacity="0.22" />
-                  <path
-                    d="M0 32 Q16 20 44 30 L44 44 L0 44 Z"
-                    fill="#141414"
-                    fillOpacity="0.32"
+                {proj.imageUrl ? (
+                  <img
+                    src={proj.imageUrl}
+                    alt={proj.name}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
                   />
-                  <text
-                    x="10"
-                    y="28"
-                    fill="#FFFFFF"
-                    fontFamily="'Plus Jakarta Sans', sans-serif"
-                    fontWeight="800"
-                    fontSize="15"
+                ) : (
+                  <svg
+                    viewBox="0 0 44 44"
+                    className="h-full w-full opacity-85"
+                    aria-hidden="true"
                   >
-                    {proj.name.trim().slice(0, 2).toUpperCase()}
-                  </text>
-                </svg>
+                    <circle cx="34" cy="10" r="14" fill="#141414" fillOpacity="0.22" />
+                    <path
+                      d="M0 32 Q16 20 44 30 L44 44 L0 44 Z"
+                      fill="#141414"
+                      fillOpacity="0.32"
+                    />
+                    <text
+                      x="10"
+                      y="28"
+                      fill="#FFFFFF"
+                      fontFamily="'Plus Jakarta Sans', sans-serif"
+                      fontWeight="800"
+                      fontSize="15"
+                    >
+                      {proj.name.trim().slice(0, 2).toUpperCase()}
+                    </text>
+                  </svg>
+                )}
               </div>
 
               {/* Project title & role/impact */}

@@ -4,6 +4,7 @@ export interface ProjectItem {
   role: string;
   impact: string;
   palette: [string, string];
+  imageUrl?: string;
 }
 
 export interface PersonalityTrait {

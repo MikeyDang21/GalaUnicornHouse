@@ -94,12 +94,13 @@ service cloud.firestore {
         && isValidPersonality(data.personality)
         && data.projects is list && data.projects.size() >= 1 && data.projects.size() <= 5
         && data.projects[0] is map
-        && data.projects[0].keys().hasOnly(['id', 'name', 'role', 'impact', 'palette'])
+        && data.projects[0].keys().hasOnly(['id', 'name', 'role', 'impact', 'palette', 'imageUrl'])
         && data.projects[0].id is string && data.projects[0].id.size() <= 64
         && data.projects[0].name is string && data.projects[0].name.size() <= 160
         && data.projects[0].role is string && data.projects[0].role.size() <= 120
         && data.projects[0].impact is string && data.projects[0].impact.size() <= 160
         && data.projects[0].palette is list && data.projects[0].palette.size() == 2
+        && (!('imageUrl' in data.projects[0]) || (data.projects[0].imageUrl is string && data.projects[0].imageUrl.size() <= 150000))
         && data.rank is number && data.rank >= 1 && data.rank <= 50
         && data.rankScore is string && data.rankScore.size() <= 64
         && data.topPercent is string && data.topPercent.size() <= 32

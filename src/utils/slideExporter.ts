@@ -598,7 +598,8 @@ async function renderSlide4Projects(
   ctx.stroke();
 
   const projects = member.projects.slice(0, 5);
-  projects.forEach((proj, idx) => {
+  for (let idx = 0; idx < projects.length; idx++) {
+    const proj = projects[idx];
     const rowMidY = startY + rowH / 2;
     const [c1, c2] = proj.palette;
 
@@ -608,30 +609,52 @@ async function renderSlide4Projects(
     ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(`${idx + 1}`, listX, rowMidY);
 
-    // Thumbnail square
+    // Thumbnail square (uploaded image or gradient + initials fallback)
     const thumbSize = 112;
     const tx = listX + 64;
     const ty = rowMidY - thumbSize / 2;
     ctx.save();
     drawRoundedRect(ctx, tx, ty, thumbSize, thumbSize, 16);
-    const tg = ctx.createLinearGradient(tx, ty, tx + thumbSize, ty + thumbSize);
-    tg.addColorStop(0, c1);
-    tg.addColorStop(1, c2);
-    ctx.fillStyle = tg;
-    ctx.fill();
+    ctx.clip();
+
+    let drewImage = false;
+    if (proj.imageUrl) {
+      try {
+        const img = await loadImage(proj.imageUrl);
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, tx, ty, thumbSize, thumbSize);
+        drewImage = true;
+      } catch {
+        drewImage = false;
+      }
+    }
+
+    if (!drewImage) {
+      const tg = ctx.createLinearGradient(tx, ty, tx + thumbSize, ty + thumbSize);
+      tg.addColorStop(0, c1);
+      tg.addColorStop(1, c2);
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx, ty, thumbSize, thumbSize);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        proj.name.trim().slice(0, 2).toUpperCase(),
+        tx + thumbSize / 2,
+        ty + thumbSize / 2
+      );
+    }
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, tx, ty, thumbSize, thumbSize, 16);
     ctx.strokeStyle = 'rgba(255,255,255,0.2)';
     ctx.lineWidth = 2;
     ctx.stroke();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(
-      proj.name.trim().slice(0, 2).toUpperCase(),
-      tx + thumbSize / 2,
-      ty + thumbSize / 2
-    );
     ctx.restore();
 
     const textX = tx + thumbSize + 36;
@@ -657,7 +680,7 @@ async function renderSlide4Projects(
     ctx.moveTo(listX, startY);
     ctx.lineTo(listX + listW, startY);
     ctx.stroke();
-  });
+  }
 
   await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · TOP 5 DỰ ÁN`);
 }

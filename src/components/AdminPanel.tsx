@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   Cloud,
   CloudUpload,
   Copy,
   Eye,
+  ImagePlus,
   Lock,
   LogIn,
   LogOut,
@@ -15,6 +18,7 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { ADMIN_PIN, MAX_MEMBERS, MemberProfile } from '../types';
@@ -72,8 +76,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [statusTone, setStatusTone] = useState<'ok' | 'warn'>('ok');
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [uploadingProjIdx, setUploadingProjIdx] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const projectFileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
     if (!auth) return;
@@ -286,6 +292,103 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setUploadingImg(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleUploadProjectImage = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !draft) return;
+    setUploadingProjIdx(idx);
+    setStatusMsg('');
+    try {
+      const compressed = await compressPortraitFile(file, 200, 0.78);
+      if (compressed.length > 140_000) {
+        setFeedback('Ảnh dự án quá lớn, vui lòng chọn ảnh khác nhẹ hơn.', 'warn');
+        return;
+      }
+      const updatedProjects = draft.projects.map((p, i) =>
+        i === idx ? { ...p, imageUrl: compressed } : p
+      );
+      const updated = { ...draft, projects: updatedProjects };
+      setDraft(updated);
+      const next = members.map((m) => (m.id === updated.id ? updated : m));
+      const res = await onUpsertMember(updated, next);
+      if (res.cloudSaved) {
+        setFeedback(`Đã lưu ảnh dự án #${idx + 1} và đồng bộ lên Firestore.`);
+      } else if (res.localSaved) {
+        setFeedback(
+          res.message || `Đã cập nhật ảnh dự án #${idx + 1} (Slide 4).`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback('Ảnh đã nén nhưng vượt giới hạn lưu trữ trình duyệt.', 'warn');
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh dự án.',
+        'warn'
+      );
+    } finally {
+      setUploadingProjIdx(null);
+      const inputEl = projectFileInputRefs.current[idx];
+      if (inputEl) inputEl.value = '';
+    }
+  };
+
+  const handleRemoveProjectImage = (idx: number) => {
+    if (!draft) return;
+    const updatedProjects = draft.projects.map((p, i) => {
+      if (i !== idx) return p;
+      const { imageUrl: _removed, ...rest } = p;
+      return rest;
+    });
+    setDraft({ ...draft, projects: updatedProjects });
+  };
+
+  const handleAddProject = () => {
+    if (!draft || draft.projects.length >= 5) return;
+    const palettes: [string, string][] = [
+      ['#F87171', '#FBBF24'],
+      ['#3B82F6', '#65A30D'],
+      ['#A5B4FC', '#F87171'],
+      ['#65A30D', '#E0F2FE'],
+      ['#FBBF24', '#3B82F6'],
+    ];
+    const nextIdx = draft.projects.length;
+    const newProject = {
+      id: `p-${Date.now().toString(36)}-${nextIdx + 1}`,
+      name: `Dự án #${nextIdx + 1}`,
+      role: 'Thành viên cốt lõi',
+      impact: 'Hoàn thành mục tiêu',
+      palette: palettes[nextIdx % palettes.length],
+    };
+    setDraft({
+      ...draft,
+      projects: [...draft.projects, newProject],
+    });
+  };
+
+  const handleRemoveProject = (idx: number) => {
+    if (!draft || draft.projects.length <= 1) {
+      setFeedback('Cần giữ lại ít nhất 1 dự án.', 'warn');
+      return;
+    }
+    setDraft({
+      ...draft,
+      projects: draft.projects.filter((_, i) => i !== idx),
+    });
+  };
+
+  const handleMoveProject = (idx: number, direction: -1 | 1) => {
+    if (!draft) return;
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= draft.projects.length) return;
+    const copy = [...draft.projects];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(targetIdx, 0, moved);
+    setDraft({ ...draft, projects: copy });
   };
 
   const handleCopyShareLink = () => {
@@ -725,53 +828,169 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Top 5 Projects */}
             <div className="space-y-3 border-t border-white/10 pt-5">
-              <h3 className="text-[14px] font-extrabold text-[#D9F99D]">
-                Top 5 dự án tham gia (Slide 4 &amp; Poster)
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-[14px] font-extrabold text-[#D9F99D]">
+                    Top 5 dự án tham gia (Slide 4 &amp; Poster)
+                  </h3>
+                  <p className="text-[11.5px] text-white/55">
+                    Thêm, sắp xếp thứ tự và tải ảnh riêng cho từng dự án trên Slide 4 ({draft.projects.length}/5).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddProject}
+                  disabled={draft.projects.length >= 5 || cloudBusy}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm dự án</span>
+                </button>
+              </div>
+
               <div className="space-y-2.5">
-                {draft.projects.slice(0, 5).map((proj, idx) => (
-                  <div
-                    key={proj.id || idx}
-                    className="grid grid-cols-1 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-[28px_1.4fr_1fr_1fr]"
-                  >
-                    <div className="flex items-center font-extrabold tabular-nums text-[#D9F99D]">
-                      #{idx + 1}
+                {draft.projects.slice(0, 5).map((proj, idx) => {
+                  const [c1, c2] = proj.palette;
+                  const isUploadingThis = uploadingProjIdx === idx;
+                  return (
+                    <div
+                      key={proj.id || idx}
+                      className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-extrabold tabular-nums text-[13px] text-[#D9F99D]">
+                            #{idx + 1}
+                          </span>
+
+                          {/* Project thumbnail preview */}
+                          <div
+                            className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/20"
+                            style={{
+                              background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                            }}
+                          >
+                            {proj.imageUrl ? (
+                              <img
+                                src={proj.imageUrl}
+                                alt={proj.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-[11px] font-extrabold text-white">
+                                {proj.name.trim().slice(0, 2).toUpperCase() || 'PR'}
+                              </span>
+                            )}
+                          </div>
+
+                          <input
+                            ref={(el) => {
+                              projectFileInputRefs.current[idx] = el;
+                            }}
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => void handleUploadProjectImage(idx, e)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => projectFileInputRefs.current[idx]?.click()}
+                            disabled={isUploadingThis || cloudBusy}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11.5px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                          >
+                            <ImagePlus className="h-3.5 w-3.5 text-[#D9F99D]" />
+                            <span>
+                              {isUploadingThis
+                                ? 'Đang nén...'
+                                : proj.imageUrl
+                                  ? 'Đổi ảnh'
+                                  : 'Thêm ảnh'}
+                            </span>
+                          </button>
+
+                          {proj.imageUrl && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProjectImage(idx)}
+                              aria-label={`Xóa ảnh dự án #${idx + 1}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 px-2 text-[11px] font-semibold text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                              <span>Xóa ảnh</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Reorder & Remove project */}
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(idx, -1)}
+                            disabled={idx === 0}
+                            aria-label={`Di chuyển dự án #${idx + 1} lên`}
+                            className="flex h-7 w-7 items-center justify-center rounded-md border border-white/12 text-white/75 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(idx, 1)}
+                            disabled={idx === draft.projects.length - 1}
+                            aria-label={`Di chuyển dự án #${idx + 1} xuống`}
+                            className="flex h-7 w-7 items-center justify-center rounded-md border border-white/12 text-white/75 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveProject(idx)}
+                            disabled={draft.projects.length <= 1}
+                            aria-label={`Xóa dự án #${idx + 1}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-md border border-[#F87171]/30 text-[#F87171] hover:bg-[#F87171]/15 disabled:opacity-30 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
+                        <input
+                          type="text"
+                          value={proj.name}
+                          onChange={(e) => {
+                            const updatedProjects = [...draft.projects];
+                            updatedProjects[idx] = { ...proj, name: e.target.value };
+                            setDraft({ ...draft, projects: updatedProjects });
+                          }}
+                          placeholder="Tên dự án"
+                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] font-semibold text-white focus:border-[#D9F99D] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={proj.role}
+                          onChange={(e) => {
+                            const updatedProjects = [...draft.projects];
+                            updatedProjects[idx] = { ...proj, role: e.target.value };
+                            setDraft({ ...draft, projects: updatedProjects });
+                          }}
+                          placeholder="Vai trò"
+                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={proj.impact}
+                          onChange={(e) => {
+                            const updatedProjects = [...draft.projects];
+                            updatedProjects[idx] = { ...proj, impact: e.target.value };
+                            setDraft({ ...draft, projects: updatedProjects });
+                          }}
+                          placeholder="Kết quả"
+                          className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
+                        />
+                      </div>
                     </div>
-                    <input
-                      type="text"
-                      value={proj.name}
-                      onChange={(e) => {
-                        const updatedProjects = [...draft.projects];
-                        updatedProjects[idx] = { ...proj, name: e.target.value };
-                        setDraft({ ...draft, projects: updatedProjects });
-                      }}
-                      placeholder="Tên dự án"
-                      className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] font-semibold text-white focus:border-[#D9F99D] focus:outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={proj.role}
-                      onChange={(e) => {
-                        const updatedProjects = [...draft.projects];
-                        updatedProjects[idx] = { ...proj, role: e.target.value };
-                        setDraft({ ...draft, projects: updatedProjects });
-                      }}
-                      placeholder="Vai trò"
-                      className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={proj.impact}
-                      onChange={(e) => {
-                        const updatedProjects = [...draft.projects];
-                        updatedProjects[idx] = { ...proj, impact: e.target.value };
-                        setDraft({ ...draft, projects: updatedProjects });
-                      }}
-                      placeholder="Kết quả"
-                      className="h-9 rounded-lg border border-white/12 bg-black/40 px-3 text-[13px] text-white/85 focus:border-[#D9F99D] focus:outline-none"
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

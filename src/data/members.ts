@@ -606,16 +606,20 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     ? member.projects.slice(0, 5)
     : DEFAULT_MEMBERS[0].projects;
 
-  const safeProjects = rawProjects.map((p, idx) => ({
-    id: clampString(p?.id, `p${idx + 1}`, 64) || `p${idx + 1}`,
-    name: clampString(p?.name, `Dự án #${idx + 1}`, 160),
-    role: clampString(p?.role, 'Member', 120),
-    impact: clampString(p?.impact, 'Hoàn thành mục tiêu', 160),
-    palette: [
-      clampString(p?.palette?.[0], '#F87171', 24),
-      clampString(p?.palette?.[1], '#FBBF24', 24),
-    ] as [string, string],
-  }));
+  const safeProjects = rawProjects.map((p, idx) => {
+    const cleanImageUrl = clampString(p?.imageUrl, '', 145_000);
+    return {
+      id: clampString(p?.id, `p${idx + 1}`, 64) || `p${idx + 1}`,
+      name: clampString(p?.name, `Dự án #${idx + 1}`, 160),
+      role: clampString(p?.role, 'Member', 120),
+      impact: clampString(p?.impact, 'Hoàn thành mục tiêu', 160),
+      palette: [
+        clampString(p?.palette?.[0], '#F87171', 24),
+        clampString(p?.palette?.[1], '#FBBF24', 24),
+      ] as [string, string],
+      ...(cleanImageUrl ? { imageUrl: cleanImageUrl } : {}),
+    };
+  });
 
   const rawTraits = Array.isArray(member.personality?.backTraits)
     ? member.personality.backTraits.slice(0, 5)

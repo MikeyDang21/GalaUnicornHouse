@@ -69,7 +69,7 @@
         },
         "projects": {
           "type": "array",
-          "description": "Top 1 to 5 projects contributed in 2026."
+          "description": "Top 1 to 5 projects contributed in 2026 (with optional compressed thumbnail imageUrl)."
         },
         "rank": {
           "type": "number",
