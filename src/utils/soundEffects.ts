@@ -1,10 +1,6 @@
-// Lightweight synthesized Web Audio foley & ambient synth fallback for Unicorn Wrapped 2026
+// Lightweight synthesized Web Audio interaction foley for Unicorn Wrapped 2026
 
 let audioCtx: AudioContext | null = null;
-let ambientMasterGain: GainNode | null = null;
-let ambientTimer: number | null = null;
-let ambientActive = false;
-let ambientDucked = false;
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -26,126 +22,6 @@ function getCtx(): AudioContext | null {
  */
 export function unlockAudioContext() {
   getCtx();
-}
-
-const CHORD_PROGRESSION = [
-  [174.61, 220.0, 261.63, 329.63], // Fmaj7
-  [196.0, 246.94, 293.66, 329.63], // G6
-  [164.81, 196.0, 246.94, 293.66], // Em7
-  [220.0, 261.63, 329.63, 392.0], // Am7
-];
-
-const PULSE_ARP = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 880.0, 783.99];
-
-/**
- * Starts a subtle uplifting Web Audio ambient synth pulse as instant fade-in / fallback
- * when the YouTube iframe is still buffering or blocked by browser autoplay/network rules.
- */
-export function startAmbientMusic(ducked = false) {
-  const ctx = getCtx();
-  if (!ctx) return;
-
-  ambientDucked = ducked;
-  if (ambientActive) {
-    setAmbientMusicDucked(ducked);
-    return;
-  }
-
-  ambientActive = true;
-  if (!ambientMasterGain) {
-    ambientMasterGain = ctx.createGain();
-    ambientMasterGain.connect(ctx.destination);
-  }
-
-  const now = ctx.currentTime;
-  const targetVol = ducked ? 0.0001 : 0.095;
-  ambientMasterGain.gain.cancelScheduledValues(now);
-  ambientMasterGain.gain.setValueAtTime(Math.max(0.0001, ambientMasterGain.gain.value), now);
-  ambientMasterGain.gain.exponentialRampToValueAtTime(targetVol, now + 0.9);
-
-  let step = 0;
-
-  const scheduleStep = () => {
-    if (!ambientActive || !audioCtx || !ambientMasterGain) return;
-    const t = audioCtx.currentTime;
-
-    // Warm synth pad chord every 8 eighth-notes (~2.03s at ~118 BPM)
-    if (step % 8 === 0) {
-      const chord = CHORD_PROGRESSION[Math.floor(step / 8) % CHORD_PROGRESSION.length];
-      chord.forEach((freq) => {
-        if (!audioCtx || !ambientMasterGain) return;
-        const osc = audioCtx.createOscillator();
-        const filter = audioCtx.createBiquadFilter();
-        const env = audioCtx.createGain();
-
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(920, t);
-
-        env.gain.setValueAtTime(0.0001, t);
-        env.gain.exponentialRampToValueAtTime(0.16, t + 0.35);
-        env.gain.exponentialRampToValueAtTime(0.0001, t + 2.05);
-
-        osc.connect(filter);
-        filter.connect(env);
-        env.connect(ambientMasterGain);
-
-        osc.start(t);
-        osc.stop(t + 2.08);
-      });
-    }
-
-    // Soft rhythmic sparkle pulse every 254ms
-    const arpFreq = PULSE_ARP[step % PULSE_ARP.length];
-    const pluck = audioCtx.createOscillator();
-    const pluckEnv = audioCtx.createGain();
-    pluck.type = 'sine';
-    pluck.frequency.setValueAtTime(arpFreq, t);
-
-    pluckEnv.gain.setValueAtTime(0.0001, t);
-    pluckEnv.gain.exponentialRampToValueAtTime(step % 2 === 0 ? 0.11 : 0.055, t + 0.02);
-    pluckEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-
-    pluck.connect(pluckEnv);
-    pluckEnv.connect(ambientMasterGain);
-    pluck.start(t);
-    pluck.stop(t + 0.25);
-
-    step += 1;
-  };
-
-  scheduleStep();
-  ambientTimer = window.setInterval(scheduleStep, 254);
-}
-
-export function setAmbientMusicDucked(ducked: boolean) {
-  ambientDucked = ducked;
-  if (!ambientActive || !audioCtx || !ambientMasterGain) return;
-  const now = audioCtx.currentTime;
-  const targetVol = ducked ? 0.0001 : 0.095;
-  ambientMasterGain.gain.cancelScheduledValues(now);
-  ambientMasterGain.gain.setValueAtTime(Math.max(0.0001, ambientMasterGain.gain.value), now);
-  ambientMasterGain.gain.exponentialRampToValueAtTime(targetVol, now + 0.45);
-}
-
-export function stopAmbientMusic() {
-  ambientActive = false;
-  if (ambientTimer !== null) {
-    window.clearInterval(ambientTimer);
-    ambientTimer = null;
-  }
-  if (audioCtx && ambientMasterGain) {
-    const now = audioCtx.currentTime;
-    ambientMasterGain.gain.cancelScheduledValues(now);
-    ambientMasterGain.gain.setValueAtTime(Math.max(0.0001, ambientMasterGain.gain.value), now);
-    ambientMasterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-  }
-}
-
-export function isAmbientDucked() {
-  return ambientDucked;
 }
 
 export function playFoilRustle(enabled: boolean) {

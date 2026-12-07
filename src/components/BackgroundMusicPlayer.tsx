@@ -6,12 +6,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import {
-  setAmbientMusicDucked,
-  startAmbientMusic,
-  stopAmbientMusic,
-  unlockAudioContext,
-} from '../utils/soundEffects';
+import { unlockAudioContext } from '../utils/soundEffects';
 
 export const WRAPPED_YT_VIDEO_ID = 'xNh7ZPUcTVo';
 const TARGET_YT_VOLUME = 75;
@@ -68,7 +63,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
     const ytReadyRef = useRef(false);
-    const ytPlayingRef = useRef(false);
     const fadeTimerRef = useRef<number | null>(null);
     const activeRef = useRef(isStoryActive);
     const soundRef = useRef(soundEnabled);
@@ -134,8 +128,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     const startPlayback = useCallback(
       (resetFromStart: boolean) => {
         unlockAudioContext();
-        // Start Web Audio ambient synth immediately as gentle intro/fallback; ducks as soon as YT plays
-        startAmbientMusic(ytPlayingRef.current);
 
         if (ytPlayerRef.current && ytReadyRef.current) {
           try {
@@ -162,8 +154,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
 
     const pauseAndMute = useCallback(() => {
       clearFadeTimer();
-      ytPlayingRef.current = false;
-      stopAmbientMusic();
 
       if (ytPlayerRef.current && ytReadyRef.current) {
         try {
@@ -238,32 +228,16 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
                 }
               },
               onStateChange: (e) => {
-                const PLAYING = window.YT?.PlayerState?.PLAYING ?? 1;
                 const ENDED = window.YT?.PlayerState?.ENDED ?? 0;
-                if (e.data === PLAYING && activeRef.current && soundRef.current) {
-                  ytPlayingRef.current = true;
-                  // Duck fallback ambient synth cleanly while YouTube plays
-                  setAmbientMusicDucked(true);
-                } else if (e.data === ENDED && activeRef.current && soundRef.current) {
+                if (e.data === ENDED && activeRef.current && soundRef.current) {
                   e.target.seekTo(0, true);
                   e.target.playVideo();
-                } else if (e.data !== PLAYING) {
-                  ytPlayingRef.current = false;
-                  if (activeRef.current && soundRef.current) {
-                    setAmbientMusicDucked(false);
-                  }
-                }
-              },
-              onError: () => {
-                ytPlayingRef.current = false;
-                if (activeRef.current && soundRef.current) {
-                  startAmbientMusic(false);
                 }
               },
             },
           });
         } catch {
-          // Ambient synth remains active if YT API fails to instantiate
+          // Ignore YT API instantiation errors
         }
       };
 
@@ -287,7 +261,6 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
 
       return () => {
         clearFadeTimer();
-        stopAmbientMusic();
         try {
           ytPlayerRef.current?.destroy();
         } catch {
