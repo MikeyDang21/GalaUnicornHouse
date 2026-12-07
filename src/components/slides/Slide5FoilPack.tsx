@@ -361,17 +361,22 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       letterSpacing: '-0.04em',
                     }}
                   >
-                    <div>Hạng</div>
                     <div>Top 50</div>
                     <div>Unicorn</div>
                   </div>
 
                   {/* Bottom Pack Metadata: BỘ THẺ & #1-50 */}
-                  <div className="flex items-end justify-between border-t border-[#0A0A0A]/20 pt-2 text-[#0A0A0A] pr-0.5">
-                    <span className="font-foil-stamp italic text-[17.5px] leading-none uppercase">
+                  <div className="flex items-end justify-between text-[#0A0A0A] pr-0.5">
+                    <span
+                      className="font-condensed-wrapped text-[20px] leading-none uppercase tracking-[-0.02em]"
+                      style={{ fontWeight: 900 }}
+                    >
                       BỘ THẺ
                     </span>
-                    <span className="font-foil-stamp italic tabular-nums text-[17.5px] leading-none">
+                    <span
+                      className="font-condensed-wrapped tabular-nums text-[20px] leading-none tracking-[-0.02em]"
+                      style={{ fontWeight: 900 }}
+                    >
                       #1–50
                     </span>
                   </div>

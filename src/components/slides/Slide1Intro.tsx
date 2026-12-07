@@ -26,17 +26,17 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
         }}
       />
 
-      {/* Square-cropped portrait framed against top sweeping thermal waves */}
+      {/* Circular portrait framed against top sweeping thermal waves */}
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 18 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 mb-[clamp(14px,2.4dvh,26px)] w-[clamp(156px,24dvh,228px)] h-[clamp(156px,24dvh,228px)] shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+        className="relative z-10 mb-[clamp(14px,2.4dvh,26px)] w-[clamp(156px,24dvh,228px)] h-[clamp(156px,24dvh,228px)] rounded-full shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
       >
         <MemberPortrait
           member={member}
-          className="h-full w-full ring-1 ring-white/20"
-          roundedClass="rounded-[12px]"
+          className="h-full w-full ring-2 ring-white/30"
+          roundedClass="rounded-full"
           alt={member.name}
         />
       </motion.div>

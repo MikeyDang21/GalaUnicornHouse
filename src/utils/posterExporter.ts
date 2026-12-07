@@ -157,31 +157,39 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillRect(0, 720, W, 300);
   ctx.restore();
 
-  // 3. Large square portrait centered in top half
+  // 3. Large circular portrait centered in top half
   const pSize = 680;
   const px = (W - pSize) / 2;
   const py = 126;
+  const pRadius = pSize / 2;
+  const pcx = px + pRadius;
+  const pcy = py + pRadius;
 
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.55)';
   ctx.shadowBlur = 48;
   ctx.shadowOffsetY = 22;
-  drawRoundedRect(ctx, px, py, pSize, pSize, 22);
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
+  ctx.closePath();
   ctx.fillStyle = '#1d1d20';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundedRect(ctx, px, py, pSize, pSize, 22);
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
+  ctx.closePath();
   ctx.clip();
 
   if (member.portraitUrl) {
     try {
       const img = await loadImage(member.portraitUrl);
       const minSide = Math.min(img.width, img.height);
-      const sx = (img.width - minSide) / 2;
-      const sy = (img.height - minSide) / 2;
-      ctx.drawImage(img, sx, sy, minSide, minSide, px, py, pSize, pSize);
+      const cropSide = minSide * 0.92;
+      const sx = (img.width - cropSide) / 2;
+      const sy = (img.height - cropSide) / 2;
+      ctx.drawImage(img, sx, sy, cropSide, cropSide, px, py, pSize, pSize);
     } catch {
       // fallback gradient
       const [c1, c2] = member.avatarPalette;
@@ -223,11 +231,12 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   }
   ctx.restore();
 
-  // Subtle portrait border
+  // Subtle circular portrait border
   ctx.save();
-  drawRoundedRect(ctx, px, py, pSize, pSize, 22);
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+  ctx.lineWidth = 4;
   ctx.stroke();
   ctx.restore();
 

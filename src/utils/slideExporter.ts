@@ -150,9 +150,10 @@ async function drawMemberPortrait(
     try {
       const img = await loadImage(member.portraitUrl);
       const minSide = Math.min(img.width, img.height);
-      const sx = (img.width - minSide) / 2;
-      const sy = (img.height - minSide) / 2;
-      ctx.drawImage(img, sx, sy, minSide, minSide, x, y, size, size);
+      const cropSide = circular ? minSide * 0.92 : minSide;
+      const sx = (img.width - cropSide) / 2;
+      const sy = (img.height - cropSide) / 2;
+      ctx.drawImage(img, sx, sy, cropSide, cropSide, x, y, size, size);
       ctx.restore();
       return;
     } catch {
@@ -320,22 +321,28 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   const pSize = 580;
   const px = (W - pSize) / 2;
   const py = 240;
+  const pRadius = pSize / 2;
+  const pcx = px + pRadius;
+  const pcy = py + pRadius;
 
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.65)';
   ctx.shadowBlur = 50;
   ctx.shadowOffsetY = 24;
-  drawRoundedRect(ctx, px, py, pSize, pSize, 30);
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
+  ctx.closePath();
   ctx.fillStyle = '#1d1d20';
   ctx.fill();
   ctx.restore();
 
-  await drawMemberPortrait(ctx, member, px, py, pSize, false, 30);
+  await drawMemberPortrait(ctx, member, px, py, pSize, true);
 
   ctx.save();
-  drawRoundedRect(ctx, px, py, pSize, pSize, 30);
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 4;
   ctx.stroke();
   ctx.restore();
 

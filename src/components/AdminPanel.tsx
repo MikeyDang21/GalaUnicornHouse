@@ -655,8 +655,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       : 'border border-transparent hover:bg-white/6'
                   }`}
                 >
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg">
-                    <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-lg" />
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                    <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13.5px] font-bold text-white">
@@ -735,8 +735,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Portrait Upload + Auto-Compression */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-[12px] ring-1 ring-white/20">
-                <MemberPortrait member={draft} className="h-full w-full" roundedClass="rounded-[12px]" />
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25">
+                <MemberPortrait member={draft} className="h-full w-full" roundedClass="rounded-full" />
               </div>
 
               <div className="flex-1 space-y-2">

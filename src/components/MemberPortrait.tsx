@@ -16,7 +16,7 @@ interface MemberPortraitProps {
 export const MemberPortrait: React.FC<MemberPortraitProps> = ({
   member,
   className = 'w-full h-full',
-  roundedClass = 'rounded-[12px]',
+  roundedClass = 'rounded-full',
   alt,
 }) => {
   const [c1, c2, c3] = member.avatarPalette;
@@ -27,6 +27,8 @@ export const MemberPortrait: React.FC<MemberPortraitProps> = ({
     .map((w) => w[0]?.toUpperCase() || '')
     .join('');
 
+  const isCircular = roundedClass.includes('rounded-full');
+
   if (member.portraitUrl) {
     return (
       <div className={`relative overflow-hidden bg-[#1e1e1e] ${roundedClass} ${className}`}>
@@ -34,7 +36,7 @@ export const MemberPortrait: React.FC<MemberPortraitProps> = ({
           src={member.portraitUrl}
           alt={alt || member.name}
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover"
+          className={`h-full w-full object-cover ${isCircular ? 'scale-[1.06]' : ''}`}
         />
       </div>
     );

@@ -66,18 +66,18 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
         }}
       />
 
-      {/* Top Half: Member Square Portrait Framed by Thermal Waves */}
+      {/* Top Half: Member Circular Portrait Framed by Thermal Waves */}
       <motion.div
         initial={{ opacity: 0, scale: 0.92, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 flex flex-col items-center shrink-0"
       >
-        <div className="w-[clamp(132px,20.5dvh,194px)] h-[clamp(132px,20.5dvh,194px)] shadow-[0_20px_50px_rgba(0,0,0,0.72)]">
+        <div className="w-[clamp(132px,20.5dvh,194px)] h-[clamp(132px,20.5dvh,194px)] rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.72)]">
           <MemberPortrait
             member={member}
-            className="h-full w-full ring-1 ring-white/25"
-            roundedClass="rounded-[12px]"
+            className="h-full w-full ring-2 ring-white/30"
+            roundedClass="rounded-full"
             alt={member.name}
           />
         </div>
