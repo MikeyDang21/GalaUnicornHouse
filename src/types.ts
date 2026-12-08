@@ -7,7 +7,7 @@ export interface ProjectItem {
   imageUrl?: string;
 }
 
-export type UnicornActivityId =
+export type BuiltInUnicornActivityId =
   | 'coc-nhap-ngu'
   | 'nhay-10-nam'
   | 'su-kien-fu20'
@@ -17,10 +17,13 @@ export type UnicornActivityId =
   | 'da-banh-unicorn'
   | 'the-thao-khac';
 
+export type UnicornActivityId = BuiltInUnicornActivityId | (string & {});
+
 export interface UnicornActivityEntry {
   id: UnicornActivityId;
   participated: boolean;
   role: string;
+  title?: string; // Custom activity name when added beyond the 8 fixed events
   points?: number; // Custom integer event points entered by Admin
   level?: 'core' | 'participant'; // Legacy fallback for Cóc Nhập Ngũ 2026
   days?: number; // Legacy fallback (0..14) for Trực Orientation

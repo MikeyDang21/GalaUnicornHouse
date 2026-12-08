@@ -22,6 +22,14 @@ export const UNICORN_BASE_SCORE = 15_000;
 export const UNICORN_ROLE_BONUS = 1_500;
 export const ACTIVITY_POINT_PRESETS = [5_000, 8_000, 12_000] as const;
 export const MAX_ACTIVITY_POINTS = 1_000_000;
+export const MAX_TOTAL_ACTIVITIES = 30;
+
+export const CUSTOM_ACTIVITY_PALETTES: readonly [string, string][] = [
+  ['#38BDF8', '#A855F7'],
+  ['#FB7185', '#FDE047'],
+  ['#34D399', '#3B82F6'],
+  ['#F472B6', '#60A5FA'],
+];
 
 export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
   {
@@ -108,6 +116,38 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
   },
 ];
 
+export const FIXED_ACTIVITY_IDS = new Set<string>(
+  UNICORN_ACTIVITIES.map((d) => d.id)
+);
+
+export function isCustomActivityId(id: string): boolean {
+  return !FIXED_ACTIVITY_IDS.has(id);
+}
+
+export function getCustomActivityPalette(id: string): [string, string] {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return CUSTOM_ACTIVITY_PALETTES[hash % CUSTOM_ACTIVITY_PALETTES.length];
+}
+
+export function createCustomActivityEntry(
+  title = '',
+  defaultPoints = 5_000
+): UnicornActivityEntry {
+  const suffix = `${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 6)}`;
+  return {
+    id: `custom-${suffix}`,
+    title: title.slice(0, 160),
+    participated: true,
+    role: '',
+    points: clampActivityPoints(defaultPoints),
+  };
+}
+
 export const UNICORN_TRAIT_LABELS = [
   'Nhiệt huyết & Lăn xả',
   'Tài năng & Sẻ chia',
@@ -182,15 +222,20 @@ export function normalizeActivities(
   raw?: UnicornActivityEntry[]
 ): UnicornActivityEntry[] {
   const byId = new Map<string, UnicornActivityEntry>();
+  const customRaw: UnicornActivityEntry[] = [];
   if (Array.isArray(raw)) {
     for (const item of raw) {
       if (item && typeof item.id === 'string') {
-        byId.set(item.id, item);
+        if (FIXED_ACTIVITY_IDS.has(item.id)) {
+          byId.set(item.id, item);
+        } else {
+          customRaw.push(item);
+        }
       }
     }
   }
 
-  return UNICORN_ACTIVITIES.map((def) => {
+  const fixedNormalized: UnicornActivityEntry[] = UNICORN_ACTIVITIES.map((def) => {
     const found = byId.get(def.id);
     const participated = Boolean(found?.participated);
     const role = typeof found?.role === 'string' ? found.role.slice(0, 120) : '';
@@ -227,12 +272,50 @@ export function normalizeActivities(
       ...(imageUrl ? { imageUrl } : {}),
     };
   });
+
+  const seenCustomIds = new Set<string>();
+  const customNormalized: UnicornActivityEntry[] = [];
+  const maxCustom = Math.max(0, MAX_TOTAL_ACTIVITIES - fixedNormalized.length);
+
+  for (let i = 0; i < customRaw.length && customNormalized.length < maxCustom; i++) {
+    const item = customRaw[i];
+    const cleanId =
+      item.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64) || `custom-${i + 1}`;
+    if (FIXED_ACTIVITY_IDS.has(cleanId) || seenCustomIds.has(cleanId)) continue;
+    seenCustomIds.add(cleanId);
+
+    const title = typeof item.title === 'string' ? item.title.slice(0, 160) : '';
+    const role = typeof item.role === 'string' ? item.role.slice(0, 120) : '';
+    const participated = Boolean(item.participated);
+    const points =
+      typeof item.points === 'number' && Number.isFinite(item.points)
+        ? clampActivityPoints(item.points)
+        : 5_000;
+    const imageUrl =
+      typeof item.imageUrl === 'string' && item.imageUrl.length <= 145_000
+        ? item.imageUrl
+        : undefined;
+
+    customNormalized.push({
+      id: cleanId,
+      title,
+      participated,
+      role,
+      points,
+      ...(imageUrl ? { imageUrl } : {}),
+    });
+  }
+
+  return [...fixedNormalized, ...customNormalized];
 }
 
 export function getActivityPoints(entry: UnicornActivityEntry): number {
   if (!entry.participated) return 0;
   if (typeof entry.points === 'number' && Number.isFinite(entry.points)) {
     return clampActivityPoints(entry.points);
+  }
+  if (isCustomActivityId(entry.id)) {
+    return 0;
   }
   return getLegacyActivityPoints(entry);
 }
@@ -341,11 +424,19 @@ export function calculateFromActivities(
   const totalScore = UNICORN_BASE_SCORE + activityPointsSum;
   const formattedScore = formatScoreNumber(totalScore);
 
-  // 1. Nhiệt huyết & Lăn xả (Cóc Nhập Ngũ + Trực Orientation + FU20) -> 82..99
+  const customParticipated = activities.filter(
+    (a) => a.participated && isCustomActivityId(a.id)
+  );
+  const customBoost = customParticipated.reduce(
+    (acc, act) => acc + Math.min(3, Math.max(1, getActivityPoints(act) / 5000)),
+    0
+  );
+
+  // 1. Nhiệt huyết & Lăn xả (Cóc Nhập Ngũ + Trực Orientation + FU20 + hoạt động thêm) -> 82..99
   const coc = byId.get('coc-nhap-ngu');
   const ori = byId.get('truc-orientation');
   const fu20 = byId.get('su-kien-fu20');
-  let rawEnthusiasm = 0;
+  let rawEnthusiasm = customBoost * 0.45;
   if (coc?.participated) {
     const pts = getActivityPoints(coc);
     rawEnthusiasm += pts >= 11_000 ? 7 : Math.max(4, Math.min(7, pts / 1800));
@@ -366,11 +457,11 @@ export function calculateFromActivities(
     Math.max(82, Math.round(82 + (rawEnthusiasm / 18.5) * 17))
   );
 
-  // 2. Tài năng & Sẻ chia (Nhảy 10 năm + Trung Thu + Ôn thi Tiếng Anh) -> 84..99
+  // 2. Tài năng & Sẻ chia (Nhảy 10 năm + Trung Thu + Ôn thi Tiếng Anh + hoạt động thêm) -> 84..99
   const nhay = byId.get('nhay-10-nam');
   const trungThu = byId.get('trung-thu-cho-em');
   const tiengAnh = byId.get('on-thi-tieng-anh');
-  let rawTalent = 0;
+  let rawTalent = customBoost * 0.45;
   if (nhay?.participated) {
     rawTalent += Math.min(7, Math.max(4, getActivityPoints(nhay) / 2000));
     if (nhay.role.trim()) rawTalent += 0.5;
@@ -391,7 +482,7 @@ export function calculateFromActivities(
   // 3. Năng lượng & Gắn kết (Hội Thao B&S + F-Camp + Tổng số sự kiện góp mặt) -> 85..99
   const daBanh = byId.get('da-banh-unicorn');
   const theThao = byId.get('the-thao-khac');
-  let rawEnergy = participatedCount * 1.0;
+  let rawEnergy = participatedCount * 1.0 + customBoost * 0.35;
   if (daBanh?.participated) {
     rawEnergy += Math.min(5.5, Math.max(3.5, getActivityPoints(daBanh) / 1600));
     if (daBanh.role.trim()) rawEnergy += 0.5;
@@ -411,13 +502,13 @@ export function calculateFromActivities(
     { label: UNICORN_TRAIT_LABELS[2], score: scoreEnergy },
   ];
 
-  // Sync top participated activities into Slide 4 projects (up to 5)
+  // Sync top participated activities (fixed + custom) into Slide 4 projects (up to 5)
   const defById = new Map(UNICORN_ACTIVITIES.map((d) => [d.id, d]));
   const participatedItems = activities
     .filter((a) => a.participated)
     .map((a) => ({
       entry: a,
-      def: defById.get(a.id)!,
+      def: defById.get(a.id),
       points: getActivityPoints(a),
     }))
     .sort((a, b) => b.points - a.points);
@@ -425,15 +516,20 @@ export function calculateFromActivities(
   const syncedProjects: ProjectItem[] = participatedItems
     .slice(0, 5)
     .map(({ entry, def, points }) => {
-      const displayRole = entry.role.trim() || def.defaultRole;
+      const slideTitle =
+        def?.slideTitle ??
+        (entry.title?.trim() || 'Hoạt động Nhà Unicorn 2026');
+      const displayRole =
+        entry.role.trim() || def?.defaultRole || 'Thành viên tham gia';
+      const palette = def?.palette ?? getCustomActivityPalette(entry.id);
       const impact = `+${formatScoreNumber(points)}đ`;
 
       return {
         id: `act-${entry.id}`,
-        name: def.slideTitle,
+        name: slideTitle,
         role: displayRole,
         impact,
-        palette: def.palette,
+        palette,
         ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
       };
     });

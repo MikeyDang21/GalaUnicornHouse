@@ -107,13 +107,14 @@ service cloud.firestore {
         && (!('imageUrl' in data.projects[0]) || (data.projects[0].imageUrl is string && data.projects[0].imageUrl.size() <= 150000))
         && (!('activities' in data) || (
           data.activities is list
-          && data.activities.size() <= 8
+          && data.activities.size() <= 30
           && (data.activities.size() == 0 || (
             data.activities[0] is map
-            && data.activities[0].keys().hasOnly(['id', 'participated', 'role', 'points', 'level', 'days', 'imageUrl'])
+            && data.activities[0].keys().hasOnly(['id', 'participated', 'role', 'title', 'points', 'level', 'days', 'imageUrl'])
             && data.activities[0].id is string && data.activities[0].id.size() <= 64
             && data.activities[0].participated is bool
             && data.activities[0].role is string && data.activities[0].role.size() <= 120
+            && (!('title' in data.activities[0]) || (data.activities[0].title is string && data.activities[0].title.size() <= 160))
             && (!('points' in data.activities[0]) || (data.activities[0].points is number && data.activities[0].points >= 0 && data.activities[0].points <= 1000000))
             && (!('level' in data.activities[0]) || data.activities[0].level in ['core', 'participant'])
             && (!('days' in data.activities[0]) || (data.activities[0].days is number && data.activities[0].days >= 0 && data.activities[0].days <= 14))

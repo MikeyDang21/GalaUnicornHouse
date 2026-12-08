@@ -54,6 +54,13 @@ export const VALID_MEMBER_FIXTURE: Record<string, unknown> = {
       role: 'Trưởng ban',
       points: 12000,
     },
+    {
+      id: 'custom-teambuilding',
+      title: 'Teambuilding Unicorn 2026',
+      participated: true,
+      role: 'Ban tổ chức',
+      points: 8000,
+    },
   ],
   rank: 3,
   rankScore: '67.773',
