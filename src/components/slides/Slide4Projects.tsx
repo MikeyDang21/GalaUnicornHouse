@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { MemberProfile } from '../../types';
+import { PrismSparklesLayer } from '../PrismSparklesLayer';
 
 interface Slide4ProjectsProps {
   member: MemberProfile;
@@ -27,6 +28,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
             'radial-gradient(ellipse 78% 58% at 50% 50%, rgba(20,20,20,0.72) 0%, rgba(20,20,20,0.36) 60%, rgba(20,20,20,0) 100%)',
         }}
       />
+
+      <PrismSparklesLayer layer="background" />
+      <PrismSparklesLayer layer="foreground" variant="list" />
 
       <motion.h2
         initial={{ opacity: 0, y: 10 }}

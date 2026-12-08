@@ -139,3 +139,81 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Floating 4-Point Prism Stars (GPU translate3d + scale + rotate) */
+@keyframes prismStarFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.75) rotate(-8deg);
+  }
+  50% {
+    transform: translate3d(var(--star-dx, 4px), var(--star-dy, -8px), 0) scale(1.15)
+      rotate(8deg);
+  }
+}
+
+.prism-star-float {
+  will-change: transform;
+  animation-name: prismStarFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Drifting Twinkling Stardust Particles (GPU translate3d + opacity) */
+@keyframes stardustDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: var(--dust-op-low, 0.25);
+  }
+  50% {
+    transform: translate3d(var(--dust-dx, 14px), var(--dust-dy, -18px), 0);
+    opacity: var(--dust-op-high, 0.85);
+  }
+}
+
+.stardust-drift {
+  will-change: transform, opacity;
+  animation-name: stardustDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Vintage CRT / Analog TV Static Noise Motion (GPU translate3d steps) */
+@keyframes tvStaticJitter {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  16% {
+    transform: translate3d(-48px, 24px, 0);
+  }
+  33% {
+    transform: translate3d(34px, -58px, 0);
+  }
+  50% {
+    transform: translate3d(-66px, -28px, 0);
+  }
+  66% {
+    transform: translate3d(54px, 38px, 0);
+  }
+  83% {
+    transform: translate3d(-22px, 56px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tv-static-grain {
+  will-change: transform;
+  animation: tvStaticJitter 0.42s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prism-star-float,
+  .stardust-drift,
+  .tv-static-grain {
+    animation: none !important;
+  }
+}
+

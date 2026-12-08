@@ -19,6 +19,7 @@ import {
   ThermalVariant,
 } from './components/ThermalShaderCanvas';
 import { FilmGrainOverlay } from './components/FilmGrainOverlay';
+import { StardustOverlay } from './components/StardustOverlay';
 import { HomeEntry } from './components/HomeEntry';
 import { StoryStage } from './components/StoryStage';
 import { AdminPanel, CloudWriteResult } from './components/AdminPanel';
@@ -408,8 +409,11 @@ export default function App() {
           className="fixed inset-0 h-full w-full z-0"
         />
 
-        {/* Tactile Analog Film Grain Overlay (opacity: 0.11) */}
-        <FilmGrainOverlay opacity={0.11} />
+        {/* Drifting Twinkling Stardust Particles in front of thermal corner waves across all slides */}
+        <StardustOverlay />
+
+        {/* Tactile Analog TV Static / Film Grain Overlay */}
+        <FilmGrainOverlay opacity={0.18} />
 
         {/* Active Route View */}
         {route === 'home' && (

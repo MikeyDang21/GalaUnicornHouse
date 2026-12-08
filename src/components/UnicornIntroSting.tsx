@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MemberProfile } from '../types';
 import { UnicornMark } from './UnicornMark';
 import { FoilPouchShader } from './FoilPouchShader';
+import { PrismSparklesLayer } from './PrismSparklesLayer';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import {
   playCardFlip,
@@ -803,6 +804,9 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
           >
             {renderTopBar()}
 
+            {/* Background slender silver 4-point stars */}
+            <PrismSparklesLayer layer="background" />
+
             {/* Circulating shimmering holographic stardust particles */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
               {orbitParticles.map((p) => (
@@ -922,6 +926,8 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                       className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
                       style={{ transformStyle: 'preserve-3d' }}
                     >
+                      {/* Foreground large 3D prism stars overlapping Moment Foil Pack edges */}
+                      <PrismSparklesLayer layer="foreground" variant="card" />
                       {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
                       <motion.div
                         animate={
@@ -1051,6 +1057,8 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                     }}
                     className="perspective-1200 relative w-[clamp(304px,46.5dvh,396px)] max-w-[94%] h-[clamp(388px,57dvh,512px)]"
                   >
+                    {/* Foreground large iridescent 4-point prism stars overlapping Moment card borders */}
+                    <PrismSparklesLayer layer="foreground" variant="card" />
                     <motion.div
                       initial={{ y: 50, rotate: -3 }}
                       animate={{

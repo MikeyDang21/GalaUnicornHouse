@@ -4,9 +4,16 @@ import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import {
   applyFilmGrainToCanvas,
   canvasToBlob,
+  drawGlobalStardustOnCanvas,
   exportRecapPosterBlob,
   triggerBlobDownload,
 } from './posterExporter';
+import {
+  PRISM_BG_STARS,
+  PRISM_FG_CARD_STARS,
+  PRISM_FG_LIST_STARS,
+  PrismStarSpec,
+} from '../components/PrismSparklesLayer';
 
 const W = 1080;
 const H = 1920;
@@ -103,33 +110,186 @@ function wrapLines(
   return lines;
 }
 
-function drawFourPointStar(
+function traceSlenderFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  hw: number,
+  hh: number
+) {
+  // Exact 0..100 x 0..164 tight-waisted cubic bezier curve mapped around (0,0):
+  // M50 0 C51.4 64, 57.5 80, 100 82 -> cp1=(0.028*hw, -0.22*hh), cp2=(0.15*hw, -0.024*hh)
+  const cNearX = hw * 0.028;
+  const cFarX = hw * 0.15;
+  const cNearY = hh * 0.024;
+  const cFarY = hh * 0.22;
+
+  ctx.beginPath();
+  ctx.moveTo(0, -hh);
+  ctx.bezierCurveTo(cNearX, -cFarY, cFarX, -cNearY, hw, 0);
+  ctx.bezierCurveTo(cFarX, cNearY, cNearX, cFarY, 0, hh);
+  ctx.bezierCurveTo(-cNearX, cFarY, -cFarX, cNearY, -hw, 0);
+  ctx.bezierCurveTo(-cFarX, -cNearY, -cNearX, -cFarY, 0, -hh);
+  ctx.closePath();
+}
+
+function drawPrismFourPointStar(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  size: number,
-  color: string,
-  alpha = 0.8
+  starWidth: number,
+  iridescent: boolean
 ) {
-  const outer = size / 2;
-  const inner = outer * 0.2;
+  const w = starWidth;
+  const h = starWidth * 1.64;
+  const hw = w / 2;
+  const hh = h / 2;
+
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.45;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - outer);
-  ctx.lineTo(cx + inner, cy - inner);
-  ctx.lineTo(cx + outer, cy);
-  ctx.lineTo(cx + inner, cy + inner);
-  ctx.lineTo(cx, cy + outer);
-  ctx.lineTo(cx - inner, cy + inner);
-  ctx.lineTo(cx - outer, cy);
-  ctx.lineTo(cx - inner, cy - inner);
-  ctx.closePath();
+  ctx.translate(cx, cy);
+
+  // Bold, deeply saturated 7-color rainbow gradients
+  const rainbowBold = ctx.createLinearGradient(-hw * 0.88, -hh * 0.92, hw * 0.88, hh * 0.92);
+  rainbowBold.addColorStop(0, '#FF0055');
+  rainbowBold.addColorStop(0.17, '#FF7A00');
+  rainbowBold.addColorStop(0.33, '#FFE600');
+  rainbowBold.addColorStop(0.5, '#00E676');
+  rainbowBold.addColorStop(0.67, '#00D4FF');
+  rainbowBold.addColorStop(0.84, '#4F46E5');
+  rainbowBold.addColorStop(1, '#D946EF');
+
+  const rainbowInner = ctx.createLinearGradient(hw * 0.88, -hh * 0.88, -hw * 0.88, hh * 0.88);
+  rainbowInner.addColorStop(0, '#00D4FF');
+  rainbowInner.addColorStop(0.17, '#00E676');
+  rainbowInner.addColorStop(0.34, '#FFE600');
+  rainbowInner.addColorStop(0.52, '#FF7A00');
+  rainbowInner.addColorStop(0.68, '#FF0055');
+  rainbowInner.addColorStop(0.84, '#D946EF');
+  rainbowInner.addColorStop(1, '#4F46E5');
+
+  // Foil-Pack Holographic Body (#FFFFFF -> #52E3F4 -> #73EED1 -> #F9DFB3 -> #F495DF -> #B4A7FB)
+  const foilBody = ctx.createLinearGradient(-hw * 0.7, -hh * 0.84, hw * 0.7, hh * 0.84);
+  foilBody.addColorStop(0, '#FFFFFF');
+  foilBody.addColorStop(0.22, '#52E3F4');
+  foilBody.addColorStop(0.45, '#73EED1');
+  foilBody.addColorStop(0.66, '#F9DFB3');
+  foilBody.addColorStop(0.84, '#F495DF');
+  foilBody.addColorStop(1, '#B4A7FB');
+
+  // 1. Outer Saturated 7-Color Rainbow Shell (razor-sharp outer rainbow frame)
+  ctx.save();
+  traceSlenderFourPointStar(ctx, hw, hh);
+  ctx.shadowColor = iridescent ? 'rgba(0, 212, 255, 0.58)' : 'rgba(0, 212, 255, 0.48)';
+  ctx.shadowBlur = starWidth * 0.44;
+  ctx.shadowOffsetY = Math.max(4, starWidth * 0.08);
+  ctx.fillStyle = rainbowBold;
   ctx.fill();
   ctx.restore();
+
+  // 2. Inner 78% Sculpted Foil Pack Holographic Body + Bold Inner Rainbow Border
+  const ihw = hw * 0.78;
+  const ihh = hh * 0.78;
+  const cNearX = ihw * 0.028;
+  const cFarX = ihw * 0.15;
+  const cNearY = ihh * 0.024;
+  const cFarY = ihh * 0.22;
+
+  traceSlenderFourPointStar(ctx, ihw, ihh);
+  ctx.fillStyle = foilBody;
+  ctx.fill();
+  ctx.strokeStyle = rainbowInner;
+  ctx.lineWidth = Math.max(2.2, starWidth * 0.044);
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 10;
+  ctx.stroke();
+
+  // Top-left Ice-Silver -> Cyan facet
+  ctx.beginPath();
+  ctx.moveTo(0, -ihh);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(-ihw, 0);
+  ctx.bezierCurveTo(-cFarX, -cNearY, -cNearX, -cFarY, 0, -ihh);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.fill();
+
+  // Top-right Mint Aqua -> Champagne facet
+  ctx.beginPath();
+  ctx.moveTo(0, -ihh);
+  ctx.bezierCurveTo(cNearX, -cFarY, cFarX, -cNearY, ihw, 0);
+  ctx.lineTo(0, 0);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(249, 223, 179, 0.28)';
+  ctx.fill();
+
+  // Bottom-left Cyan -> Lavender facet
+  ctx.beginPath();
+  ctx.moveTo(-ihw, 0);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(0, ihh);
+  ctx.bezierCurveTo(-cNearX, cFarY, -cFarX, cNearY, -ihw, 0);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(82, 227, 244, 0.24)';
+  ctx.fill();
+
+  // Bottom-right Orchid -> Periwinkle depth facet
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(ihw, 0);
+  ctx.bezierCurveTo(cFarX, cNearY, cNearX, cFarY, 0, ihh);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(180, 167, 251, 0.36)';
+  ctx.fill();
+
+  // 3. Bold Nested Inner 54% Rainbow Star Border inside the Foil Body
+  const nhw = ihw * 0.54;
+  const nhh = ihh * 0.54;
+  traceSlenderFourPointStar(ctx, nhw, nhh);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+  ctx.fill();
+  ctx.strokeStyle = rainbowBold;
+  ctx.lineWidth = Math.max(2.0, starWidth * 0.036);
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 10;
+  ctx.stroke();
+
+  // Crisp specular ridge spines + luminous center
+  ctx.beginPath();
+  ctx.moveTo(0, -ihh * 0.92);
+  ctx.lineTo(0, ihh * 0.92);
+  ctx.moveTo(-ihw * 0.92, 0);
+  ctx.lineTo(ihw * 0.92, 0);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.lineWidth = Math.max(1.3, starWidth * 0.024);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  const hubRadius = ihw * 0.22;
+  const hubGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, hubRadius);
+  hubGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+  hubGrad.addColorStop(0.55, 'rgba(228, 236, 245, 0.45)');
+  hubGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = hubGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, hubRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawPrismSparklesCanvas(
+  ctx: CanvasRenderingContext2D,
+  stars: PrismStarSpec[],
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  iridescent: boolean,
+  scale = 2.45
+) {
+  for (const s of stars) {
+    const cx = bx + (s.x / 100) * bw;
+    const cy = by + (s.y / 100) * bh;
+    drawPrismFourPointStar(ctx, cx, cy, s.width * scale, iridescent);
+  }
 }
 
 function drawCardStardust(
@@ -332,6 +492,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.fillRect(0, 680, W, H - 680);
 
   applyFilmGrainToCanvas(ctx, W, H, 22);
+  drawGlobalStardustOnCanvas(ctx, W, H);
 
   // Top Unicorn Wrapped 2026 badge pill
   const pillW = 468;
@@ -473,6 +634,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.fillRect(0, 280, W, 1200);
 
   applyFilmGrainToCanvas(ctx, W, H, 22);
+  drawGlobalStardustOnCanvas(ctx, W, H);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -530,17 +692,10 @@ async function renderSlide3Personality(
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'personality', W, H);
   applyFilmGrainToCanvas(ctx, W, H, 20);
+  drawGlobalStardustOnCanvas(ctx, W, H);
 
-  // Characteristic floating 4-point diamond stars from Slide 3
-  const starPalette = ['#8B5CF6', '#06B6D4', '#EC4899', '#FFFFFF', '#BAE6FD'];
-  for (let i = 0; i < 16; i++) {
-    const sx = (0.06 + ((i * 53 + 11) % 88) / 100) * W;
-    const sy = (0.08 + ((i * 37 + 19) % 80) / 100) * H;
-    // Skip central card footprint so stars frame the card cleanly
-    if (sx > 130 && sx < 950 && sy > 260 && sy < 1440) continue;
-    const sz = 28 + (i % 4) * 12;
-    drawFourPointStar(ctx, sx, sy, sz, starPalette[i % starPalette.length], 0.85);
-  }
+  // Slender silver 4-point prism stars around header & thermal corners
+  drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -765,6 +920,9 @@ async function renderSlide3Personality(
   ctx.stroke();
   ctx.restore();
 
+  // Foreground iridescent 4-point prism stars overlapping card borders for 3D depth
+  drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
+
   await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${member.personality.code}`);
 }
 
@@ -793,6 +951,8 @@ async function renderSlide4Projects(
   ctx.fillRect(0, 220, W, 420);
 
   applyFilmGrainToCanvas(ctx, W, H, 22);
+  drawGlobalStardustOnCanvas(ctx, W, H);
+  drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
   ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
@@ -954,6 +1114,9 @@ async function renderSlide4Projects(
     ctx.stroke();
   }
 
+  // Foreground iridescent 4-point prism stars framing projects list container
+  drawPrismSparklesCanvas(ctx, PRISM_FG_LIST_STARS, 0, 0, W, H, true, 2.4);
+
   await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · DẤU ẤN DỰ ÁN`);
 }
 
@@ -966,8 +1129,9 @@ async function renderSlide5RankCard(
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'pack', W, H);
   applyFilmGrainToCanvas(ctx, W, H, 20);
+  drawGlobalStardustOnCanvas(ctx, W, H);
 
-  // Orbiting shimmering holographic stardust particles matching Slide 5 background
+  // Orbiting shimmering holographic stardust particles + slender silver 4-point stars
   const orbitColors = ['#CFFAFE', '#06B6D4', '#8B5CF6', '#FBBF24', '#FFFFFF'];
   ctx.save();
   for (let i = 0; i < 32; i++) {
@@ -988,6 +1152,7 @@ async function renderSlide5RankCard(
     ctx.fill();
   }
   ctx.restore();
+  drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -1202,6 +1367,9 @@ async function renderSlide5RankCard(
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
+
+  // Foreground iridescent 4-point prism stars overlapping Top 50 card borders
+  drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
 
   await drawBrandFooter(ctx, '#67E8F9', `${member.name.toUpperCase()} · HẠNG #${member.rank}/50`);
 }

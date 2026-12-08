@@ -1,6 +1,7 @@
 import { MemberProfile } from '../types';
 import { UNICORN_LOGO_URL } from '../components/UnicornMark';
 import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
+import { STARDUST_PARTICLES } from '../components/StardustOverlay';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -114,6 +115,32 @@ export function applyFilmGrainToCanvas(
   }
 }
 
+export function drawGlobalStardustOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): void {
+  ctx.save();
+  for (const p of STARDUST_PARTICLES) {
+    const px = (p.x / 100) * width;
+    const py = (p.y / 100) * height;
+    const radius = p.size * 1.15;
+    const alpha = Math.min(0.88, Math.max(0.25, (p.opLow + p.opHigh) * 0.56));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    if (p.size >= 2.5) {
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = radius * 3.2;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /**
  * Renders a crisp 1080x1920 9:16 Unicorn Wrapped 2026 Recap Poster PNG Blob
  * using the live undulating ThermalShaderCanvas backdrop + balanced two-column coral-pink layout.
@@ -154,8 +181,9 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillStyle = footerScrim;
   ctx.fillRect(0, 1620, W, H - 1620);
 
-  // Subtle film grain across the backdrop layer before crisp foreground UI
+  // Subtle film grain & drifting stardust particles in front of thermal corner waves
   applyFilmGrainToCanvas(ctx, W, H, 22);
+  drawGlobalStardustOnCanvas(ctx, W, H);
 
   // 2. Crisp Circular Portrait centered in upper half
   const pSize = 560;

@@ -5,6 +5,7 @@ import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
 import { FoilPouchShader } from '../FoilPouchShader';
 import { ShaderInteraction } from '../ThermalShaderCanvas';
+import { PrismSparklesLayer } from '../PrismSparklesLayer';
 import { playCardFlip, playFoilRustle, triggerMobileHaptic, unlockAudioContext } from '../../utils/soundEffects';
 
 interface Slide5FoilPackProps {
@@ -215,6 +216,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
+      {/* Background slender silver 4-point stars */}
+      <PrismSparklesLayer layer="background" />
+
       {/* Circulating shimmering holographic stardust particles */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         {orbitParticles.map((p) => (
@@ -335,6 +339,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
                 style={{ transformStyle: 'preserve-3d' }}
               >
+              {/* Foreground large 3D prism stars overlapping Top 50 Foil Pack edges */}
+              <PrismSparklesLayer layer="foreground" variant="card" />
               {/* Top Heat-Sealed Crimped Ridge + Animated Horizontal Swipe Shimmer Line */}
               <motion.div
                 animate={
@@ -465,6 +471,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   }}
                   className="perspective-1200 relative w-[clamp(292px,44.5dvh,378px)] max-w-[94%] h-[clamp(370px,55dvh,488px)]"
                 >
+                  {/* Foreground large iridescent 4-point prism stars overlapping Top 50 card edges */}
+                  <PrismSparklesLayer layer="foreground" variant="card" />
                   <motion.div
                     role="button"
                     tabIndex={0}

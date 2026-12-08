@@ -4,6 +4,7 @@ import { MemberProfile } from '../../types';
 import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
 import { playCardFlip } from '../../utils/soundEffects';
+import { PrismSparklesLayer } from '../PrismSparklesLayer';
 
 import { ShaderInteraction } from '../ThermalShaderCanvas';
 
@@ -24,21 +25,6 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   const [flipPulse, setFlipPulse] = useState(0);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
   const cardRef = useRef<HTMLDivElement | null>(null);
-
-  // Floating 4-point diamond sparkles gliding behind the 3D card
-  const diamondSparkles = useMemo(() => {
-    const colors = ['#8B5CF6', '#06B6D4', '#EC4899', '#FFFFFF', '#BAE6FD'];
-    return Array.from({ length: 18 }, (_, i) => ({
-      id: i,
-      x: 6 + ((i * 53 + 11) % 88),
-      y: 8 + ((i * 37 + 19) % 84),
-      size: 10 + (i % 4) * 5,
-      color: colors[i % colors.length],
-      depth: 0.4 + (i % 3) * 0.45,
-      duration: 3.2 + (i % 5) * 0.7,
-      delay: (i % 6) * 0.4,
-    }));
-  }, []);
 
   // Deterministic twinkling stardust specks matching the Spotify Wrapped 2026 card surface
   const stardust = useMemo(() => {
@@ -116,48 +102,14 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
-      {/* Floating 4-point diamond sparkles reacting dynamically to tilt & flip */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        {diamondSparkles.map((sp) => (
-          <motion.svg
-            key={sp.id}
-            viewBox="0 0 24 24"
-            animate={{
-              x: tilt.ry * 1.6 * sp.depth,
-              y: [0, -10 * sp.depth, 0],
-              scale: flipPulse ? [1, 1.55, 1] : [0.75, 1.15, 0.75],
-              opacity: [0.35, 0.95, 0.35],
-              rotate: isFlipped ? 45 : 0,
-            }}
-            transition={{
-              x: { type: 'spring', stiffness: 120, damping: 18 },
-              rotate: { type: 'spring', stiffness: 140, damping: 16 },
-              y: { duration: sp.duration, repeat: Infinity, delay: sp.delay, ease: 'easeInOut' },
-              scale: { duration: sp.duration * 0.85, repeat: Infinity, delay: sp.delay, ease: 'easeInOut' },
-              opacity: { duration: sp.duration * 0.85, repeat: Infinity, delay: sp.delay, ease: 'easeInOut' },
-            }}
-            className="absolute"
-            style={{
-              left: `${sp.x}%`,
-              top: `${sp.y}%`,
-              width: `${sp.size}px`,
-              height: `${sp.size}px`,
-              filter: `drop-shadow(0 0 8px ${sp.color})`,
-            }}
-          >
-            <path
-              d="M12 0 L14.4 9.6 L24 12 L14.4 14.4 L12 24 L9.6 14.4 L0 12 L9.6 9.6 Z"
-              fill={sp.color}
-            />
-          </motion.svg>
-        ))}
-      </div>
+      {/* Background slender silver 4-point stars around heading & thermal corners */}
+      <PrismSparklesLayer layer="background" />
       {/* Header kicker */}
       <motion.p
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="mb-2.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
+        className="relative z-10 mb-2.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
       >
         Thẻ tính cách 2026 của bạn
       </motion.p>
@@ -169,6 +121,8 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         onPointerLeave={handlePointerLeave}
         className="perspective-1200 relative z-10 w-[clamp(296px,45dvh,380px)] max-w-[94%] h-[clamp(376px,56dvh,492px)]"
       >
+        {/* Foreground large iridescent 4-point prism stars overlapping card borders for 3D depth */}
+        <PrismSparklesLayer layer="foreground" variant="card" />
         <motion.div
           role="button"
           tabIndex={0}
