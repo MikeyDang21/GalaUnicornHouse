@@ -72,10 +72,11 @@ export const PrismSparklesLayer: React.FC<PrismSparklesLayerProps> = ({
       : PRISM_FG_CARD_STARS
     : PRISM_BG_STARS;
 
-  const rainbowShellGradId = `sparkle-rainbow-shell-${uid}`;
-  const metallicCoreGradId = `sparkle-metal-core-${uid}`;
-  const centerHubGradId = `sparkle-center-hub-${uid}`;
-  const crispGlowFilterId = `sparkle-crisp-glow-${uid}`;
+  const rainbowOuterGradId = `sparkle-rainbow-outer-${uid}`;
+  const rainbowInnerGradId = `sparkle-rainbow-inner-${uid}`;
+  const whiteGlossBaseGradId = `sparkle-white-gloss-${uid}`;
+  const whiteGlossSheenGradId = `sparkle-white-sheen-${uid}`;
+  const innerCoreClipId = `sparkle-inner-core-clip-${uid}`;
 
   return (
     <div
@@ -85,43 +86,53 @@ export const PrismSparklesLayer: React.FC<PrismSparklesLayerProps> = ({
       } ${className}`}
       style={isForeground ? { transform: 'translateZ(28px)' } : undefined}
     >
-      {/* Thick Solid 5-Color Spotify Rainbow Rim + 3D Silver-Ice Metallic Core */}
+      {/* Thick Multi-Band Rainbow Borders + Seamless Ultra-Glossy White Flat Core */}
       <svg width="0" height="0" className="absolute" focusable="false">
         <defs>
-          {/* Minimal crisp Gaussian halo so outer edges stay razor-sharp without haze */}
-          <filter id={crispGlowFilterId} x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="1.6" />
-          </filter>
-
-          {/* Thick Solid 5-Color Spotify Holographic Rainbow Border:
-              Deep Blue (#1D4ED8) -> Cyan (#06B6D4) -> Bright Lime (#D9F99D) -> Coral (#FB7185) -> Electric Purple (#9333EA) */}
-          <linearGradient id={rainbowShellGradId} x1="10%" y1="6%" x2="90%" y2="94%">
+          {/* Outer Thick Rainbow Rim */}
+          <linearGradient id={rainbowOuterGradId} x1="6%" y1="4%" x2="94%" y2="96%">
             <stop offset="0%" stopColor="#1D4ED8" />
-            <stop offset="25%" stopColor="#06B6D4" />
+            <stop offset="24%" stopColor="#00E5FF" />
             <stop offset="50%" stopColor="#D9F99D" />
             <stop offset="76%" stopColor="#FB7185" />
             <stop offset="100%" stopColor="#9333EA" />
           </linearGradient>
 
-          {/* 3D Sculpted Silver-Ice Blue Core (#FFFFFF -> #BAE6FD -> #60A5FA) */}
-          <linearGradient id={metallicCoreGradId} x1="18%" y1="10%" x2="82%" y2="90%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="48%" stopColor="#BAE6FD" />
-            <stop offset="100%" stopColor="#60A5FA" />
+          {/* Second Inner Thick Rainbow Rim (phase-shifted prism band for rich layered border) */}
+          <linearGradient id={rainbowInnerGradId} x1="94%" y1="6%" x2="6%" y2="94%">
+            <stop offset="0%" stopColor="#9333EA" />
+            <stop offset="25%" stopColor="#FB7185" />
+            <stop offset="50%" stopColor="#FDE047" />
+            <stop offset="75%" stopColor="#06B6D4" />
+            <stop offset="100%" stopColor="#1D4ED8" />
           </linearGradient>
 
-          {/* Bright White Center Ridge Glow */}
-          <radialGradient id={centerHubGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="55%" stopColor="#BAE6FD" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#60A5FA" stopOpacity="0" />
-          </radialGradient>
+          {/* Gleaming Glossy White 3D Base Gradient (luminous white center + subtle cool pearl-ice lower bevel) */}
+          <linearGradient id={whiteGlossBaseGradId} x1="16%" y1="10%" x2="88%" y2="90%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="52%" stopColor="#FFFFFF" />
+            <stop offset="76%" stopColor="#EEF5FF" />
+            <stop offset="92%" stopColor="#D4E4FA" />
+            <stop offset="100%" stopColor="#AECBFA" />
+          </linearGradient>
+
+          {/* Soft Feathered Liquid-Gloss Sheen (smooth specular sheen across upper white surface) */}
+          <linearGradient id={whiteGlossSheenGradId} x1="10%" y1="5%" x2="85%" y2="85%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.72" />
+            <stop offset="72%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+
+          <clipPath id={innerCoreClipId}>
+            <path d={PRISM_STAR_SVG_PATH} />
+          </clipPath>
         </defs>
       </svg>
 
       {stars.map((star) => {
-        const boxW = Math.round(star.width * 1.36);
-        const boxH = Math.round(star.width * 2.32);
+        const boxW = Math.round(star.width * 1.44);
+        const boxH = Math.round(star.width * 2.42);
 
         return (
           <div
@@ -144,62 +155,87 @@ export const PrismSparklesLayer: React.FC<PrismSparklesLayerProps> = ({
               } as React.CSSProperties
             }
           >
-            <svg viewBox="-18 -26 136 232" className="h-full w-full overflow-visible">
-              {/* Subtle tight crisp outer prism rim glow (stdDeviation=1.6, zero blurriness) */}
+            <svg viewBox="-22 -30 144 240" className="h-full w-full overflow-visible">
+              {/* Layer 1: Thick Outer Rainbow Border */}
               <path
                 d={PRISM_STAR_SVG_PATH}
-                fill={`url(#${rainbowShellGradId})`}
-                filter={`url(#${crispGlowFilterId})`}
-                opacity={isForeground ? '0.45' : '0.32'}
-              />
-
-              {/* Layer 1: Thick Solid 5-Color Rainbow Holographic Shell (razor-sharp outer border) */}
-              <path
-                d={PRISM_STAR_SVG_PATH}
-                fill={`url(#${rainbowShellGradId})`}
-                stroke={`url(#${rainbowShellGradId})`}
-                strokeWidth={isForeground ? '2.8' : '2.0'}
+                fill={`url(#${rainbowOuterGradId})`}
+                stroke={`url(#${rainbowOuterGradId})`}
+                strokeWidth={isForeground ? '4.4' : '3.1'}
                 strokeLinejoin="miter"
-                strokeMiterlimit="8"
+                strokeMiterlimit="10"
+              />
+              {/* Glossy outer top-left catchlight */}
+              <path
+                d="M50 0 C48.8 68, 44 87, 0 90"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth={isForeground ? '1.25' : '0.9'}
+                strokeOpacity="0.88"
+                strokeLinecap="round"
               />
 
-              {/* Layer 2: Molded 3D Metallic Silver-Ice Core (#FFFFFF -> #BAE6FD -> #60A5FA) inside thick rainbow rim */}
-              <g transform="translate(50 90) scale(0.79) translate(-50 -90)">
+              {/* Layer 2: Tight Second Thick Rainbow Border */}
+              <g transform="translate(50 90) scale(0.9) translate(-50 -90)">
                 <path
                   d={PRISM_STAR_SVG_PATH}
-                  fill={`url(#${metallicCoreGradId})`}
-                  stroke="rgba(255, 255, 255, 0.72)"
-                  strokeWidth="0.9"
+                  fill={`url(#${rainbowInnerGradId})`}
+                  stroke={`url(#${rainbowInnerGradId})`}
+                  strokeWidth={isForeground ? '2.6' : '1.9'}
+                  strokeLinejoin="miter"
+                  strokeMiterlimit="10"
+                />
+              </g>
+
+              {/* Layer 3: Prominent Gleaming Glossy White 3D Core (màu trắng nhưng bóng) */}
+              <g transform="translate(50 90) scale(0.81) translate(-50 -90)">
+                <path
+                  d={PRISM_STAR_SVG_PATH}
+                  fill={`url(#${whiteGlossBaseGradId})`}
+                  stroke="#FFFFFF"
+                  strokeWidth="1.2"
+                  strokeOpacity="0.95"
                   strokeLinejoin="miter"
                   strokeMiterlimit="8"
                 />
 
-                {/* Crisp 3D cast facets inside metallic core */}
-                <path
-                  d="M50 0 L50 90 L0 90 C44 87, 48.8 68, 50 0 Z"
-                  fill="#FFFFFF"
-                  opacity="0.58"
-                />
-                <path
-                  d="M50 90 L100 90 C56 93, 51.2 112, 50 180 Z"
-                  fill="#1D4ED8"
-                  opacity="0.34"
-                />
-                <path
-                  d="M50 0 C51.2 68, 56 87, 100 90 L50 90 Z"
-                  fill="#60A5FA"
-                  opacity="0.28"
-                />
+                {/* Soft 3D Puff Contour & Feathered Glossy Sheen inside star perimeter */}
+                <g clipPath={`url(#${innerCoreClipId})`}>
+                  {/* Subtle cool silver-ice edge bevel so center puffs up bright white smoothly */}
+                  <path
+                    d={PRISM_STAR_SVG_PATH}
+                    fill="none"
+                    stroke="#A5C4F3"
+                    strokeWidth="5.2"
+                    strokeOpacity="0.34"
+                    strokeLinejoin="miter"
+                    strokeMiterlimit="8"
+                  />
+                  {/* Smooth feathered diagonal specular sheen */}
+                  <rect
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="180"
+                    fill={`url(#${whiteGlossSheenGradId})`}
+                  />
+                </g>
 
-                {/* Crisp specular ridge spines + bright center core */}
+                {/* Crisp glossy top-left specular edge + gentle lower-right ice rim */}
                 <path
-                  d="M50 8 L50 172 M8 90 L92 90"
+                  d="M50 1 C48.8 68, 44 87, 1 90"
+                  fill="none"
                   stroke="#FFFFFF"
                   strokeWidth="1.5"
-                  strokeOpacity="0.94"
-                  strokeLinecap="round"
+                  strokeOpacity="0.98"
                 />
-                <ellipse cx="50" cy="90" rx="9" ry="15" fill={`url(#${centerHubGradId})`} />
+                <path
+                  d="M99 90 C56 93, 51.2 112, 50 179"
+                  fill="none"
+                  stroke="#93C5FD"
+                  strokeWidth="1.1"
+                  strokeOpacity="0.55"
+                />
               </g>
             </svg>
           </div>

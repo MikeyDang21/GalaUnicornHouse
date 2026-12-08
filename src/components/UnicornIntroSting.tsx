@@ -52,6 +52,11 @@ const MOMENT_GALLERY_PHOTOS: MomentPhotoItem[] = [
   { order: 16, src: '/assets/aistudio/16_40305ccc.jpg' },
   { order: 17, src: '/assets/aistudio/17_3ad64fbe.jpg' },
   { order: 18, src: '/assets/aistudio/18jpg_e131e9aa.jpg' },
+  { order: 19, src: '/assets/aistudio/18_b5d2d613.jpeg' },
+  { order: 20, src: '/assets/aistudio/19_dfb98812.jpg' },
+  { order: 21, src: '/assets/aistudio/20_e9c349e3.jpg' },
+  { order: 22, src: '/assets/aistudio/21_7a1ec4e7.jpg' },
+  { order: 23, src: '/assets/aistudio/22_96c51510.jpg' },
 ];
 
 interface StardustParticle {
@@ -1000,7 +1005,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                               className="font-condensed-wrapped tabular-nums text-[19px] leading-none tracking-[-0.02em]"
                               style={{ fontWeight: 900 }}
                             >
-                              17 ẢNH
+                              {MOMENT_GALLERY_PHOTOS.length} ẢNH
                             </span>
                           </div>
                         </div>

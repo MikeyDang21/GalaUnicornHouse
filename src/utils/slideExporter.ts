@@ -150,95 +150,119 @@ function drawPrismFourPointStar(
     ctx.rotate((rotateDeg * Math.PI) / 180);
   }
 
-  // Thick Solid 5-Color Spotify Holographic Rainbow Border:
-  // #1D4ED8 -> #06B6D4 -> #D9F99D -> #FB7185 -> #9333EA
-  const rainbowShell = ctx.createLinearGradient(-hw * 0.8, -hh * 0.88, hw * 0.8, hh * 0.88);
-  rainbowShell.addColorStop(0, '#1D4ED8');
-  rainbowShell.addColorStop(0.25, '#06B6D4');
-  rainbowShell.addColorStop(0.5, '#D9F99D');
-  rainbowShell.addColorStop(0.76, '#FB7185');
-  rainbowShell.addColorStop(1, '#9333EA');
+  // Saturated 5-Color Outer Rainbow Border
+  const rainbowOuter = ctx.createLinearGradient(-hw * 0.88, -hh * 0.92, hw * 0.88, hh * 0.92);
+  rainbowOuter.addColorStop(0, '#1D4ED8');
+  rainbowOuter.addColorStop(0.24, '#00E5FF');
+  rainbowOuter.addColorStop(0.5, '#D9F99D');
+  rainbowOuter.addColorStop(0.76, '#FB7185');
+  rainbowOuter.addColorStop(1, '#9333EA');
 
-  // Layer 1: Crisp Outer Rainbow Shell (tight low-blur shadow so edges stay razor-sharp)
+  // Layer 1: Thick Outer Rainbow Border
   ctx.save();
   traceSlenderFourPointStar(ctx, hw, hh);
-  ctx.shadowColor = iridescent ? 'rgba(6, 182, 212, 0.45)' : 'rgba(6, 182, 212, 0.34)';
-  ctx.shadowBlur = Math.max(4, starWidth * 0.14);
-  ctx.fillStyle = rainbowShell;
+  ctx.fillStyle = rainbowOuter;
   ctx.fill();
-  ctx.strokeStyle = rainbowShell;
-  ctx.lineWidth = Math.max(2.4, starWidth * (iridescent ? 0.062 : 0.052));
+  ctx.strokeStyle = rainbowOuter;
+  ctx.lineWidth = Math.max(3.2, starWidth * (iridescent ? 0.088 : 0.068));
   ctx.lineJoin = 'miter';
-  ctx.miterLimit = 8;
+  ctx.miterLimit = 10;
   ctx.stroke();
   ctx.restore();
 
-  // Layer 2: Molded 3D Metallic Silver-Ice Core (#FFFFFF -> #BAE6FD -> #60A5FA)
-  const ihw = hw * 0.79;
-  const ihh = hh * 0.79;
+  // Razor-thin glossy catchlight along top-left outer rainbow edge
+  const cNearX = hw * 0.024;
+  const cFarX = hw * 0.12;
+  const cNearY = hh * 0.033;
+  const cFarY = hh * 0.244;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, -hh);
+  ctx.bezierCurveTo(-cNearX, -cFarY, -cFarX, -cNearY, -hw, 0);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = Math.max(1.0, starWidth * 0.024);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+
+  // Layer 2: Tight Second Thick Rainbow Border
+  const r2hw = hw * 0.9;
+  const r2hh = hh * 0.9;
+  const rainbowInner = ctx.createLinearGradient(r2hw * 0.88, -r2hh * 0.88, -r2hw * 0.88, r2hh * 0.88);
+  rainbowInner.addColorStop(0, '#9333EA');
+  rainbowInner.addColorStop(0.25, '#FB7185');
+  rainbowInner.addColorStop(0.5, '#FDE047');
+  rainbowInner.addColorStop(0.75, '#06B6D4');
+  rainbowInner.addColorStop(1, '#1D4ED8');
+
+  ctx.save();
+  traceSlenderFourPointStar(ctx, r2hw, r2hh);
+  ctx.fillStyle = rainbowInner;
+  ctx.fill();
+  ctx.strokeStyle = rainbowInner;
+  ctx.lineWidth = Math.max(2.0, starWidth * (iridescent ? 0.052 : 0.04));
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 10;
+  ctx.stroke();
+  ctx.restore();
+
+  // Layer 3: Prominent Gleaming Glossy White 3D Core (màu trắng nhưng bóng)
+  const ihw = hw * 0.81;
+  const ihh = hh * 0.81;
   const icNearX = ihw * 0.024;
   const icFarX = ihw * 0.12;
   const icNearY = ihh * 0.033;
   const icFarY = ihh * 0.244;
 
   traceSlenderFourPointStar(ctx, ihw, ihh);
-  const metalCore = ctx.createLinearGradient(-ihw * 0.64, -ihh * 0.8, ihw * 0.64, ihh * 0.8);
-  metalCore.addColorStop(0, '#FFFFFF');
-  metalCore.addColorStop(0.48, '#BAE6FD');
-  metalCore.addColorStop(1, '#60A5FA');
-  ctx.fillStyle = metalCore;
+  const puffBase = ctx.createLinearGradient(-ihw * 0.68, -ihh * 0.8, ihw * 0.76, ihh * 0.8);
+  puffBase.addColorStop(0, '#FFFFFF');
+  puffBase.addColorStop(0.52, '#FFFFFF');
+  puffBase.addColorStop(0.76, '#EEF5FF');
+  puffBase.addColorStop(0.92, '#D4E4FA');
+  puffBase.addColorStop(1, '#AECBFA');
+  ctx.fillStyle = puffBase;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-  ctx.lineWidth = Math.max(1.0, starWidth * 0.02);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = Math.max(1.0, starWidth * 0.024);
   ctx.lineJoin = 'miter';
   ctx.miterLimit = 8;
   ctx.stroke();
 
-  // Crisp 3D cast facets inside metallic core
-  ctx.beginPath();
-  ctx.moveTo(0, -ihh);
-  ctx.lineTo(0, 0);
-  ctx.lineTo(-ihw, 0);
-  ctx.bezierCurveTo(-icFarX, -icNearY, -icNearX, -icFarY, 0, -ihh);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-  ctx.fill();
+  // Soft 3D Puff Contour & Feathered Glossy Sheen inside star perimeter
+  ctx.save();
+  traceSlenderFourPointStar(ctx, ihw, ihh);
+  ctx.clip();
 
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(ihw, 0);
-  ctx.bezierCurveTo(icFarX, icNearY, icNearX, icFarY, 0, ihh);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(29, 78, 216, 0.34)';
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(0, -ihh);
-  ctx.bezierCurveTo(icNearX, -icFarY, icFarX, -icNearY, ihw, 0);
-  ctx.lineTo(0, 0);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(96, 165, 250, 0.28)';
-  ctx.fill();
-
-  // Crisp specular ridge spines + bright center core
-  ctx.beginPath();
-  ctx.moveTo(0, -ihh * 0.91);
-  ctx.lineTo(0, ihh * 0.91);
-  ctx.moveTo(-ihw * 0.84, 0);
-  ctx.lineTo(ihw * 0.84, 0);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.lineWidth = Math.max(1.2, starWidth * 0.025);
-  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(165, 196, 243, 0.34)';
+  ctx.lineWidth = Math.max(2.8, starWidth * 0.085);
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 8;
   ctx.stroke();
 
-  const hubGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, ihw * 0.3);
-  hubGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  hubGrad.addColorStop(0.55, 'rgba(186, 230, 253, 0.65)');
-  hubGrad.addColorStop(1, 'rgba(96, 165, 250, 0)');
-  ctx.fillStyle = hubGrad;
+  const glossSheen = ctx.createLinearGradient(-ihw * 0.8, -ihh * 0.9, ihw * 0.7, ihh * 0.7);
+  glossSheen.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  glossSheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.72)');
+  glossSheen.addColorStop(0.72, 'rgba(255, 255, 255, 0)');
+  glossSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = glossSheen;
+  ctx.fillRect(-ihw, -ihh, ihw * 2, ihh * 2);
+  ctx.restore();
+
+  // Crisp glossy top-left specular edge + gentle lower-right ice rim
   ctx.beginPath();
-  ctx.ellipse(0, 0, ihw * 0.18, ihh * 0.16, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(0, -ihh * 0.99);
+  ctx.bezierCurveTo(-icNearX, -icFarY, -icFarX, -icNearY, -ihw * 0.99, 0);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.98)';
+  ctx.lineWidth = Math.max(1.2, starWidth * 0.028);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(ihw * 0.99, 0);
+  ctx.bezierCurveTo(icFarX, icNearY, icNearX, icFarY, 0, ihh * 0.99);
+  ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+  ctx.lineWidth = Math.max(0.9, starWidth * 0.02);
+  ctx.stroke();
 
   ctx.restore();
 }
