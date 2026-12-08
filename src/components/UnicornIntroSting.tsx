@@ -205,13 +205,13 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
     };
   }, []);
 
-  // Phase 1: Logo grows slowly and dissolves very gently over ~4.6 seconds, then reveals seatbelt screen
+  // Phase 1: Logo blooms crisply and dissolves over ~1.85s, then immediately reveals seatbelt screen
   useEffect(() => {
     if (step !== 'logo') return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const durationMs = prefersReduced ? 400 : 4600;
+    const durationMs = prefersReduced ? 250 : 1850;
     const timer = window.setTimeout(() => {
       setStep('seatbelt');
     }, durationMs);
@@ -355,12 +355,19 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (step === 'logo' || !touchStartRef.current) return;
+    if (!touchStartRef.current) return;
     const t = e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - touchStartRef.current.x;
     const dy = touchStartRef.current.y - t.clientY; // positive = swipe up
     touchStartRef.current = null;
+
+    if (step === 'logo') {
+      if (Math.abs(dy) > 22 || Math.abs(dx) > 22) {
+        goForwardStep();
+      }
+      return;
+    }
 
     if (
       step === 'momentPack' &&
@@ -385,10 +392,17 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (step === 'logo' || e.pointerType === 'touch' || !pointerStartRef.current) return;
+    if (e.pointerType === 'touch' || !pointerStartRef.current) return;
     const dx = e.clientX - pointerStartRef.current.x;
     const dy = pointerStartRef.current.y - e.clientY;
     pointerStartRef.current = null;
+
+    if (step === 'logo') {
+      if (Math.abs(dy) > 24) {
+        goForwardStep();
+      }
+      return;
+    }
 
     if (
       step === 'momentPack' &&
@@ -408,11 +422,14 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (step === 'logo') return;
     if (Math.abs(e.deltaY) <= 18 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
     const now = performance.now();
     if (now - wheelLockRef.current < 480) return;
     wheelLockRef.current = now;
+    if (step === 'logo') {
+      if (e.deltaY > 0) goForwardStep();
+      return;
+    }
     if (e.deltaY > 0) goForwardStep();
     else goBackwardStep();
   };
@@ -550,34 +567,34 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
       }}
       className="fixed inset-0 z-40 flex h-[100dvh] w-full items-center justify-center overflow-hidden overscroll-none touch-none select-none"
     >
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {step === 'logo' && (
           <motion.div
             key="intro-logo-sting"
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 1, 0] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 4.6, times: [0, 0.1, 0.84, 1], ease: 'easeInOut' }}
-            className="fixed inset-0 flex items-center justify-center bg-[#141414]/62 backdrop-blur-sm cursor-pointer"
+            animate={{ opacity: [0, 1, 1, 0.15] }}
+            exit={{ opacity: 0, transition: { duration: 0.18, ease: 'easeOut' } }}
+            transition={{ duration: 1.85, times: [0, 0.14, 0.78, 1], ease: 'easeInOut' }}
+            className="fixed inset-0 flex items-center justify-center bg-[#141414]/58 cursor-pointer"
           >
-            {/* Layer 1: Organic Iridescent Nebula Cloud dissolving outward like ink in water */}
+            {/* Layer 1: Organic Iridescent Nebula Cloud dissolving outward */}
             <motion.div
               aria-hidden="true"
-              initial={{ scale: 0.4, opacity: 0, rotate: 0 }}
+              initial={{ scale: 0.45, opacity: 0, rotate: 0 }}
               animate={{
-                scale: [0.4, 0.94, 1.28, 1.5],
-                opacity: [0, 0.85, 0.58, 0],
-                rotate: [0, 10, 19, 25],
+                scale: [0.45, 0.96, 1.3],
+                opacity: [0, 0.85, 0.15],
+                rotate: [0, 12, 22],
               }}
               transition={{
-                duration: 4.5,
-                times: [0, 0.25, 0.65, 1],
+                duration: 1.85,
+                times: [0, 0.35, 1],
                 ease: 'easeInOut',
               }}
               className="pointer-events-none absolute h-72 w-72 sm:h-80 sm:w-80"
               style={{
                 borderRadius: '44% 56% 51% 49% / 49% 43% 57% 51%',
-                filter: 'blur(36px)',
+                filter: 'blur(28px)',
                 mixBlendMode: 'screen',
                 background: [
                   'radial-gradient(circle at 28% 34%, rgba(168,85,247,0.92) 0%, transparent 56%)',
@@ -591,21 +608,21 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
             {/* Layer 2: Soft secondary watercolor aurora mist veil */}
             <motion.div
               aria-hidden="true"
-              initial={{ scale: 0.4, opacity: 0, rotate: -6 }}
+              initial={{ scale: 0.45, opacity: 0, rotate: -6 }}
               animate={{
-                scale: [0.4, 0.98, 1.32, 1.5],
-                opacity: [0, 0.62, 0.42, 0],
-                rotate: [-6, 8, 18, 25],
+                scale: [0.45, 1.0, 1.34],
+                opacity: [0, 0.62, 0.1],
+                rotate: [-6, 10, 22],
               }}
               transition={{
-                duration: 4.5,
-                times: [0, 0.28, 0.68, 1],
+                duration: 1.85,
+                times: [0, 0.38, 1],
                 ease: 'easeInOut',
               }}
               className="pointer-events-none absolute h-80 w-80 sm:h-[22rem] sm:w-[22rem]"
               style={{
                 borderRadius: '52% 48% 44% 56% / 46% 54% 48% 52%',
-                filter: 'blur(36px)',
+                filter: 'blur(28px)',
                 mixBlendMode: 'screen',
                 background:
                   'conic-gradient(from 32deg at 50% 50%, rgba(168,85,247,0.68), rgba(236,72,153,0.68), rgba(6,182,212,0.68), rgba(217,249,157,0.45), rgba(168,85,247,0.68))',
@@ -626,8 +643,8 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                     rotate: p.isStar ? [0, p.rotateTo] : 0,
                   }}
                   transition={{
-                    duration: p.duration + 1.05,
-                    delay: p.delay,
+                    duration: Math.min(1.85, p.duration * 0.65),
+                    delay: p.delay * 0.4,
                     times: [0, 0.28, 0.68, 1],
                     ease: 'easeOut',
                   }}
@@ -662,17 +679,16 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               ))}
             </div>
 
-            {/* Official Unicorn Logo: calm growth and long gentle fade-out over ~4.5s */}
+            {/* Official Unicorn Logo: GPU-accelerated scale & opacity sting (fast mobile-safe) */}
             <motion.div
-              initial={{ scale: 0.56, opacity: 0 }}
+              initial={{ scale: 0.6, opacity: 0 }}
               animate={{
-                scale: [0.56, 0.88, 1.1, 1.26, 1.38],
-                opacity: [0, 1, 1, 0.52, 0],
-                filter: ['blur(2px)', 'blur(0px)', 'blur(0px)', 'blur(2px)', 'blur(8px)'],
+                scale: [0.6, 0.96, 1.12, 1.24],
+                opacity: [0, 1, 1, 0.15],
               }}
               transition={{
-                duration: 4.5,
-                times: [0, 0.2, 0.52, 0.78, 1],
+                duration: 1.85,
+                times: [0, 0.22, 0.72, 1],
                 ease: 'easeInOut',
               }}
               className="relative flex items-center justify-center"
@@ -685,109 +701,42 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
         {step === 'seatbelt' && (
           <motion.div
             key="intro-seatbelt-prompt"
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -24 }}
-            transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex h-[100dvh] w-full flex-col items-center justify-center px-6 md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]"
+            exit={{ opacity: 0, y: -18, transition: { duration: 0.18, ease: 'easeOut' } }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 flex flex-col items-center justify-center px-6"
           >
-            {renderTopBar()}
+            <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]">
+              {renderTopBar()}
 
-            {/* Pure Centered Chunky Lavender Headline matching reference */}
-            <motion.h1
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="font-display-wrapped glow-lavender max-w-[330px] text-center text-[clamp(28px,4.4dvh,36px)] leading-[1.18] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
-            >
-              Thắt dây an toàn nào,{' '}
-              <span
-                className="text-[#FF79C6]"
-                style={{ textShadow: '0 0 22px rgba(244, 114, 182, 0.55)' }}
+              {/* Pure Centered Chunky Lavender Headline matching reference */}
+              <motion.h1
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                className="font-display-wrapped glow-lavender max-w-[330px] text-center text-[clamp(28px,4.4dvh,36px)] leading-[1.18] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
               >
-                {member.name}
-              </span>
-            </motion.h1>
-
-            {/* Minimal Bottom Swipe-Up Cue */}
-            <motion.button
-              type="button"
-              onClick={goForwardStep}
-              animate={{ y: [0, -5, 0] }}
-              transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-              style={{
-                bottom: 'max(18px, calc(env(safe-area-inset-bottom) + 12px))',
-              }}
-              aria-label="Lướt lên để tiếp tục"
-              className="absolute flex flex-col items-center gap-0.5 px-4 py-1 text-white/90 hover:text-white cursor-pointer focus:outline-none"
-            >
-              <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
-              <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
-                Lướt lên
-              </span>
-            </motion.button>
-          </motion.div>
-        )}
-
-        {step === 'momentPrompt' && (
-          <motion.div
-            key="intro-moment-prompt"
-            initial={{ opacity: 0, y: 22 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -24 }}
-            transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex h-[100dvh] w-full flex-col items-center justify-center px-6 md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]"
-          >
-            {renderTopBar()}
-
-            {/* Pure Centered Chunky Lavender Narrative Prompt before the Moment Foil Pack */}
-            <motion.h1
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="font-display-wrapped glow-lavender max-w-[340px] text-center text-[clamp(22px,3.4dvh,29px)] leading-[1.28] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
-            >
-              Trước khi mô tả về bạn, hãy cùng nhau xem lại khoảnh khắc từ lúc tham gia{' '}
-              <span
-                className="text-[#FF79C6]"
-                style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.5)' }}
-              >
-                Nhà Unicorn
-              </span>{' '}
-              năm 2026 nhé
-            </motion.h1>
-
-            {/* Bottom Swipe Navigation Cues */}
-            <div
-              onClick={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-              onTouchEnd={(e) => e.stopPropagation()}
-              style={{
-                bottom: 'max(18px, calc(env(safe-area-inset-bottom) + 12px))',
-              }}
-              className="absolute flex items-center justify-center gap-5"
-            >
-              <motion.button
-                type="button"
-                onClick={goBackwardStep}
-                animate={{ y: [0, 4, 0] }}
-                transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-                aria-label="Vuốt xuống để xem lại"
-                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
-              >
-                <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
-                <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
-                  Vuốt xuống
+                Thắt dây an toàn nào,{' '}
+                <span
+                  className="text-[#FF79C6]"
+                  style={{ textShadow: '0 0 22px rgba(244, 114, 182, 0.55)' }}
+                >
+                  {member.name}
                 </span>
-              </motion.button>
+              </motion.h1>
 
+              {/* Minimal Bottom Swipe-Up Cue */}
               <motion.button
                 type="button"
                 onClick={goForwardStep}
                 animate={{ y: [0, -5, 0] }}
                 transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
-                aria-label="Lướt lên để mở bao thẻ khoảnh khắc"
-                className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/95 hover:text-white cursor-pointer focus:outline-none"
+                style={{
+                  bottom: 'max(18px, calc(env(safe-area-inset-bottom) + 12px))',
+                }}
+                aria-label="Lướt lên để tiếp tục"
+                className="absolute flex flex-col items-center gap-0.5 px-4 py-1 text-white/90 hover:text-white cursor-pointer focus:outline-none"
               >
                 <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                 <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
@@ -798,16 +747,88 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
           </motion.div>
         )}
 
+        {step === 'momentPrompt' && (
+          <motion.div
+            key="intro-moment-prompt"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -18, transition: { duration: 0.18, ease: 'easeOut' } }}
+            transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 flex flex-col items-center justify-center px-6"
+          >
+            <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]">
+              {renderTopBar()}
+
+              {/* Pure Centered Chunky Lavender Narrative Prompt before the Moment Foil Pack */}
+              <motion.h1
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+                className="font-display-wrapped glow-lavender max-w-[340px] text-center text-[clamp(22px,3.4dvh,29px)] leading-[1.28] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
+              >
+                Trước khi mô tả về bạn, hãy cùng nhau xem lại khoảnh khắc từ lúc tham gia{' '}
+                <span
+                  className="text-[#FF79C6]"
+                  style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.5)' }}
+                >
+                  Nhà Unicorn
+                </span>{' '}
+                năm 2026 nhé
+              </motion.h1>
+
+              {/* Bottom Swipe Navigation Cues */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                style={{
+                  bottom: 'max(18px, calc(env(safe-area-inset-bottom) + 12px))',
+                }}
+                className="absolute flex items-center justify-center gap-5"
+              >
+                <motion.button
+                  type="button"
+                  onClick={goBackwardStep}
+                  animate={{ y: [0, 4, 0] }}
+                  transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
+                  aria-label="Vuốt xuống để xem lại"
+                  className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/80 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                >
+                  <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                  <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                    Vuốt xuống
+                  </span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  onClick={goForwardStep}
+                  animate={{ y: [0, -5, 0] }}
+                  transition={{ duration: 1.75, repeat: Infinity, ease: 'easeInOut' }}
+                  aria-label="Lướt lên để mở bao thẻ khoảnh khắc"
+                  className="flex flex-col items-center gap-0.5 px-2 py-1 text-white/95 hover:text-white cursor-pointer focus:outline-none"
+                >
+                  <ArrowUp className="h-4 w-4 stroke-[2.5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                  <span className="text-[11px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                    Lướt lên
+                  </span>
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {step === 'momentPack' && (
           <motion.div
             key="intro-moment-pack"
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: -24 }}
-            transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex h-[100dvh] w-full flex-col items-center justify-center px-3 md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]"
+            exit={{ opacity: 0, scale: 0.94, y: -18, transition: { duration: 0.18, ease: 'easeOut' } }}
+            transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 flex flex-col items-center justify-center px-3"
           >
-            {renderTopBar()}
+            <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center md:h-[min(94dvh,850px)] md:w-auto md:aspect-[9/16]">
+              {renderTopBar()}
 
             {/* Background slender silver 4-point stars */}
             <PrismSparklesLayer layer="background" />
@@ -1330,6 +1351,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                   Lướt lên
                 </span>
               </motion.button>
+            </div>
             </div>
           </motion.div>
         )}

@@ -88,30 +88,99 @@ export function applyFilmGrainToCanvas(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  alpha = 24
+  alpha = 22
 ): void {
+  const tileSize = 256;
+  const scaleFactor = Math.max(1.8, width / 520);
+
+  // 1. High-contrast monochrome CRT static / analog TV snow tile
   const grainCanvas = document.createElement('canvas');
-  grainCanvas.width = 256;
-  grainCanvas.height = 256;
+  grainCanvas.width = tileSize;
+  grainCanvas.height = tileSize;
   const gctx = grainCanvas.getContext('2d');
   if (!gctx) return;
 
-  const imgData = gctx.createImageData(256, 256);
+  const imgData = gctx.createImageData(tileSize, tileSize);
+  const overlayAlpha = Math.min(72, Math.max(44, Math.round(alpha * 2.25)));
   for (let i = 0; i < imgData.data.length; i += 4) {
-    const n = (Math.random() + Math.random()) * 0.5 * 255;
+    const base = Math.random();
+    const n =
+      base > 0.72
+        ? 222 + Math.random() * 33
+        : base < 0.28
+          ? Math.random() * 42
+          : 102 + Math.random() * 52;
     imgData.data[i] = n;
     imgData.data[i + 1] = n;
     imgData.data[i + 2] = n;
-    imgData.data[i + 3] = alpha;
+    imgData.data[i + 3] = overlayAlpha;
   }
   gctx.putImageData(imgData, 0, 0);
-  const pattern = ctx.createPattern(grainCanvas, 'repeat');
-  if (pattern) {
+
+  // 2. Fine silver-white TV static dust specks so dark charcoal (#141414) areas also show authentic dust
+  const dustCanvas = document.createElement('canvas');
+  dustCanvas.width = tileSize;
+  dustCanvas.height = tileSize;
+  const dctx = dustCanvas.getContext('2d');
+  if (dctx) {
+    const dustData = dctx.createImageData(tileSize, tileSize);
+    for (let i = 0; i < dustData.data.length; i += 4) {
+      const r = Math.random();
+      if (r > 0.82) {
+        const lum = r > 0.965 ? 255 : 205 + Math.random() * 50;
+        const dustAlpha = r > 0.975 ? 36 : 16 + Math.random() * 14;
+        dustData.data[i] = lum;
+        dustData.data[i + 1] = lum;
+        dustData.data[i + 2] = lum;
+        dustData.data[i + 3] = dustAlpha;
+      }
+    }
+    dctx.putImageData(dustData, 0, 0);
+  }
+
+  // 3. Faint horizontal CRT scanline tile (6px cycle at 1080x1920)
+  const scanCanvas = document.createElement('canvas');
+  scanCanvas.width = 4;
+  scanCanvas.height = 6;
+  const sctx = scanCanvas.getContext('2d');
+  if (sctx) {
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.032)';
+    sctx.fillRect(0, 0, 4, 2);
+    sctx.fillStyle = 'rgba(0, 0, 0, 0.048)';
+    sctx.fillRect(0, 3, 4, 2);
+  }
+
+  const grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+  if (grainPattern) {
     ctx.save();
     ctx.globalCompositeOperation = 'overlay';
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, width, height);
+    ctx.scale(scaleFactor, scaleFactor);
+    ctx.fillStyle = grainPattern;
+    ctx.fillRect(0, 0, Math.ceil(width / scaleFactor), Math.ceil(height / scaleFactor));
     ctx.restore();
+  }
+
+  if (dctx) {
+    const dustPattern = ctx.createPattern(dustCanvas, 'repeat');
+    if (dustPattern) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.scale(scaleFactor, scaleFactor);
+      ctx.fillStyle = dustPattern;
+      ctx.fillRect(0, 0, Math.ceil(width / scaleFactor), Math.ceil(height / scaleFactor));
+      ctx.restore();
+    }
+  }
+
+  if (sctx) {
+    const scanPattern = ctx.createPattern(scanCanvas, 'repeat');
+    if (scanPattern) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = scanPattern;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
   }
 }
 
@@ -181,8 +250,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillStyle = footerScrim;
   ctx.fillRect(0, 1620, W, H - 1620);
 
-  // Subtle film grain & drifting stardust particles in front of thermal corner waves
-  applyFilmGrainToCanvas(ctx, W, H, 22);
+  // Drifting stardust particles in front of thermal corner waves
   drawGlobalStardustOnCanvas(ctx, W, H);
 
   // 2. Crisp Circular Portrait centered in upper half
@@ -439,6 +507,9 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
   ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('2026 WRAPPED', W - colLeftX, logoCy);
+
+  // Full-frame vintage TV static dust & CRT scanline overlay across entire exported poster
+  applyFilmGrainToCanvas(ctx, W, H, 22);
 
   return canvasToBlob(canvas);
 }

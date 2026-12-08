@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 
 export type ThermalVariant =
   | 'selector'
+  | 'globe'
   | 'intro'
   | 'days'
   | 'personality'
@@ -59,6 +60,7 @@ const VARIANT_INDEX: Record<ThermalVariant, number> = {
   projects: 4,
   pack: 5,
   poster: 6,
+  globe: 7,
 };
 
 const VERTEX_SHADER = `
@@ -292,8 +294,10 @@ const FRAGMENT_SHADER = `
     vec2 warpDelta = warp1 * 0.26 + warp2 * 0.11;
 
     float signTo = getCornerSign(u_toVariant);
-    float waveTo = computeCornerPotential(mPos, mRes, warpDelta, signTo, u_time, u_impulse);
-    vec3 colTo = waveTo > 0.01
+    float waveTo = u_toVariant > 6.5
+      ? 0.0
+      : computeCornerPotential(mPos, mRes, warpDelta, signTo, u_time, u_impulse);
+    vec3 colTo = (u_toVariant <= 6.5 && waveTo > 0.01)
       ? evalVariantSpectrum(u_toVariant, waveTo)
       : vec3(0.0784, 0.0784, 0.0784);
 
@@ -301,10 +305,12 @@ const FRAGMENT_SHADER = `
 
     if (u_mix < 0.999) {
       float signFrom = getCornerSign(u_fromVariant);
-      float waveFrom = (abs(signFrom - signTo) < 0.1)
-        ? waveTo
-        : computeCornerPotential(mPos, mRes, warpDelta, signFrom, u_time, u_impulse);
-      vec3 colFrom = waveFrom > 0.01
+      float waveFrom = u_fromVariant > 6.5
+        ? 0.0
+        : (abs(signFrom - signTo) < 0.1 && u_toVariant <= 6.5)
+          ? waveTo
+          : computeCornerPotential(mPos, mRes, warpDelta, signFrom, u_time, u_impulse);
+      vec3 colFrom = (u_fromVariant <= 6.5 && waveFrom > 0.01)
         ? evalVariantSpectrum(u_fromVariant, waveFrom)
         : vec3(0.0784, 0.0784, 0.0784);
       finalCol = mix(colFrom, colTo, u_mix);

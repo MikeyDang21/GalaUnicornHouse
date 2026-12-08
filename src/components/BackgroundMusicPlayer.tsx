@@ -7,12 +7,14 @@ import {
   useRef,
 } from 'react';
 import { unlockAudioContext } from '../utils/soundEffects';
+import { DEFAULT_THEME_TRACK, WrappedMusicTrack } from '../data/projectTracks';
 
-export const WRAPPED_YT_VIDEO_ID = 'xNh7ZPUcTVo';
+export const WRAPPED_YT_VIDEO_ID = DEFAULT_THEME_TRACK.videoId;
 const TARGET_YT_VOLUME = 85;
 
 export interface MusicPlayerHandle {
   playWithFadeIn: () => void;
+  loadTrack: (track: WrappedMusicTrack) => void;
   unmuteAndPlay: () => void;
   muteAndPause: () => void;
   stop: () => void;
@@ -31,6 +33,15 @@ interface YTPlayerInstance {
   unMute: () => void;
   setVolume: (vol: number) => void;
   seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  loadVideoById?: (
+    videoIdOrOptions:
+      | string
+      | {
+          videoId: string;
+          startSeconds?: number;
+        },
+    startSeconds?: number
+  ) => void;
   getPlayerState: () => number;
   destroy: () => void;
 }
@@ -70,6 +81,8 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     const soundRef = useRef(soundEnabled);
     const gestureStartedRef = useRef(false);
     const isActuallyPlayingRef = useRef(false);
+    const currentTrackRef = useRef<WrappedMusicTrack>(DEFAULT_THEME_TRACK);
+    const loadedVideoIdRef = useRef<string>(WRAPPED_YT_VIDEO_ID);
     const onPlaybackStateChangeRef = useRef(onPlaybackStateChange);
 
     useEffect(() => {
@@ -104,16 +117,30 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     }, []);
 
     const startPlayback = useCallback(
-      (resetFromStart: boolean) => {
+      (resetFromStart: boolean, overrideTrack?: WrappedMusicTrack) => {
         unlockAudioContext();
+        const targetTrack = overrideTrack ?? currentTrackRef.current;
+        const startAt = Math.max(0, targetTrack.startSeconds || 0);
+        const needsSwitch = loadedVideoIdRef.current !== targetTrack.videoId;
 
         if (ytPlayerRef.current && ytReadyRef.current) {
           try {
-            if (resetFromStart) {
-              ytPlayerRef.current.seekTo(0, true);
-            }
             ytPlayerRef.current.unMute();
             ytPlayerRef.current.setVolume(TARGET_YT_VOLUME);
+
+            if (needsSwitch && typeof ytPlayerRef.current.loadVideoById === 'function') {
+              loadedVideoIdRef.current = targetTrack.videoId;
+              ytPlayerRef.current.loadVideoById({
+                videoId: targetTrack.videoId,
+                startSeconds: startAt,
+              });
+              ytPlayerRef.current.playVideo();
+              return;
+            }
+
+            if (resetFromStart) {
+              ytPlayerRef.current.seekTo(startAt, true);
+            }
             ytPlayerRef.current.playVideo();
             return;
           } catch {
@@ -121,11 +148,14 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
           }
         }
 
-        if (resetFromStart) {
-          postYTCommand('seekTo', [0, true]);
-        }
         postYTCommand('unMute');
         postYTCommand('setVolume', [TARGET_YT_VOLUME]);
+        if (needsSwitch) {
+          loadedVideoIdRef.current = targetTrack.videoId;
+          postYTCommand('loadVideoById', [{ videoId: targetTrack.videoId, startSeconds: startAt }]);
+        } else if (resetFromStart) {
+          postYTCommand('seekTo', [startAt, true]);
+        }
         postYTCommand('playVideo');
       },
       [postYTCommand]
@@ -154,7 +184,15 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
           activeRef.current = true;
           soundRef.current = true;
           gestureStartedRef.current = true;
-          startPlayback(true);
+          currentTrackRef.current = DEFAULT_THEME_TRACK;
+          startPlayback(true, DEFAULT_THEME_TRACK);
+        },
+        loadTrack: (track: WrappedMusicTrack) => {
+          activeRef.current = true;
+          soundRef.current = true;
+          gestureStartedRef.current = true;
+          currentTrackRef.current = track;
+          startPlayback(true, track);
         },
         unmuteAndPlay: () => {
           soundRef.current = true;
@@ -171,6 +209,7 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
         stop: () => {
           activeRef.current = false;
           gestureStartedRef.current = false;
+          currentTrackRef.current = DEFAULT_THEME_TRACK;
           pauseAndMute();
         },
       }),
@@ -202,9 +241,20 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
             events: {
               onReady: (e) => {
                 ytReadyRef.current = true;
+                const desiredTrack = currentTrackRef.current;
                 if (activeRef.current && soundRef.current) {
                   e.target.unMute();
                   e.target.setVolume(TARGET_YT_VOLUME);
+                  if (
+                    desiredTrack.videoId !== loadedVideoIdRef.current &&
+                    typeof e.target.loadVideoById === 'function'
+                  ) {
+                    loadedVideoIdRef.current = desiredTrack.videoId;
+                    e.target.loadVideoById({
+                      videoId: desiredTrack.videoId,
+                      startSeconds: Math.max(0, desiredTrack.startSeconds || 0),
+                    });
+                  }
                   e.target.playVideo();
                 } else {
                   e.target.mute();
@@ -225,7 +275,7 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
                 }
                 if (e.data === ENDED) {
                   if (activeRef.current && soundRef.current) {
-                    e.target.seekTo(0, true);
+                    e.target.seekTo(Math.max(0, currentTrackRef.current.startSeconds || 0), true);
                     e.target.playVideo();
                   } else {
                     notifyPlaying(false);

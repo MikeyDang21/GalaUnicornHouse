@@ -483,7 +483,6 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.fillStyle = scrim;
   ctx.fillRect(0, 680, W, H - 680);
 
-  applyFilmGrainToCanvas(ctx, W, H, 22);
   drawGlobalStardustOnCanvas(ctx, W, H);
 
   // Top Unicorn Wrapped 2026 badge pill
@@ -625,7 +624,6 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.fillStyle = centerGlow;
   ctx.fillRect(0, 280, W, 1200);
 
-  applyFilmGrainToCanvas(ctx, W, H, 22);
   drawGlobalStardustOnCanvas(ctx, W, H);
 
   ctx.textAlign = 'center';
@@ -683,7 +681,6 @@ async function renderSlide3Personality(
   ctx.fillStyle = '#151422';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'personality', W, H);
-  applyFilmGrainToCanvas(ctx, W, H, 20);
   drawGlobalStardustOnCanvas(ctx, W, H);
 
   // Slender silver 4-point prism stars around header & thermal corners
@@ -942,7 +939,6 @@ async function renderSlide4Projects(
   ctx.fillStyle = titleHalo;
   ctx.fillRect(0, 220, W, 420);
 
-  applyFilmGrainToCanvas(ctx, W, H, 22);
   drawGlobalStardustOnCanvas(ctx, W, H);
   drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
@@ -998,7 +994,7 @@ async function renderSlide4Projects(
 
   let startY = blockTopY + titleBlockH;
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+  ctx.strokeStyle = 'rgba(251, 207, 232, 0.25)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(listX, startY);
@@ -1012,7 +1008,7 @@ async function renderSlide4Projects(
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = idx === 0 ? '#FFFFFF' : 'rgba(217, 249, 157, 0.9)';
+    ctx.fillStyle = idx === 0 ? '#FF85CF' : 'rgba(249, 168, 212, 0.92)';
     ctx.font = `800 ${compactMode ? 34 : 42}px "Plus Jakarta Sans", sans-serif`;
     ctx.fillText(`${idx + 1}`, listX, rowMidY);
 
@@ -1080,25 +1076,44 @@ async function renderSlide4Projects(
     const blockH = nameLines.length * nameLineH + 6 + roleLines.length * roleLineH;
     let textY = rowMidY - blockH / 2 + nameSize * 0.85;
 
+    ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = idx === 0 ? '#FFFFFF' : '#D9F99D';
+    const maxProjLineW = Math.max(
+      200,
+      ...nameLines.map((line) => ctx.measureText(line).width)
+    );
+    const pinkTitleGrad = ctx.createLinearGradient(textX, 0, textX + maxProjLineW, 0);
+    pinkTitleGrad.addColorStop(0, '#FF5CB8');
+    pinkTitleGrad.addColorStop(0.28, '#FF9CE0');
+    pinkTitleGrad.addColorStop(0.5, '#FFF2FA');
+    pinkTitleGrad.addColorStop(0.74, '#FF74C6');
+    pinkTitleGrad.addColorStop(1, '#FF5CB8');
+    ctx.fillStyle = pinkTitleGrad;
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.65)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 2;
     ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
     nameLines.forEach((line) => {
       ctx.fillText(line, textX, textY);
       textY += nameLineH;
     });
+    ctx.restore();
 
     textY += 4;
-    ctx.fillStyle = 'rgba(255,255,255,0.84)';
+    ctx.save();
+    ctx.shadowColor = 'rgba(18, 6, 16, 0.85)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(251, 207, 232, 0.92)';
     ctx.font = `600 ${roleSize}px "Plus Jakarta Sans", sans-serif`;
     roleLines.forEach((line) => {
       ctx.fillText(line, textX, textY);
       textY += roleLineH;
     });
+    ctx.restore();
 
     startY += rowH;
-    ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+    ctx.strokeStyle = 'rgba(251, 207, 232, 0.25)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(listX, startY);
@@ -1120,7 +1135,6 @@ async function renderSlide5RankCard(
   ctx.fillStyle = '#151624';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'pack', W, H);
-  applyFilmGrainToCanvas(ctx, W, H, 20);
   drawGlobalStardustOnCanvas(ctx, W, H);
 
   // Orbiting shimmering holographic stardust particles + slender silver 4-point stars
@@ -1407,6 +1421,9 @@ export async function renderSlidePngBlob(
       await renderSlide5RankCard(ctx, member, Boolean(options?.slide5Flipped));
       break;
   }
+
+  // Full-frame vintage TV static dust & CRT scanline overlay matching live FilmGrainOverlay (z-40)
+  applyFilmGrainToCanvas(ctx, W, H, 22);
 
   return canvasToBlob(canvas);
 }

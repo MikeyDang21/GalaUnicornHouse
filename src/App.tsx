@@ -29,6 +29,7 @@ import {
 } from './components/BackgroundMusicPlayer';
 import { IntroStep, MomentPackPhase, UnicornIntroSting } from './components/UnicornIntroSting';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { WrappedMusicTrack } from './data/projectTracks';
 
 type AppRoute = 'home' | 'story' | 'admin';
 
@@ -78,6 +79,7 @@ export default function App() {
   });
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [activeProjectTrack, setActiveProjectTrack] = useState<WrappedMusicTrack | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
@@ -113,6 +115,7 @@ export default function App() {
     const syncFromLocation = () => {
       if (isAdminLocation()) {
         musicRef.current?.stop();
+        setActiveProjectTrack(null);
         setRoute('admin');
       } else {
         const params = new URLSearchParams(window.location.search);
@@ -122,6 +125,7 @@ export default function App() {
           setRoute('story');
         } else {
           musicRef.current?.stop();
+          setActiveProjectTrack(null);
           setRoute('home');
           setThermalVariant('selector');
         }
@@ -139,10 +143,11 @@ export default function App() {
     members.find((m) => m.id === activeMemberId) || members[0];
 
   const handleSelectMember = useCallback((m: MemberProfile) => {
+    setActiveProjectTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveMemberId(m.id);
-    setThermalVariant('intro');
+    setThermalVariant('globe');
     setIntroInitialStep('logo');
     setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
@@ -153,6 +158,7 @@ export default function App() {
 
   const handleExitStory = useCallback(() => {
     musicRef.current?.stop();
+    setActiveProjectTrack(null);
     setIsMusicPlaying(false);
     setIsShareModalOpen(false);
     setShowIntroSting(false);
@@ -168,10 +174,11 @@ export default function App() {
   const handlePlayDemo = useCallback(() => {
     const demoMember = members[0];
     if (!demoMember) return;
+    setActiveProjectTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveMemberId(demoMember.id);
-    setThermalVariant('intro');
+    setThermalVariant('globe');
     setIntroInitialStep('logo');
     setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
@@ -191,6 +198,33 @@ export default function App() {
       setSoundEnabled(true);
     }
   }, [isMusicPlaying, soundEnabled]);
+
+  const handlePlayProjectTrack = useCallback(
+    (track: WrappedMusicTrack) => {
+      if (activeProjectTrack?.videoId === track.videoId) {
+        if (soundEnabled && isMusicPlaying) {
+          musicRef.current?.muteAndPause();
+          setSoundEnabled(false);
+          setIsMusicPlaying(false);
+        } else {
+          setSoundEnabled(true);
+          musicRef.current?.unmuteAndPlay();
+        }
+        return;
+      }
+      setActiveProjectTrack(track);
+      setSoundEnabled(true);
+      musicRef.current?.loadTrack(track);
+    },
+    [activeProjectTrack, isMusicPlaying, soundEnabled]
+  );
+
+  const handleLeaveProjectsSlide = useCallback(() => {
+    if (!activeProjectTrack) return;
+    setActiveProjectTrack(null);
+    setSoundEnabled(true);
+    musicRef.current?.playWithFadeIn();
+  }, [activeProjectTrack]);
 
   const handleUpsertMember = useCallback(
     async (
@@ -445,9 +479,13 @@ export default function App() {
             allMembers={members}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
+            activeTrack={activeProjectTrack}
+            onPlayProjectTrack={handlePlayProjectTrack}
+            onLeaveProjectsSlide={handleLeaveProjectsSlide}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onRewindToIntroPack={() => {
+              handleLeaveProjectsSlide();
               setIntroInitialStep('momentPack');
               setIntroPackPhase('revealed');
               setIntroThermalVariant('pack');
