@@ -73,7 +73,7 @@
         },
         "activities": {
           "type": "array",
-          "description": "Fixed 8-item Unicorn House 2026 event participation log used for automatic scoring and ranking."
+          "description": "Fixed 8-item Unicorn House 2026 event participation log with custom Role and integer points used for automatic scoring and ranking."
         },
         "rank": {
           "type": "number",

@@ -30,7 +30,11 @@ service cloud.firestore {
     function isAdmin() {
       return isVerifiedUser() && (
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'locdanghuynhtan1@gmail.com'
+        request.auth.token.email in [
+          'locdanghuynhtan1@gmail.com',
+          'mikeydang735@gmail.com',
+          'phuongnhdse182276@fpt.edu.vn'
+        ]
       );
     }
 
@@ -106,10 +110,11 @@ service cloud.firestore {
           && data.activities.size() <= 8
           && (data.activities.size() == 0 || (
             data.activities[0] is map
-            && data.activities[0].keys().hasOnly(['id', 'participated', 'role', 'level', 'days', 'imageUrl'])
+            && data.activities[0].keys().hasOnly(['id', 'participated', 'role', 'points', 'level', 'days', 'imageUrl'])
             && data.activities[0].id is string && data.activities[0].id.size() <= 64
             && data.activities[0].participated is bool
             && data.activities[0].role is string && data.activities[0].role.size() <= 120
+            && (!('points' in data.activities[0]) || (data.activities[0].points is number && data.activities[0].points >= 0 && data.activities[0].points <= 1000000))
             && (!('level' in data.activities[0]) || data.activities[0].level in ['core', 'participant'])
             && (!('days' in data.activities[0]) || (data.activities[0].days is number && data.activities[0].days >= 0 && data.activities[0].days <= 14))
             && (!('imageUrl' in data.activities[0]) || (data.activities[0].imageUrl is string && data.activities[0].imageUrl.size() <= 150000))

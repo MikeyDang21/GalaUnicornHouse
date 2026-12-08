@@ -21,8 +21,9 @@ export interface UnicornActivityEntry {
   id: UnicornActivityId;
   participated: boolean;
   role: string;
-  level?: 'core' | 'participant'; // For Cóc Nhập Ngũ 2026
-  days?: number; // 0..14 for Trực Orientation
+  points?: number; // Custom integer event points entered by Admin
+  level?: 'core' | 'participant'; // Legacy fallback for Cóc Nhập Ngũ 2026
+  days?: number; // Legacy fallback (0..14) for Trực Orientation
   imageUrl?: string;
 }
 

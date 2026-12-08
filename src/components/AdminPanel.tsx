@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -31,10 +32,12 @@ import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { compressPortraitFile } from '../utils/imageCompressor';
 import {
+  ACTIVITY_POINT_PRESETS,
   UNICORN_ACTIVITIES,
   UNICORN_BASE_SCORE,
   applyActivitySyncToMember,
   calculateFromActivities,
+  clampActivityPoints,
   formatScoreNumber,
   getActivityPoints,
   normalizeActivities,
@@ -45,7 +48,13 @@ import {
   MembersSyncStatus,
   createBlankMember,
 } from '../data/members';
-import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
+import {
+  ADMIN_EMAILS,
+  auth,
+  googleProvider,
+  isAuthorizedAdminEmail,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 
 export interface CloudWriteResult {
   localSaved: boolean;
@@ -93,6 +102,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [hasRemoteUpdate, setHasRemoteUpdate] = useState(false);
+  const [pointInputDrafts, setPointInputDrafts] = useState<
+    Partial<Record<UnicornActivityId, string>>
+  >({});
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [statusTone, setStatusTone] = useState<'ok' | 'warn'>('ok');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -113,15 +127,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return unsubscribe;
   }, []);
 
-  // Keep selection valid if members list changes from Firestore snapshot
+  // Keep selection valid & sync real-time updates from concurrent Admins via Firestore onSnapshot
   useEffect(() => {
     if (members.length === 0) return;
     const match = members.find((m) => m.id === selectedId);
     if (!match) {
       setSelectedId(members[0].id);
       setDraft(JSON.parse(JSON.stringify(members[0])) as MemberProfile);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      setPointInputDrafts({});
+      return;
     }
-  }, [members, selectedId]);
+
+    if (draft && JSON.stringify(match) !== JSON.stringify(draft)) {
+      if (!isDirty) {
+        setDraft(JSON.parse(JSON.stringify(match)) as MemberProfile);
+        setPointInputDrafts({});
+        setHasRemoteUpdate(false);
+      } else {
+        setHasRemoteUpdate(true);
+      }
+    } else if (hasRemoteUpdate) {
+      setHasRemoteUpdate(false);
+    }
+  }, [members, selectedId, isDirty, draft, hasRemoteUpdate]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,10 +170,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setStatusTone(tone);
   };
 
+  const applyDraftChange = (nextDraft: MemberProfile) => {
+    setDraft(nextDraft);
+    setIsDirty(true);
+    setHasRemoteUpdate(false);
+  };
+
   const selectMember = (m: MemberProfile) => {
     setSelectedId(m.id);
     setDraft(JSON.parse(JSON.stringify(m)) as MemberProfile);
+    setIsDirty(false);
+    setHasRemoteUpdate(false);
+    setPointInputDrafts({});
     setStatusMsg('');
+  };
+
+  const handleReloadFromCloud = () => {
+    const latest = members.find((m) => m.id === selectedId);
+    if (!latest) return;
+    setDraft(JSON.parse(JSON.stringify(latest)) as MemberProfile);
+    setIsDirty(false);
+    setHasRemoteUpdate(false);
+    setPointInputDrafts({});
+    setFeedback('Đã tải dữ liệu mới nhất từ Firestore.');
   };
 
   const handlePinSubmit = (e: React.FormEvent) => {
@@ -217,11 +266,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const next = members.map((m) => (m.id === draft.id ? draft : m));
       const res = await onUpsertMember(draft, next);
       if (res.cloudSaved) {
+        setIsDirty(false);
+        setHasRemoteUpdate(false);
         setFeedback(
-          res.message || 'Đã lưu và đồng bộ thời gian thực lên Firestore.',
+          res.message || 'Đã lưu đúng hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.',
           res.message ? 'warn' : 'ok'
         );
         return true;
+      }
+      if (res.localSaved) {
+        setIsDirty(false);
       }
       setFeedback(
         res.message ||
@@ -249,6 +303,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         setDraft(JSON.parse(JSON.stringify(nextSelected)) as MemberProfile);
       }
       const res = await onBatchUpdateMembers(ranked);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      setPointInputDrafts({});
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
@@ -340,6 +397,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setDraft(updated);
       const next = members.map((m) => (m.id === updated.id ? updated : m));
       const res = await onUpsertMember(updated, next);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
       if (res.cloudSaved) {
         setFeedback('Đã nén ảnh (<500KB) và lưu trực tiếp lên Firestore.');
       } else if (res.localSaved) {
@@ -370,7 +429,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const nextActivities = current.map((entry) =>
       entry.id === actId ? { ...entry, ...patch } : entry
     );
-    setDraft(
+    applyDraftChange(
       applyActivitySyncToMember({
         ...draft,
         activities: nextActivities,
@@ -403,6 +462,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setDraft(updated);
       const next = members.map((m) => (m.id === updated.id ? updated : m));
       const res = await onUpsertMember(updated, next);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
       if (res.cloudSaved) {
         setFeedback(
           res.message || 'Đã lưu ảnh hoạt động và đồng bộ lên Firestore.',
@@ -436,7 +497,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const { imageUrl: _removed, ...rest } = entry;
       return rest;
     });
-    setDraft(
+    applyDraftChange(
       applyActivitySyncToMember({
         ...draft,
         activities: nextActivities,
@@ -566,23 +627,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {isFirebaseConfigured && (
         <div className="border-b border-white/10 bg-black/50">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-2.5">
-            <div className="flex items-center gap-2 text-[12.5px]">
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
               <Cloud
                 className={`h-4 w-4 shrink-0 ${
-                  authUser ? 'text-[#D9F99D]' : 'text-white/55'
+                  authUser && isAuthorizedAdminEmail(authUser.email)
+                    ? 'text-[#D9F99D]'
+                    : 'text-white/55'
                 }`}
               />
               {authUser ? (
-                <span className="text-white/85">
-                  Đồng bộ Firestore:{' '}
-                  <strong className="text-[#D9F99D]">
-                    {authUser.email || authUser.uid}
-                  </strong>
+                <span className="flex flex-wrap items-center gap-2 text-white/85">
+                  <span>
+                    Đồng bộ Firestore:{' '}
+                    <strong className="text-[#D9F99D]">
+                      {authUser.email || authUser.uid}
+                    </strong>
+                  </span>
+                  {isAuthorizedAdminEmail(authUser.email) ? (
+                    <span className="rounded-md border border-[#D9F99D]/35 bg-[#D9F99D]/12 px-2 py-0.5 text-[11px] font-extrabold text-[#D9F99D]">
+                      Admin hợp lệ · Đồng bộ song song real-time ({ADMIN_EMAILS.length} Admin)
+                    </span>
+                  ) : (
+                    <span className="rounded-md border border-[#FBBF24]/40 bg-[#FBBF24]/15 px-2 py-0.5 text-[11px] font-bold text-[#FDE68A]">
+                      Email chưa có trong danh sách ADMIN_EMAILS
+                    </span>
+                  )}
                   {syncStatus === 'cloud-empty' && ' · Firestore hiện đang trống'}
                 </span>
               ) : (
                 <span className="text-white/70">
-                  Đăng nhập tài khoản Google quản trị để lưu &amp; đồng bộ danh sách thành viên qua Firestore trên mọi thiết bị.
+                  Đăng nhập bằng tài khoản Google trong danh sách Admin để nhập liệu song song &amp; đồng bộ real-time qua Firestore.
                 </span>
               )}
             </div>
@@ -721,6 +795,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            {hasRemoteUpdate && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-4 py-2.5 text-[12.5px] font-semibold text-[#A5F3FC]">
+                <span>
+                  Thành viên này vừa có cập nhật mới từ máy Admin khác trên Firestore.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleReloadFromCloud}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Tải bản mới từ Firestore</span>
+                </button>
+              </div>
+            )}
+
             {statusMsg && (
               <div
                 className={`rounded-lg border px-4 py-2.5 text-[13px] font-semibold ${
@@ -767,7 +857,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {draft.portraitUrl && (
                     <button
                       type="button"
-                      onClick={() => setDraft({ ...draft, portraitUrl: '' })}
+                      onClick={() => applyDraftChange({ ...draft, portraitUrl: '' })}
                       className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
                     >
                       Dùng ảnh mặc định
@@ -782,22 +872,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <FieldInput
                 label="Họ và tên"
                 value={draft.name}
-                onChange={(v) => setDraft({ ...draft, name: v })}
+                onChange={(v) => applyDraftChange({ ...draft, name: v })}
               />
               <FieldInput
                 label="MSSV / Mã định danh (tránh trùng tên)"
                 value={draft.mssv || ''}
-                onChange={(v) => setDraft({ ...draft, mssv: v })}
+                onChange={(v) => applyDraftChange({ ...draft, mssv: v })}
               />
               <FieldInput
                 label="Danh hiệu tại Unicorn"
                 value={draft.role}
-                onChange={(v) => setDraft({ ...draft, role: v })}
+                onChange={(v) => applyDraftChange({ ...draft, role: v })}
               />
               <FieldInput
                 label="Nhóm / Dấu ấn"
                 value={draft.department}
-                onChange={(v) => setDraft({ ...draft, department: v })}
+                onChange={(v) => applyDraftChange({ ...draft, department: v })}
               />
               <div className="grid grid-cols-3 gap-2">
                 <FieldInput
@@ -805,7 +895,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="number"
                   value={String(draft.rank)}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       rank: Math.min(50, Math.max(1, Number(v) || 1)),
                     })
@@ -816,7 +906,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="number"
                   value={String(draft.daysTogether)}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       daysTogether: Math.max(1, Number(v) || 1),
                     })
@@ -825,18 +915,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <FieldInput
                   label="Top %"
                   value={draft.topPercent}
-                  onChange={(v) => setDraft({ ...draft, topPercent: v })}
+                  onChange={(v) => applyDraftChange({ ...draft, topPercent: v })}
                 />
               </div>
               <FieldInput
                 label="Tiêu đề mở đầu (Slide 1)"
                 value={draft.introHeadline}
-                onChange={(v) => setDraft({ ...draft, introHeadline: v })}
+                onChange={(v) => applyDraftChange({ ...draft, introHeadline: v })}
               />
               <FieldInput
                 label="Điểm tổng kết (Slide 5)"
                 value={draft.rankScore}
-                onChange={(v) => setDraft({ ...draft, rankScore: v })}
+                onChange={(v) => applyDraftChange({ ...draft, rankScore: v })}
               />
             </div>
 
@@ -850,7 +940,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   label="Hình mẫu tính cách"
                   value={draft.personality.archetype}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       personality: { ...draft.personality, archetype: v },
                     })
@@ -860,7 +950,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   label="Mã thẻ (VD: UNI-03)"
                   value={draft.personality.code}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       personality: { ...draft.personality, code: v },
                     })
@@ -870,7 +960,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   label="Mô tả ngắn trên thẻ"
                   value={draft.personality.tagline}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       personality: { ...draft.personality, tagline: v },
                     })
@@ -880,7 +970,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   label="Câu nói dấu ấn 2026 (Mặt sau thẻ)"
                   value={draft.personality.quote}
                   onChange={(v) =>
-                    setDraft({
+                    applyDraftChange({
                       ...draft,
                       personality: { ...draft.personality, quote: v },
                     })
@@ -907,7 +997,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         label: def.label,
                         score: current[i]?.score ?? def.score,
                       }));
-                      setDraft({
+                      applyDraftChange({
                         ...draft,
                         personality: {
                           ...draft.personality,
@@ -940,7 +1030,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         label: nextLabel,
                         score: nextScore,
                       };
-                      setDraft({
+                      applyDraftChange({
                         ...draft,
                         personality: {
                           ...draft.personality,
@@ -1018,7 +1108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         Nhật ký 8 Dự án &amp; Hoạt động 2026
                       </h3>
                       <p className="mt-0.5 text-[11.5px] text-white/60">
-                        Bật hoạt động đã tham gia &amp; nhập Role cụ thể (+1.500đ/mục). Hệ thống tự động cộng vào Điểm tổng kết (nền {formatScoreNumber(UNICORN_BASE_SCORE)}đ), 3 chỉ số Thẻ 3D và Top dự án Slide 4.
+                        Bật hoạt động đã tham gia, gõ <strong className="text-white/85">Vai trò thực tế</strong> &amp; tự nhập <strong className="text-white/85">Điểm sự kiện</strong>. Tổng điểm Slide 5 = {formatScoreNumber(UNICORN_BASE_SCORE)}đ (nền đồng hành) + Tổng điểm các sự kiện đã bật.
                       </p>
                     </div>
 
@@ -1038,10 +1128,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         id: def.id,
                         participated: false,
                         role: '',
-                        ...(def.hasLevel ? { level: 'participant' as const } : {}),
-                        ...(def.hasDays ? { days: 0 } : {}),
+                        points: def.defaultPoints,
                       };
                       const points = getActivityPoints(entry);
+                      const resolvedPointsValue =
+                        typeof entry.points === 'number'
+                          ? clampActivityPoints(entry.points)
+                          : def.defaultPoints;
+                      const pointsInputDisplay =
+                        pointInputDrafts[def.id] !== undefined
+                          ? pointInputDrafts[def.id]!
+                          : String(resolvedPointsValue);
                       const isUploadingThis = uploadingActivityId === def.id;
                       const [c1, c2] = def.palette;
 
@@ -1084,14 +1181,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               type="button"
                               role="switch"
                               aria-checked={entry.participated}
-                              onClick={() =>
+                              onClick={() => {
+                                const nextParticipated = !entry.participated;
+                                setPointInputDrafts((prev) => {
+                                  const copy = { ...prev };
+                                  delete copy[def.id];
+                                  return copy;
+                                });
                                 updateActivityEntry(def.id, {
-                                  participated: !entry.participated,
-                                  ...(def.hasDays && !entry.participated && !entry.days
-                                    ? { days: 1 }
+                                  participated: nextParticipated,
+                                  ...(nextParticipated && typeof entry.points !== 'number'
+                                    ? { points: def.defaultPoints }
                                     : {}),
-                                })
-                              }
+                                });
+                              }}
                               className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/12 bg-black/35 px-2.5 py-1.5 text-[11.5px] font-bold text-white/85 hover:bg-white/10 cursor-pointer"
                             >
                               <span>
@@ -1113,93 +1216,101 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                           {entry.participated && (
                             <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3">
-                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[auto_1fr]">
-                                {def.hasLevel && (
-                                  <div className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/40 p-1">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateActivityEntry(def.id, { level: 'core' })
-                                      }
-                                      className={`h-7 rounded-md px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer ${
-                                        entry.level === 'core'
-                                          ? 'bg-[#FCA5A5] text-[#141414]'
-                                          : 'text-white/70 hover:text-white'
-                                      }`}
-                                    >
-                                      Nòng cốt (+12.000đ)
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateActivityEntry(def.id, {
-                                          level: 'participant',
-                                        })
-                                      }
-                                      className={`h-7 rounded-md px-2.5 text-[11.5px] font-extrabold transition-colors cursor-pointer ${
-                                        entry.level !== 'core'
-                                          ? 'bg-[#D9F99D] text-[#141414]'
-                                          : 'text-white/70 hover:text-white'
-                                      }`}
-                                    >
-                                      Tham gia (+8.500đ)
-                                    </button>
-                                  </div>
-                                )}
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_230px]">
+                                {/* 1. Ô nhập Vai trò / Role */}
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-bold text-white/65">
+                                    Vai trò / Role
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={entry.role}
+                                    onChange={(e) =>
+                                      updateActivityEntry(def.id, {
+                                        role: e.target.value,
+                                      })
+                                    }
+                                    placeholder={`VD: ${def.rolePlaceholder}`}
+                                    aria-label={`Vai trò trong ${def.title}`}
+                                    className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                                  />
+                                </div>
 
-                                {def.hasDays && (
-                                  <div className="flex items-center gap-2 rounded-lg border border-white/12 bg-black/40 px-2.5 py-1">
-                                    <span className="text-[11.5px] font-bold text-white/75 whitespace-nowrap">
-                                      Số ngày trực (0–14):
-                                    </span>
+                                {/* 2. Ô nhập Điểm sự kiện (số nguyên) + 3 nút gợi ý điền nhanh */}
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-bold text-white/65">
+                                    Điểm sự kiện (số nguyên)
+                                  </label>
+                                  <div className="relative flex items-center">
                                     <input
                                       type="number"
                                       min={0}
-                                      max={14}
-                                      value={entry.days ?? 0}
+                                      max={1000000}
+                                      step={1}
+                                      inputMode="numeric"
+                                      value={pointsInputDisplay}
                                       onChange={(e) => {
-                                        const val = Math.min(
-                                          14,
-                                          Math.max(0, Math.round(Number(e.target.value) || 0))
-                                        );
-                                        updateActivityEntry(def.id, { days: val });
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                          setPointInputDrafts((prev) => ({
+                                            ...prev,
+                                            [def.id]: '',
+                                          }));
+                                          updateActivityEntry(def.id, { points: 0 });
+                                          return;
+                                        }
+                                        const parsed = Number(raw);
+                                        if (Number.isFinite(parsed)) {
+                                          const clamped = clampActivityPoints(parsed);
+                                          setPointInputDrafts((prev) => ({
+                                            ...prev,
+                                            [def.id]: String(clamped),
+                                          }));
+                                          updateActivityEntry(def.id, { points: clamped });
+                                        }
                                       }}
-                                      aria-label="Số ngày tham gia trực Orientation"
-                                      className="h-7 w-16 rounded-md border border-white/15 bg-white/8 px-2 text-center text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
+                                      onBlur={() => {
+                                        setPointInputDrafts((prev) => {
+                                          const copy = { ...prev };
+                                          delete copy[def.id];
+                                          return copy;
+                                        });
+                                      }}
+                                      placeholder="Nhập số điểm..."
+                                      aria-label={`Điểm sự kiện cho ${def.title}`}
+                                      className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-8 pl-3 text-[13px] font-extrabold tabular-nums text-[#D9F99D] placeholder:font-normal placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
                                     />
-                                    <span className="text-[11px] font-semibold text-white/55 tabular-nums whitespace-nowrap">
-                                      = {formatScoreNumber((entry.days ?? 0) * 2500)}đ
+                                    <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                                      đ
                                     </span>
                                   </div>
-                                )}
-
-                                <div
-                                  className={
-                                    def.hasLevel || def.hasDays ? '' : 'sm:col-span-2'
-                                  }
-                                >
-                                  <div className="relative">
-                                    <input
-                                      type="text"
-                                      value={entry.role}
-                                      onChange={(e) =>
-                                        updateActivityEntry(def.id, {
-                                          role: e.target.value,
-                                        })
-                                      }
-                                      placeholder={`Vai trò / Role (${def.rolePlaceholder})`}
-                                      aria-label={`Vai trò trong ${def.title}`}
-                                      className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-20 pl-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
-                                    />
-                                    <span
-                                      className={`pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10.5px] font-extrabold ${
-                                        entry.role.trim()
-                                          ? 'text-[#D9F99D]'
-                                          : 'text-white/35'
-                                      }`}
-                                    >
-                                      +1.500đ
-                                    </span>
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    {ACTIVITY_POINT_PRESETS.map((preset) => {
+                                      const activePreset = resolvedPointsValue === preset;
+                                      return (
+                                        <button
+                                          key={preset}
+                                          type="button"
+                                          onClick={() => {
+                                            setPointInputDrafts((prev) => {
+                                              const copy = { ...prev };
+                                              delete copy[def.id];
+                                              return copy;
+                                            });
+                                            updateActivityEntry(def.id, {
+                                              points: preset,
+                                            });
+                                          }}
+                                          className={`h-6 rounded-md px-2 text-[10.5px] font-extrabold tabular-nums transition-colors cursor-pointer ${
+                                            activePreset
+                                              ? 'bg-[#D9F99D] text-[#141414]'
+                                              : 'border border-white/12 bg-white/6 text-white/75 hover:bg-white/14 hover:text-white'
+                                          }`}
+                                        >
+                                          +{formatScoreNumber(preset)}
+                                        </button>
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               </div>

@@ -47,6 +47,14 @@ export const VALID_MEMBER_FIXTURE: Record<string, unknown> = {
       palette: ['#F87171', '#FBBF24'],
     },
   ],
+  activities: [
+    {
+      id: 'coc-nhap-ngu',
+      participated: true,
+      role: 'Trưởng ban',
+      points: 12000,
+    },
+  ],
   rank: 3,
   rankScore: '67.773',
   topPercent: '0,6%',
@@ -164,5 +172,14 @@ export const DIRTY_DOZEN_CASES: SecurityTestCase[] = [
     auth: { uid: 'user-123', email: 'user@gmail.com', email_verified: true },
     payload: { uid: 'user-123', email: 'user@gmail.com', createdAt: 'REQUEST_TIME' },
     expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 13,
+    name: 'Verified secondary admin email allowed to update single member',
+    operation: 'update',
+    path: 'members/minh-anh',
+    auth: { uid: 'admin-2', email: 'phuongnhdse182276@fpt.edu.vn', email_verified: true },
+    payload: VALID_MEMBER_FIXTURE,
+    expected: 'ALLOWED',
   },
 ];

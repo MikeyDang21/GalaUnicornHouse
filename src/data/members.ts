@@ -777,12 +777,16 @@ export async function saveMemberToFirestore(
   }
   const path = `members/${clean.id}`;
   try {
-    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, true));
+    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, true), {
+      merge: true,
+    });
     return { member: clean, activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
       try {
-        await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, false));
+        await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, false), {
+          merge: true,
+        });
         return { member: clean, activitiesSynced: false };
       } catch (fallbackError) {
         handleFirestoreError(fallbackError, OperationType.WRITE, path);

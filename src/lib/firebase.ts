@@ -73,6 +73,18 @@ export const auth = authInstance;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+export const ADMIN_EMAILS = [
+  'locdanghuynhtan1@gmail.com',
+  'mikeydang735@gmail.com',
+  'phuongnhdse182276@fpt.edu.vn',
+] as const;
+
+export function isAuthorizedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return ADMIN_EMAILS.some((allowed) => allowed.toLowerCase() === normalized);
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

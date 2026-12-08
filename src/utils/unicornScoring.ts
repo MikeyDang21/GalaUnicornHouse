@@ -14,14 +14,14 @@ export interface UnicornActivityDefinition {
   description: string;
   rolePlaceholder: string;
   defaultRole: string;
-  hasLevel?: boolean;
-  hasDays?: boolean;
-  basePoints?: number;
+  defaultPoints: number;
   palette: [string, string];
 }
 
 export const UNICORN_BASE_SCORE = 15_000;
 export const UNICORN_ROLE_BONUS = 1_500;
+export const ACTIVITY_POINT_PRESETS = [5_000, 8_000, 12_000] as const;
+export const MAX_ACTIVITY_POINTS = 1_000_000;
 
 export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
   {
@@ -29,10 +29,10 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     title: 'Cóc Nhập Ngũ 2026',
     slideTitle: 'Cóc Nhập Ngũ 2026',
     badge: 'Sự kiện trọng điểm',
-    description: 'Nòng cốt (+12.000đ) hoặc Tham gia (+8.500đ)',
+    description: 'Nhập vai trò thực tế & điểm sự kiện (gợi ý: Nòng cốt 12.000đ · Tham gia 8.500đ)',
     rolePlaceholder: 'Ban tổ chức, Hậu cần, Media, Chiến sĩ...',
     defaultRole: 'Chiến sĩ Cóc Nhập Ngũ',
-    hasLevel: true,
+    defaultPoints: 12_000,
     palette: ['#F87171', '#FBBF24'],
   },
   {
@@ -40,70 +40,70 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     title: 'Nhảy kỷ niệm 10 năm Brothers & Sisters',
     slideTitle: 'Nhảy 10 năm Brothers & Sisters',
     badge: 'Sự kiện lớn',
-    description: 'Tập luyện & trình diễn công phu (+10.000đ)',
+    description: 'Tập luyện & trình diễn công phu (gợi ý: 10.000đ – 12.000đ)',
     rolePlaceholder: 'Dancer chính, Biên đạo, Hậu cần tập luyện, Media...',
     defaultRole: 'Thành viên trình diễn',
-    basePoints: 10_000,
+    defaultPoints: 10_000,
     palette: ['#A5B4FC', '#EC4899'],
   },
   {
     id: 'su-kien-fu20',
     title: 'Sự kiện FU20 (Kỷ niệm 20 năm FPTU)',
     slideTitle: 'Sự kiện FU20 (20 năm FPTU)',
-    description: 'Tham gia nhảy & đồng hành FU20 (+8.500đ)',
+    description: 'Tham gia nhảy & đồng hành FU20 (gợi ý: 8.500đ)',
     rolePlaceholder: 'Trình diễn, Hỗ trợ sự kiện, Truyền thông, Tham dự nhiệt tình...',
     defaultRole: 'Đồng hành cùng FU20',
-    basePoints: 8_500,
+    defaultPoints: 8_500,
     palette: ['#FBBF24', '#3B82F6'],
   },
   {
     id: 'truc-orientation',
     title: 'Trực Orientation (Tuần lễ định hướng FPTU)',
     slideTitle: 'Trực Orientation FPTU',
-    description: 'Số ngày tham gia × 2.500đ (0–14 ngày)',
-    rolePlaceholder: 'Đội trưởng trực sảnh, Hỗ trợ tân sinh viên...',
+    description: 'Trực sảnh & hỗ trợ tân sinh viên (VD: Trực sảnh 4 ngày → 10.000đ)',
+    rolePlaceholder: 'Đội trưởng trực sảnh, Trực sảnh 4 ngày, Hỗ trợ tân sinh viên...',
     defaultRole: 'Hỗ trợ Tân sinh viên',
-    hasDays: true,
+    defaultPoints: 8_000,
     palette: ['#3B82F6', '#65A30D'],
   },
   {
     id: 'trung-thu-cho-em',
     title: 'Trung Thu Cho Em (Bán bánh tráng gây quỹ & Thăm cô nhi viện)',
     slideTitle: 'Trung Thu Cho Em',
-    description: 'Gây quỹ & trao quà cô nhi viện (+7.500đ)',
+    description: 'Gây quỹ & trao quà cô nhi viện (gợi ý: 7.500đ)',
     rolePlaceholder: 'Bán bánh tráng NVH Sinh viên, Điều phối quà cô nhi viện...',
     defaultRole: 'Tình nguyện viên gây quỹ',
-    basePoints: 7_500,
+    defaultPoints: 7_500,
     palette: ['#FCA5A5', '#FBBF24'],
   },
   {
     id: 'on-thi-tieng-anh',
     title: 'Ôn thi Tiếng Anh đầu vào',
     slideTitle: 'Ôn thi Tiếng Anh đầu vào',
-    description: 'Hỗ trợ khóa ôn thi cho thành viên (+6.500đ)',
+    description: 'Hỗ trợ khóa ôn thi cho thành viên (gợi ý: 6.500đ)',
     rolePlaceholder: 'Mentor đứng lớp, Soạn tài liệu, Hỗ trợ kỹ thuật...',
     defaultRole: 'Đồng hành Ôn thi Tiếng Anh',
-    basePoints: 6_500,
+    defaultPoints: 6_500,
     palette: ['#65A30D', '#E0F2FE'],
   },
   {
     id: 'da-banh-unicorn',
     title: 'Hội Thao Brothers & Sisters 2026',
     slideTitle: 'Hội Thao Brothers & Sisters 2026',
-    description: 'Thi đấu & cổ vũ Hội Thao truyền thống (+6.000đ)',
+    description: 'Thi đấu & cổ vũ Hội Thao truyền thống (gợi ý: 6.000đ)',
     rolePlaceholder: 'Vận động viên, Cầu thủ, Hậu cần, Cổ động viên cháy hết mình...',
     defaultRole: 'Thành viên Hội Thao Brothers & Sisters',
-    basePoints: 6_000,
+    defaultPoints: 6_000,
     palette: ['#3B82F6', '#E0F2FE'],
   },
   {
     id: 'the-thao-khac',
     title: 'F-Camp',
     slideTitle: 'F-Camp',
-    description: 'Trại tân sinh viên & gắn kết đại gia đình (+5.000đ)',
+    description: 'Trại tân sinh viên & gắn kết đại gia đình (gợi ý: 5.000đ)',
     rolePlaceholder: 'Mentor nhà, Ban tổ chức, Hậu cần, Media, Thành viên tham gia...',
     defaultRole: 'Thành viên F-Camp',
-    basePoints: 5_000,
+    defaultPoints: 5_000,
     palette: ['#D9F99D', '#65A30D'],
   },
 ];
@@ -129,60 +129,13 @@ export function parseScoreNumber(formatted: string | number | undefined): number
   return Number.isFinite(parsed) && parsed > 0 ? parsed : UNICORN_BASE_SCORE;
 }
 
-export function createDefaultActivities(): UnicornActivityEntry[] {
-  return UNICORN_ACTIVITIES.map((def) => ({
-    id: def.id,
-    participated: false,
-    role: '',
-    ...(def.hasLevel ? { level: 'participant' as const } : {}),
-    ...(def.hasDays ? { days: 0 } : {}),
-  }));
+export function clampActivityPoints(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.min(MAX_ACTIVITY_POINTS, Math.max(0, Math.round(num)));
 }
 
-export function normalizeActivities(
-  raw?: UnicornActivityEntry[]
-): UnicornActivityEntry[] {
-  const byId = new Map<string, UnicornActivityEntry>();
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (item && typeof item.id === 'string') {
-        byId.set(item.id, item);
-      }
-    }
-  }
-
-  return UNICORN_ACTIVITIES.map((def) => {
-    const found = byId.get(def.id);
-    const participated = Boolean(found?.participated);
-    const role = typeof found?.role === 'string' ? found.role.slice(0, 120) : '';
-    const imageUrl =
-      typeof found?.imageUrl === 'string' && found.imageUrl.length <= 145_000
-        ? found.imageUrl
-        : undefined;
-
-    return {
-      id: def.id,
-      participated,
-      role,
-      ...(def.hasLevel
-        ? { level: found?.level === 'core' ? 'core' : 'participant' }
-        : {}),
-      ...(def.hasDays
-        ? {
-            days: Math.min(
-              14,
-              Math.max(0, Math.round(Number(found?.days ?? 0) || 0))
-            ),
-          }
-        : {}),
-      ...(imageUrl ? { imageUrl } : {}),
-    };
-  });
-}
-
-export function getActivityPoints(entry: UnicornActivityEntry): number {
-  if (!entry.participated) return 0;
-
+function getLegacyActivityPoints(entry: UnicornActivityEntry): number {
   let base = 0;
   switch (entry.id) {
     case 'coc-nhap-ngu':
@@ -212,9 +165,76 @@ export function getActivityPoints(entry: UnicornActivityEntry): number {
       base = 5_000;
       break;
   }
-
   const roleBonus = entry.role.trim().length > 0 ? UNICORN_ROLE_BONUS : 0;
   return base + roleBonus;
+}
+
+export function createDefaultActivities(): UnicornActivityEntry[] {
+  return UNICORN_ACTIVITIES.map((def) => ({
+    id: def.id,
+    participated: false,
+    role: '',
+    points: def.defaultPoints,
+  }));
+}
+
+export function normalizeActivities(
+  raw?: UnicornActivityEntry[]
+): UnicornActivityEntry[] {
+  const byId = new Map<string, UnicornActivityEntry>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item.id === 'string') {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  return UNICORN_ACTIVITIES.map((def) => {
+    const found = byId.get(def.id);
+    const participated = Boolean(found?.participated);
+    const role = typeof found?.role === 'string' ? found.role.slice(0, 120) : '';
+    const imageUrl =
+      typeof found?.imageUrl === 'string' && found.imageUrl.length <= 145_000
+        ? found.imageUrl
+        : undefined;
+
+    const hasCustomPoints =
+      typeof found?.points === 'number' && Number.isFinite(found.points);
+    const resolvedPoints = hasCustomPoints
+      ? clampActivityPoints(found!.points)
+      : participated && found
+        ? getLegacyActivityPoints({
+            id: def.id,
+            participated: true,
+            role,
+            level: found.level,
+            days: found.days,
+          })
+        : def.defaultPoints;
+
+    return {
+      id: def.id,
+      participated,
+      role,
+      points: resolvedPoints,
+      ...(found?.level === 'core' || found?.level === 'participant'
+        ? { level: found.level }
+        : {}),
+      ...(typeof found?.days === 'number' && Number.isFinite(found.days)
+        ? { days: Math.min(14, Math.max(0, Math.round(found.days))) }
+        : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    };
+  });
+}
+
+export function getActivityPoints(entry: UnicornActivityEntry): number {
+  if (!entry.participated) return 0;
+  if (typeof entry.points === 'number' && Number.isFinite(entry.points)) {
+    return clampActivityPoints(entry.points);
+  }
+  return getLegacyActivityPoints(entry);
 }
 
 export interface ActivityCalculationResult {
@@ -254,7 +274,7 @@ export function deriveUnicornTitle(rawActivities?: UnicornActivityEntry[]): stri
   const byId = new Map(activities.map((a) => [a.id, a]));
 
   const coc = byId.get('coc-nhap-ngu');
-  if (coc?.participated && coc.level === 'core') return 'Chiến sĩ Cóc Nhập Ngũ';
+  if (coc?.participated && getActivityPoints(coc) >= 11_000) return 'Chiến sĩ Cóc Nhập Ngũ';
 
   const nhay = byId.get('nhay-10-nam');
   if (nhay?.participated) return 'Dancer 10 Năm B&S';
@@ -327,16 +347,18 @@ export function calculateFromActivities(
   const fu20 = byId.get('su-kien-fu20');
   let rawEnthusiasm = 0;
   if (coc?.participated) {
-    rawEnthusiasm += coc.level === 'core' ? 7 : 5;
+    const pts = getActivityPoints(coc);
+    rawEnthusiasm += pts >= 11_000 ? 7 : Math.max(4, Math.min(7, pts / 1800));
     if (coc.role.trim()) rawEnthusiasm += 0.5;
   }
   if (ori?.participated) {
-    const d = Math.min(14, Math.max(0, ori.days ?? 0));
-    rawEnthusiasm += Math.min(7, Math.max(1, Math.round(d / 2)));
+    const pts = getActivityPoints(ori);
+    rawEnthusiasm += Math.min(7, Math.max(2, pts / 3500));
     if (ori.role.trim()) rawEnthusiasm += 0.5;
   }
   if (fu20?.participated) {
-    rawEnthusiasm += 4;
+    const pts = getActivityPoints(fu20);
+    rawEnthusiasm += Math.min(5, Math.max(3, pts / 2200));
     if (fu20.role.trim()) rawEnthusiasm += 0.5;
   }
   const scoreEnthusiasm = Math.min(
@@ -350,15 +372,15 @@ export function calculateFromActivities(
   const tiengAnh = byId.get('on-thi-tieng-anh');
   let rawTalent = 0;
   if (nhay?.participated) {
-    rawTalent += 6;
+    rawTalent += Math.min(7, Math.max(4, getActivityPoints(nhay) / 2000));
     if (nhay.role.trim()) rawTalent += 0.5;
   }
   if (trungThu?.participated) {
-    rawTalent += 5;
+    rawTalent += Math.min(6, Math.max(3.5, getActivityPoints(trungThu) / 1800));
     if (trungThu.role.trim()) rawTalent += 0.5;
   }
   if (tiengAnh?.participated) {
-    rawTalent += 4;
+    rawTalent += Math.min(5, Math.max(3, getActivityPoints(tiengAnh) / 1800));
     if (tiengAnh.role.trim()) rawTalent += 0.5;
   }
   const scoreTalent = Math.min(
@@ -371,11 +393,11 @@ export function calculateFromActivities(
   const theThao = byId.get('the-thao-khac');
   let rawEnergy = participatedCount * 1.0;
   if (daBanh?.participated) {
-    rawEnergy += 4.5;
+    rawEnergy += Math.min(5.5, Math.max(3.5, getActivityPoints(daBanh) / 1600));
     if (daBanh.role.trim()) rawEnergy += 0.5;
   }
   if (theThao?.participated) {
-    rawEnergy += 3.5;
+    rawEnergy += Math.min(4.5, Math.max(3, getActivityPoints(theThao) / 1600));
     if (theThao.role.trim()) rawEnergy += 0.5;
   }
   const scoreEnergy = Math.min(
@@ -403,19 +425,8 @@ export function calculateFromActivities(
   const syncedProjects: ProjectItem[] = participatedItems
     .slice(0, 5)
     .map(({ entry, def, points }) => {
-      const displayRole =
-        entry.role.trim() ||
-        (entry.id === 'coc-nhap-ngu' && entry.level === 'core'
-          ? 'Thành viên Nòng cốt'
-          : def.defaultRole);
-
-      let impact = `+${formatScoreNumber(points)} điểm`;
-      if (entry.id === 'coc-nhap-ngu') {
-        impact = `${entry.level === 'core' ? 'Nòng cốt' : 'Tham gia'} · +${formatScoreNumber(points)}đ`;
-      } else if (entry.id === 'truc-orientation') {
-        const d = Math.min(14, Math.max(0, entry.days ?? 0));
-        impact = `${d} ngày trực · +${formatScoreNumber(points)}đ`;
-      }
+      const displayRole = entry.role.trim() || def.defaultRole;
+      const impact = `+${formatScoreNumber(points)}đ`;
 
       return {
         id: `act-${entry.id}`,
