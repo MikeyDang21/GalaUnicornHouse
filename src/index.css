@@ -2,8 +2,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-display: 'Syne', 'Plus Jakarta Sans', sans-serif;
+    --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif;
     --bg-charcoal: #141414;
   }
 
@@ -21,27 +21,29 @@
 }
 
 .font-display-wrapped {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
+  font-variation-settings: 'opsz' 36;
 }
 
 .font-syne-wrapped {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.035em;
-}
-
-.font-condensed-wrapped {
-  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
   letter-spacing: -0.025em;
 }
 
+.font-condensed-wrapped {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-variation-settings: 'opsz' 48;
+}
+
 .font-foil-stamp {
-  font-family: 'Chakra Petch', 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .text-wrapped-outline {

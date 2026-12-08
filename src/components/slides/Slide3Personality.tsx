@@ -218,7 +218,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               <div className="flex flex-col items-center gap-1.5">
                 <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                 <div
-                  className="font-condensed-wrapped text-[19.5px] leading-none font-extrabold tracking-[-0.02em] uppercase"
+                  className="font-condensed-wrapped text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                   style={{ writingMode: 'vertical-rl' }}
                 >
                   <span className="text-[#0A0A0A]">2026</span>

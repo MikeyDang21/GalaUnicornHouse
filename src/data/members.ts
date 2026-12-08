@@ -88,7 +88,7 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
         id: 'act-coc-nhap-ngu',
         name: 'Cóc Nhập Ngũ 2026',
         role: 'Media & Thiết kế ấn phẩm',
-        impact: 'Nòng cốt · +13.500đ',
+        impact: 'Nòng cốt +13.500đ',
         palette: ['#F87171', '#FBBF24'],
       },
       {
@@ -151,14 +151,14 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
         id: 'act-truc-orientation',
         name: 'Trực Orientation FPTU',
         role: 'Đội trưởng trực sảnh',
-        impact: '10 ngày trực · +26.500đ',
+        impact: '10 ngày trực +26.500đ',
         palette: ['#3B82F6', '#65A30D'],
       },
       {
         id: 'act-coc-nhap-ngu',
         name: 'Cóc Nhập Ngũ 2026',
         role: 'Ban tổ chức',
-        impact: 'Nòng cốt · +13.500đ',
+        impact: 'Nòng cốt +13.500đ',
         palette: ['#F87171', '#FBBF24'],
       },
       {
@@ -216,7 +216,7 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
         id: 'act-coc-nhap-ngu',
         name: 'Cóc Nhập Ngũ 2026',
         role: 'Trưởng ban Truyền thông',
-        impact: 'Nòng cốt · +13.500đ',
+        impact: 'Nòng cốt +13.500đ',
         palette: ['#F87171', '#FBBF24'],
       },
       {
@@ -279,14 +279,14 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
         id: 'act-truc-orientation',
         name: 'Trực Orientation FPTU',
         role: 'Hỗ trợ tân sinh viên',
-        impact: '4 ngày trực · +11.500đ',
+        impact: '4 ngày trực +11.500đ',
         palette: ['#3B82F6', '#65A30D'],
       },
       {
         id: 'act-coc-nhap-ngu',
         name: 'Cóc Nhập Ngũ 2026',
         role: 'Hậu cần & Kỹ thuật',
-        impact: 'Tham gia · +10.000đ',
+        impact: 'Tham gia +10.000đ',
         palette: ['#F87171', '#FBBF24'],
       },
       {
@@ -342,14 +342,14 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
         id: 'act-coc-nhap-ngu',
         name: 'Cóc Nhập Ngũ 2026',
         role: 'Điều phối Hậu cần',
-        impact: 'Nòng cốt · +13.500đ',
+        impact: 'Nòng cốt +13.500đ',
         palette: ['#F87171', '#FBBF24'],
       },
       {
         id: 'act-truc-orientation',
         name: 'Trực Orientation FPTU',
         role: 'Đội trưởng trực sảnh',
-        impact: '6 ngày trực · +16.500đ',
+        impact: '6 ngày trực +16.500đ',
         palette: ['#3B82F6', '#65A30D'],
       },
       {

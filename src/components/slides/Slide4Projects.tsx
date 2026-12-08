@@ -149,7 +149,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                       x="10"
                       y="28"
                       fill="#FFFFFF"
-                      fontFamily="'Plus Jakarta Sans', sans-serif"
+                      fontFamily="'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif"
                       fontWeight="800"
                       fontSize="15"
                     >
@@ -170,13 +170,16 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                   {proj.name}
                 </div>
                 <div
-                  className={`mt-0.5 break-words text-[11.5px] leading-[1.3] font-semibold transition-colors sm:text-[12px] ${
+                  className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 break-words text-[11.5px] leading-[1.3] font-semibold transition-colors sm:text-[12px] ${
                     isSelected
                       ? 'text-[#FCE7F3] drop-shadow-[0_1px_10px_rgba(244,114,182,0.75)]'
                       : 'text-[#FBCFE8]/90 drop-shadow-[0_1px_6px_rgba(18,6,16,0.9)]'
                   }`}
                 >
-                  {proj.role} · {proj.impact}
+                  <span>{proj.role}</span>
+                  {proj.impact && (
+                    <span>{proj.impact.replace(/\s*·\s*/g, ' ')}</span>
+                  )}
                 </div>
               </div>
 

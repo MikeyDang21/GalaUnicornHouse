@@ -374,7 +374,7 @@ async function drawMemberPortrait(
     .join('');
 
   ctx.fillStyle = c3 || '#FFFFFF';
-  ctx.font = `800 ${Math.round(size * 0.145)}px "Plus Jakarta Sans", sans-serif`;
+  ctx.font = `800 ${Math.round(size * 0.145)}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(initials, x + size / 2, y + size * 0.41);
@@ -461,11 +461,11 @@ async function drawBrandFooter(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 28px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(tag, logoCx + logoR + 24, 1802);
 
   ctx.fillStyle = accentColor;
-  ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
   ctx.fillText('UNICORN.COM/WRAPPED', logoCx + logoR + 24, 1834);
   ctx.restore();
 }
@@ -503,7 +503,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 24px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('UNICORN WRAPPED 2026', pillX + 74, pillY + pillH / 2 + 1);
 
   // Circular Avatar
@@ -543,15 +543,15 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.shadowBlur = 12;
   ctx.shadowOffsetY = 2;
   ctx.fillStyle = '#F9A8D4';
-  ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 36px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('Khoảnh khắc khởi đầu 2026 của', W / 2, 886);
   ctx.restore();
 
   let nameSize = 88;
-  ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+  ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   while (nameSize > 56 && ctx.measureText(member.name).width > 920) {
     nameSize -= 4;
-    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
   const nameLines = wrapLines(ctx, member.name, 920, 2);
   ctx.save();
@@ -585,7 +585,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.shadowBlur = 10;
   ctx.shadowOffsetY = 2;
   ctx.fillStyle = '#FBCFE8';
-  ctx.font = '700 33px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 33px "Be Vietnam Pro", sans-serif';
   const roleLines = wrapLines(ctx, `${member.role} · ${member.department}`, 900, 2);
   roleLines.forEach((line, idx) => {
     ctx.fillText(line, W / 2, afterNameY + 68 + idx * 42);
@@ -593,7 +593,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
 
   const headStartY = afterNameY + 68 + roleLines.length * 42 + 60;
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 42px "Be Vietnam Pro", sans-serif';
   const headLines = wrapLines(ctx, member.introHeadline, 860, 2);
   headLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, headStartY + i * 56);
@@ -601,7 +601,7 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
 
   const subStartY = headStartY + headLines.length * 56 + 34;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.font = '500 32px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 32px "Be Vietnam Pro", sans-serif';
   const subLines = wrapLines(ctx, member.introSubline, 840, 3);
   subLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, subStartY + i * 46);
@@ -630,11 +630,11 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = '#A5B4FC';
-  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 44px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('Đỉnh nóc kịch trần', W / 2, 668);
 
   ctx.save();
-  ctx.font = '800 264px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 264px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const numGrad = ctx.createLinearGradient(0, 710, 0, 960);
   numGrad.addColorStop(0, '#FFFFFF');
   numGrad.addColorStop(1, '#A5B4FC');
@@ -645,7 +645,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.restore();
 
   ctx.save();
-  ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const prefixText = 'ngày đồng hành cùng ';
   const brandText = 'Unicorn';
   const prefixW = ctx.measureText(prefixText).width;
@@ -664,7 +664,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.restore();
 
   ctx.fillStyle = 'rgba(165, 180, 252, 0.85)';
-  ctx.font = '500 36px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 36px "Be Vietnam Pro", sans-serif';
   const subLines = wrapLines(ctx, member.daysSubline, 760, 3);
   subLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, 1170 + i * 52);
@@ -689,7 +689,7 @@ async function renderSlide3Personality(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#A5B4FC';
-  ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('Thẻ tính cách 2026 của bạn', W / 2, 204);
 
   // Centered asymmetric card (no outer blurry box-shadow)
@@ -739,7 +739,7 @@ async function renderSlide3Personality(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
-  ctx.font = '900 36px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(
     flipped
       ? `EDITION 2026  ·  #${String(member.rank).padStart(2, '0')}`
@@ -768,7 +768,7 @@ async function renderSlide3Personality(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 58px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 58px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
     archLines.forEach((line, idx) => {
       ctx.fillText(line, contentX, cy + 626 + idx * 68);
@@ -776,7 +776,7 @@ async function renderSlide3Personality(
 
     const tagY = cy + 626 + archLines.length * 68 + 18;
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
     const tagLines = wrapLines(ctx, member.personality.tagline, contentMaxW, 3);
     tagLines.forEach((line, idx) => {
       ctx.fillText(line, contentX, tagY + idx * 38);
@@ -791,17 +791,17 @@ async function renderSlide3Personality(
     ctx.stroke();
 
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
     ctx.fillText(member.personality.topTraitLabel.toUpperCase(), contentX, divY + 52);
     ctx.fillText(member.personality.energyScoreLabel.toUpperCase(), contentX + 286, divY + 52);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(member.personality.topTraitValue, contentX, divY + 122);
     ctx.fillText(member.personality.energyScoreValue, contentX + 286, divY + 122);
 
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
     ctx.fillText(member.personality.badgeText, contentX + 286, divY + 164);
   } else {
     // BACK FACE (Hồ sơ năng lực + 3 thanh chỉ số Unicorn + Quote)
@@ -809,7 +809,7 @@ async function renderSlide3Personality(
     ctx.textBaseline = 'alphabetic';
 
     ctx.fillStyle = 'rgba(30, 27, 75, 0.84)';
-    ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
     const headerLines = wrapLines(
       ctx,
       `HỒ SƠ NĂNG LỰC · ${member.name.toUpperCase()}`,
@@ -822,7 +822,7 @@ async function renderSlide3Personality(
 
     const archStartY = cy + 124 + headerLines.length * 34 + 34;
     ctx.fillStyle = '#0F172A';
-    ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 52px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
     archLines.forEach((line, idx) => {
       ctx.fillText(line, contentX, archStartY + idx * 62);
@@ -845,12 +845,12 @@ async function renderSlide3Personality(
       const rowY = boxY + 76 + idx * 124;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '700 30px "Be Vietnam Pro", sans-serif';
       ctx.fillText(trait.label, contentX + 34, rowY);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#FDE68A';
-      ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '700 30px "Be Vietnam Pro", sans-serif';
       ctx.fillText(`${trait.score}/100`, contentX + contentMaxW - 34, rowY);
 
       // Bar track
@@ -885,14 +885,14 @@ async function renderSlide3Personality(
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'italic 600 30px "Plus Jakarta Sans", sans-serif';
+    ctx.font = 'italic 600 30px "Be Vietnam Pro", sans-serif';
     const quoteLines = wrapLines(ctx, `"${member.personality.quote}"`, contentMaxW, 3);
     quoteLines.forEach((line, idx) => {
       ctx.fillText(line, contentX, quoteTopY + 54 + idx * 42);
     });
 
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
     const roleLines = wrapLines(ctx, `${member.role} · ${member.department}`, contentMaxW, 2);
     roleLines.forEach((line, idx) => {
       ctx.fillText(line, contentX, cy + 1048 + idx * 34);
@@ -942,7 +942,7 @@ async function renderSlide4Projects(
   drawGlobalStardustOnCanvas(ctx, W, H);
   drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
-  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 52px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
 
   const projects = member.projects;
@@ -960,7 +960,7 @@ async function renderSlide4Projects(
   ctx.shadowBlur = 22;
   ctx.shadowOffsetY = 3;
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 52px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const highlightStart = 'Dự án bạn đã góp sức nhiều nhất'.indexOf('góp sức nhiều nhất');
   let charOffset = 0;
   titleLines.forEach((line, idx) => {
@@ -1009,7 +1009,7 @@ async function renderSlide4Projects(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = idx === 0 ? '#FF85CF' : 'rgba(249, 168, 212, 0.92)';
-    ctx.font = `800 ${compactMode ? 34 : 42}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `800 ${compactMode ? 32 : 40}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     ctx.fillText(`${idx + 1}`, listX, rowMidY);
 
     const thumbSize = compactMode ? 88 : 112;
@@ -1041,7 +1041,7 @@ async function renderSlide4Projects(
       ctx.fillRect(tx, ty, thumbSize, thumbSize);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `800 ${compactMode ? 28 : 36}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `800 ${compactMode ? 28 : 36}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
@@ -1065,11 +1065,13 @@ async function renderSlide4Projects(
 
     const nameSize = compactMode ? 30 : 36;
     const roleSize = compactMode ? 23 : 27;
-    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     const nameLines = wrapLines(ctx, proj.name, textMaxW, 2);
 
-    ctx.font = `600 ${roleSize}px "Plus Jakarta Sans", sans-serif`;
-    const roleLines = wrapLines(ctx, `${proj.role} · ${proj.impact}`, textMaxW, 2);
+    ctx.font = `600 ${roleSize}px "Be Vietnam Pro", sans-serif`;
+    const cleanImpact = proj.impact ? proj.impact.replace(/\s*·\s*/g, ' ') : '';
+    const roleText = cleanImpact ? `${proj.role}  ${cleanImpact}` : proj.role;
+    const roleLines = wrapLines(ctx, roleText, textMaxW, 2);
 
     const nameLineH = nameSize * 1.18;
     const roleLineH = roleSize * 1.24;
@@ -1093,7 +1095,7 @@ async function renderSlide4Projects(
     ctx.shadowColor = 'rgba(244, 114, 182, 0.65)';
     ctx.shadowBlur = 16;
     ctx.shadowOffsetY = 2;
-    ctx.font = `800 ${nameSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     nameLines.forEach((line) => {
       ctx.fillText(line, textX, textY);
       textY += nameLineH;
@@ -1105,7 +1107,7 @@ async function renderSlide4Projects(
     ctx.shadowColor = 'rgba(18, 6, 16, 0.85)';
     ctx.shadowBlur = 8;
     ctx.fillStyle = 'rgba(251, 207, 232, 0.92)';
-    ctx.font = `600 ${roleSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `600 ${roleSize}px "Be Vietnam Pro", sans-serif`;
     roleLines.forEach((line) => {
       ctx.fillText(line, textX, textY);
       textY += roleLineH;
@@ -1163,7 +1165,7 @@ async function renderSlide5RankCard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#A5B4FC';
-  ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('Thứ hạng 2026 của bạn', W / 2, 204);
 
   // Centered asymmetric card (strictly clipped, no top-left blurry corner halo)
@@ -1211,7 +1213,7 @@ async function renderSlide5RankCard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
-  ctx.font = '900 36px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(`2026 WRAPPED  ·  #${member.rank} / 50`, 0, 0);
   ctx.restore();
 
@@ -1233,7 +1235,7 @@ async function renderSlide5RankCard(
 
     // Rank badge cleanly above full name so name uses 100% width
     const rankBadgeText = `#${member.rank} / 50`;
-    ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const badgeW = ctx.measureText(rankBadgeText).width + 36;
     ctx.save();
     drawRoundedRect(ctx, contentX, cy + 490, badgeW, 46, 12);
@@ -1247,17 +1249,17 @@ async function renderSlide5RankCard(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 32px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(rankBadgeText, contentX + 18, cy + 514);
 
     // Full member name (never truncated with ellipsis)
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#FFFFFF';
-    let nameFontSize = 68;
-    ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
-    while (nameFontSize > 46 && ctx.measureText(member.name).width > contentMaxW) {
+    let nameFontSize = 62;
+    ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    while (nameFontSize > 44 && ctx.measureText(member.name).width > contentMaxW) {
       nameFontSize -= 4;
-      ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     }
     const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
     const nameStartY = cy + 610;
@@ -1268,7 +1270,7 @@ async function renderSlide5RankCard(
     // Full "Thành viên Nhà Unicorn · Unicorn House 2026" (never truncated with ellipsis)
     const afterNameY = nameStartY + (nameLines.length - 1) * (nameFontSize * 1.1);
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = '600 27px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '600 27px "Be Vietnam Pro", sans-serif';
     const identityLine = `${member.role} · ${member.department}`;
     const identityLines = wrapLines(ctx, identityLine, contentMaxW, 2);
     identityLines.forEach((line, idx) => {
@@ -1284,12 +1286,12 @@ async function renderSlide5RankCard(
     ctx.stroke();
 
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
     ctx.fillText('TỔNG ĐIỂM', contentX, divY + 58);
     ctx.fillText('TOP % UNICORN', contentX + 290, divY + 58);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 66px "Barlow Condensed", "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 54px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(member.rankScore, contentX, divY + 136);
     ctx.fillText(member.topPercent, contentX + 290, divY + 136);
   } else {
@@ -1298,11 +1300,11 @@ async function renderSlide5RankCard(
     ctx.textBaseline = 'alphabetic';
 
     ctx.fillStyle = '#0F172A';
-    let nameFontSize = 62;
-    ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
-    while (nameFontSize > 44 && ctx.measureText(member.name).width > contentMaxW) {
+    let nameFontSize = 56;
+    ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    while (nameFontSize > 42 && ctx.measureText(member.name).width > contentMaxW) {
       nameFontSize -= 3;
-      ctx.font = `900 ${nameFontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     }
     const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
     nameLines.forEach((line, idx) => {
@@ -1335,11 +1337,11 @@ async function renderSlide5RankCard(
       }
 
       ctx.fillStyle = '#FDE68A';
-      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
       ctx.fillText(`${idx + 1}`, contentX + 28, rowY + 26);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
       const pLines = wrapLines(ctx, proj.name, contentMaxW - 96, 2);
       pLines.forEach((line, li) => {
         ctx.fillText(line, contentX + 66, rowY + 26 + li * 30);
@@ -1347,15 +1349,17 @@ async function renderSlide5RankCard(
 
       const roleStartY = rowY + 26 + pLines.length * 30 + 2;
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
-      const rLines = wrapLines(ctx, `${proj.role} · ${proj.impact}`, contentMaxW - 96, 2);
+      ctx.font = '500 21px "Be Vietnam Pro", sans-serif';
+      const cleanImpact = proj.impact ? proj.impact.replace(/\s*·\s*/g, ' ') : '';
+      const roleText = cleanImpact ? `${proj.role}  ${cleanImpact}` : proj.role;
+      const rLines = wrapLines(ctx, roleText, contentMaxW - 96, 2);
       rLines.forEach((line, li) => {
         ctx.fillText(line, contentX + 66, roleStartY + li * 25);
       });
     });
 
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '800 27px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 27px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(member.personality.archetype, contentX, cy + 1076);
 
     ctx.textAlign = 'right';

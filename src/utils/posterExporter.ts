@@ -318,7 +318,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
       .map((w) => w[0]?.toUpperCase() || '')
       .join('');
     ctx.fillStyle = c3;
-    ctx.font = '800 84px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 84px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(initials, px + pSize / 2, py + pSize * 0.41);
@@ -341,15 +341,15 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
   ctx.fillStyle = '#FFFFFF';
   let nameFontSize = 54;
-  ctx.font = `800 ${nameFontSize}px "Plus Jakarta Sans", sans-serif`;
+  ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   while (nameFontSize > 38 && ctx.measureText(member.name).width > 900) {
     nameFontSize -= 2;
-    ctx.font = `800 ${nameFontSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
   ctx.fillText(member.name, W / 2, 756);
 
   ctx.fillStyle = coral;
-  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
   const roleLine = `${member.role} · ${member.department}`;
   const roleLines = wrapLines(ctx, roleLine, 900, 2);
   roleLines.forEach((line, idx) => {
@@ -365,13 +365,13 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   // Left Column: Top Dự Án 1-5
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
   ctx.fillText('Top Dự Án 1–5', colLeftX, gridTopY);
 
   const projects = member.projects.slice(0, 5);
   let projCursorY = gridTopY + 62;
   projects.forEach((p, i) => {
-    ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 29px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillStyle = 'rgba(252, 165, 165, 0.80)';
     ctx.fillText(`${i + 1}`, colLeftX, projCursorY);
 
@@ -385,11 +385,11 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
   // Right Column: Tính Cách & Chỉ Số
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
   ctx.fillText('Tính Cách & Chỉ Số', colRightX, gridTopY);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 38px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const archLines = wrapLines(ctx, member.personality.archetype, colW, 2);
   archLines.forEach((line, idx) => {
     ctx.fillText(line, colRightX, gridTopY + 62 + idx * 46);
@@ -397,7 +397,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
   const tagStartY = gridTopY + 62 + archLines.length * 46 + 18;
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-  ctx.font = '500 25px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 25px "Be Vietnam Pro", sans-serif';
   const tagLines = wrapLines(ctx, member.personality.tagline, colW, 3);
   tagLines.forEach((line, idx) => {
     ctx.fillText(line, colRightX, tagStartY + idx * 35);
@@ -413,12 +413,12 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(252, 165, 165, 0.80)';
-  ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
   ctx.fillText('ĐIỂM', colRightX, scoreTopY + 46);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 38px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 38px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(member.personality.energyScoreValue, colRightX + colW, scoreTopY + 48);
   ctx.textAlign = 'left';
 
@@ -432,12 +432,12 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-  ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '600 26px "Be Vietnam Pro", sans-serif';
   ctx.fillText('Số Ngày Đồng Hành', colLeftX, kpiTopY + 56);
   ctx.fillText('Thứ Hạng Unicorn', colRightX, kpiTopY + 56);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 72px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 72px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(`${member.daysTogether}`, colLeftX, kpiTopY + 138);
 
   ctx.fillStyle = coral;
@@ -445,7 +445,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillText(rankNumText, colRightX, kpiTopY + 138);
   const rankW = ctx.measureText(rankNumText).width;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.font = '700 38px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 38px "Be Vietnam Pro", sans-serif';
   ctx.fillText('/ 50', colRightX + rankW, kpiTopY + 138);
 
   // 6. Footer Strip with >= 56px bottom padding for airy UNICORN.COM/WRAPPED sign-off
@@ -500,12 +500,12 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = coral;
-  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 29px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('UNICORN.COM/WRAPPED', logoCx + logoR + 24, logoCy);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-  ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
   ctx.fillText('2026 WRAPPED', W - colLeftX, logoCy);
 
   // Full-frame vintage TV static dust & CRT scanline overlay across entire exported poster

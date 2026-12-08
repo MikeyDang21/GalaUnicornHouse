@@ -991,7 +991,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#0A0A0A] z-10 pointer-events-none">
                           <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(26px,4.1dvh,34px)] leading-none font-black tracking-[-0.025em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(22px,3.5dvh,29px)] leading-none font-extrabold tracking-[-0.025em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             <span className="text-[#0A0A0A]">2026</span>
@@ -999,14 +999,14 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                           </div>
                         </div>
 
-                        {/* Left Side: Giant Condensed Black Stacked Flush-Left Typography */}
+                        {/* Left Side: Giant Stacked Flush-Left Display Typography */}
                         <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#0A0A0A] pointer-events-none">
                           <div
-                            className="pr-12 font-condensed-wrapped text-left text-[clamp(44px,6.9dvh,58px)] text-[#0A0A0A]"
+                            className="pr-14 font-condensed-wrapped text-left text-[clamp(34px,5.5dvh,46px)] text-[#0A0A0A]"
                             style={{
-                              fontWeight: 900,
-                              lineHeight: 0.96,
-                              letterSpacing: '-0.035em',
+                              fontWeight: 800,
+                              lineHeight: 0.98,
+                              letterSpacing: '-0.025em',
                             }}
                           >
                             <div>Khoảnh</div>
@@ -1017,14 +1017,14 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                           {/* Full-width Bottom Pack Metadata sitting cleanly above the bottom crimp */}
                           <div className="flex items-end justify-between text-[#0A0A0A]">
                             <span
-                              className="font-condensed-wrapped text-[20px] leading-none uppercase tracking-[-0.02em]"
-                              style={{ fontWeight: 900 }}
+                              className="font-condensed-wrapped text-[18px] leading-none uppercase tracking-[-0.025em]"
+                              style={{ fontWeight: 800 }}
                             >
                               BỘ THẺ
                             </span>
                             <span
-                              className="font-condensed-wrapped tabular-nums text-[19px] leading-none tracking-[-0.02em]"
-                              style={{ fontWeight: 900 }}
+                              className="font-condensed-wrapped tabular-nums text-[18px] leading-none tracking-[-0.025em]"
+                              style={{ fontWeight: 800 }}
                             >
                               {MOMENT_GALLERY_PHOTOS.length} ẢNH
                             </span>
@@ -1150,7 +1150,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                         <div className="flex flex-col items-center gap-1.5">
                           <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[20px] leading-none font-black tracking-[-0.02em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[18px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
@@ -1221,8 +1221,8 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                             ẢNH {String(photoIdx + 1).padStart(2, '0')} / {MOMENT_GALLERY_PHOTOS.length}
                           </div>
                           <h3
-                            className="font-condensed-wrapped font-black text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                            style={{ fontSize: 'clamp(1.42rem, 6vw, 1.92rem)' }}
+                            className="font-condensed-wrapped font-extrabold text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                            style={{ fontSize: 'clamp(1.36rem, 5.6vw, 1.82rem)' }}
                           >
                             Ký ức Nhà{' '}
                             <span
@@ -1246,7 +1246,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                               <div className="text-[10.5px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 THỨ TỰ ẢNH
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[25px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-extrabold text-white">
                                 #{photoIdx + 1} / {MOMENT_GALLERY_PHOTOS.length}
                               </div>
                             </div>
@@ -1254,7 +1254,7 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
                               <div className="text-[10.5px] font-bold tracking-[0.06em] uppercase text-white/80">
                                 HÀNH TRÌNH
                               </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[25px] leading-none font-black text-white">
+                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-extrabold text-white">
                                 2026
                               </div>
                             </div>
