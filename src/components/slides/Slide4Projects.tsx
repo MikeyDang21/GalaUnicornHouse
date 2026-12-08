@@ -18,17 +18,27 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({ member }) => {
       }}
       className="relative flex h-full w-full flex-col justify-center px-6"
     >
+      {/* Centered soft radial contrast cushion so project list stays razor-sharp while corner waves stay vibrant */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 78% 58% at 50% 50%, rgba(20,20,20,0.72) 0%, rgba(20,20,20,0.36) 60%, rgba(20,20,20,0) 100%)',
+        }}
+      />
+
       <motion.h2
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[23px]"
+        className="relative z-10 font-display-wrapped glow-lime mb-4 text-center text-[21px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[23px]"
       >
         Dự án bạn đã <span className="text-[#D9F99D]">góp sức nhiều nhất</span>
       </motion.h2>
 
       {/* Editorial 1..5 list with crisp 1px horizontal dividers */}
-      <div className="w-full border-t border-white/25">
+      <div className="relative z-10 w-full border-t border-white/25">
         {projects.map((proj, index) => {
           const isActive = activeIndex === index;
           const [c1, c2] = proj.palette;

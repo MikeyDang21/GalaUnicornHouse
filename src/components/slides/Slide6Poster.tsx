@@ -55,13 +55,13 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
       }}
       className="relative flex h-full w-full flex-col justify-evenly gap-2.5 px-5 select-none overflow-hidden"
     >
-      {/* Smooth matte charcoal scrim behind caption & editorial summary for crisp contrast */}
+      {/* Centered soft charcoal cushion + light bottom footer band so text & footer stay legible without hiding corner waves */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[66%] z-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] z-0"
         style={{
           background:
-            'linear-gradient(to bottom, rgba(20,20,20,0) 0%, rgba(20,20,20,0.92) 28%, rgba(20,20,20,0.98) 100%)',
+            'radial-gradient(ellipse 84% 64% at 50% 56%, rgba(20,20,20,0.84) 0%, rgba(20,20,20,0.42) 64%, rgba(20,20,20,0) 100%), linear-gradient(to bottom, rgba(20,20,20,0) 76%, rgba(20,20,20,0.56) 100%)',
         }}
       />
 

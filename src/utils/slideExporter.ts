@@ -277,14 +277,14 @@ async function drawBrandFooter(
   accentColor = '#FCA5A5',
   tag = 'UNICORN WRAPPED 2026'
 ) {
-  // Subtle matte bottom scrim so footer typography always stays legible over bright edge thermal waves
+  // Subtle matte bottom edge fade so footer typography stays crisp without obscuring bottom corner waves
   ctx.save();
-  const footerScrim = ctx.createLinearGradient(0, 1650, 0, H);
-  footerScrim.addColorStop(0, 'rgba(14, 14, 18, 0)');
-  footerScrim.addColorStop(0.5, 'rgba(14, 14, 18, 0.55)');
-  footerScrim.addColorStop(1, 'rgba(14, 14, 18, 0.82)');
+  const footerScrim = ctx.createLinearGradient(0, 1700, 0, H);
+  footerScrim.addColorStop(0, 'rgba(20, 20, 20, 0)');
+  footerScrim.addColorStop(0.55, 'rgba(20, 20, 20, 0.34)');
+  footerScrim.addColorStop(1, 'rgba(20, 20, 20, 0.58)');
   ctx.fillStyle = footerScrim;
-  ctx.fillRect(0, 1650, W, H - 1650);
+  ctx.fillRect(0, 1700, W, H - 1700);
   ctx.restore();
 
   const logoR = 44;
@@ -323,11 +323,11 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'intro', W, H);
 
-  // Subtle matte charcoal scrim across lower center matching Slide1Intro on screen
-  const scrim = ctx.createLinearGradient(0, 680, 0, 1460);
-  scrim.addColorStop(0, 'rgba(20,20,20,0)');
-  scrim.addColorStop(0.42, 'rgba(20,20,20,0.84)');
-  scrim.addColorStop(1, 'rgba(20,20,20,0.92)');
+  // Centered radial charcoal cushion matching Slide1Intro on screen without covering the Bottom-Right thermal corner
+  const scrim = ctx.createRadialGradient(W / 2, 1180, 90, W / 2, 1180, 620);
+  scrim.addColorStop(0, 'rgba(20,20,20,0.86)');
+  scrim.addColorStop(0.58, 'rgba(20,20,20,0.46)');
+  scrim.addColorStop(1, 'rgba(20,20,20,0)');
   ctx.fillStyle = scrim;
   ctx.fillRect(0, 680, W, H - 680);
 
@@ -776,21 +776,19 @@ async function renderSlide4Projects(
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'projects', W, H);
 
-  // Dark matte center vignette framing edge thermal waves so both the heading & project list stay crisp
-  const centerVignette = ctx.createLinearGradient(0, 180, 0, 1700);
-  centerVignette.addColorStop(0, 'rgba(18, 18, 22, 0.08)');
-  centerVignette.addColorStop(0.14, 'rgba(18, 18, 22, 0.68)');
-  centerVignette.addColorStop(0.5, 'rgba(18, 18, 22, 0.78)');
-  centerVignette.addColorStop(0.86, 'rgba(18, 18, 22, 0.68)');
-  centerVignette.addColorStop(1, 'rgba(18, 18, 22, 0.08)');
+  // Centered radial contrast cushion behind heading & project list so Top-Right and Bottom-Left waves frame edges cleanly
+  const centerVignette = ctx.createRadialGradient(W / 2, 960, 120, W / 2, 960, 740);
+  centerVignette.addColorStop(0, 'rgba(20, 20, 20, 0.72)');
+  centerVignette.addColorStop(0.58, 'rgba(20, 20, 20, 0.36)');
+  centerVignette.addColorStop(1, 'rgba(20, 20, 20, 0)');
   ctx.fillStyle = centerVignette;
-  ctx.fillRect(0, 180, W, 1520);
+  ctx.fillRect(0, 220, W, 1480);
 
-  // Localized radial contrast cushion behind top heading so white thermal crests never wash it out
-  const titleHalo = ctx.createRadialGradient(W / 2, 410, 40, W / 2, 410, 460);
-  titleHalo.addColorStop(0, 'rgba(16, 16, 20, 0.72)');
-  titleHalo.addColorStop(0.65, 'rgba(16, 16, 20, 0.35)');
-  titleHalo.addColorStop(1, 'rgba(16, 16, 20, 0)');
+  // Localized radial contrast cushion behind top heading
+  const titleHalo = ctx.createRadialGradient(W / 2, 410, 40, W / 2, 410, 440);
+  titleHalo.addColorStop(0, 'rgba(20, 20, 20, 0.68)');
+  titleHalo.addColorStop(0.65, 'rgba(20, 20, 20, 0.28)');
+  titleHalo.addColorStop(1, 'rgba(20, 20, 20, 0)');
   ctx.fillStyle = titleHalo;
   ctx.fillRect(0, 220, W, 420);
 

@@ -140,13 +140,19 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'poster', W, H);
 
-  // Smooth matte charcoal scrim matching Slide6Poster on screen
-  const scrim = ctx.createLinearGradient(0, 560, 0, 1080);
-  scrim.addColorStop(0, 'rgba(20, 20, 20, 0)');
-  scrim.addColorStop(0.45, 'rgba(20, 20, 20, 0.90)');
-  scrim.addColorStop(1, 'rgba(20, 20, 20, 0.98)');
-  ctx.fillStyle = scrim;
+  // Soft centered matte charcoal cushion behind two-column summary & gentle bottom footer fade so corner waves stay vibrant
+  const centerCushion = ctx.createRadialGradient(W / 2, 1180, 140, W / 2, 1180, 720);
+  centerCushion.addColorStop(0, 'rgba(20, 20, 20, 0.84)');
+  centerCushion.addColorStop(0.62, 'rgba(20, 20, 20, 0.42)');
+  centerCushion.addColorStop(1, 'rgba(20, 20, 20, 0)');
+  ctx.fillStyle = centerCushion;
   ctx.fillRect(0, 560, W, H - 560);
+
+  const footerScrim = ctx.createLinearGradient(0, 1620, 0, H);
+  footerScrim.addColorStop(0, 'rgba(20, 20, 20, 0)');
+  footerScrim.addColorStop(1, 'rgba(20, 20, 20, 0.56)');
+  ctx.fillStyle = footerScrim;
+  ctx.fillRect(0, 1620, W, H - 1620);
 
   // Subtle film grain across the backdrop layer before crisp foreground UI
   applyFilmGrainToCanvas(ctx, W, H, 22);

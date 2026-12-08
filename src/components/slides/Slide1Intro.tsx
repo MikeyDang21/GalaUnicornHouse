@@ -16,13 +16,13 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
     >
-      {/* Matte dark charcoal scrim behind lower text area for 100% razor-sharp legibility */}
+      {/* Centered soft matte cushion so typography stays crisp while keeping the Bottom-Right thermal corner visible */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] z-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] z-0"
         style={{
           background:
-            'linear-gradient(to bottom, rgba(20,20,20,0) 0%, rgba(20,20,20,0.92) 34%, rgba(20,20,20,0.92) 100%)',
+            'radial-gradient(ellipse 76% 58% at 50% 62%, rgba(20,20,20,0.88) 0%, rgba(20,20,20,0.48) 58%, rgba(20,20,20,0) 100%)',
         }}
       />
 
