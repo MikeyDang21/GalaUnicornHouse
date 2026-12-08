@@ -140,20 +140,22 @@
   scrollbar-width: none;
 }
 
-/* Floating 4-Point Prism Stars (GPU translate3d + scale + rotate) */
+/* Calm Spotify Wrapped Sparkle Float & Breathe (GPU translate3d + smooth scale + gentle tilt sway) */
 @keyframes prismStarFloat {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(0.75) rotate(-8deg);
+    transform: translate3d(0, 0, 0) rotate(calc(var(--star-rot, 0deg) - 6deg)) scale(0.9);
+    opacity: var(--star-op-min, 0.78);
   }
   50% {
-    transform: translate3d(var(--star-dx, 4px), var(--star-dy, -8px), 0) scale(1.15)
-      rotate(8deg);
+    transform: translate3d(var(--star-dx, 8px), var(--star-dy, -11px), 0)
+      rotate(calc(var(--star-rot, 0deg) + 6deg)) scale(1.08);
+    opacity: 1;
   }
 }
 
 .prism-star-float {
-  will-change: transform;
+  will-change: transform, opacity;
   animation-name: prismStarFloat;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;

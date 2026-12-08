@@ -115,12 +115,12 @@ function traceSlenderFourPointStar(
   hw: number,
   hh: number
 ) {
-  // Exact 0..100 x 0..164 tight-waisted cubic bezier curve mapped around (0,0):
-  // M50 0 C51.4 64, 57.5 80, 100 82 -> cp1=(0.028*hw, -0.22*hh), cp2=(0.15*hw, -0.024*hh)
-  const cNearX = hw * 0.028;
-  const cFarX = hw * 0.15;
-  const cNearY = hh * 0.024;
-  const cFarY = hh * 0.22;
+  // Exact 0..100 x 0..180 concave sharp curve mapped around (0,0):
+  // M50 0 C51.2 68, 56 87, 100 90 -> cp1=(0.024*hw, -0.244*hh), cp2=(0.12*hw, -0.033*hh)
+  const cNearX = hw * 0.024;
+  const cFarX = hw * 0.12;
+  const cNearY = hh * 0.033;
+  const cFarY = hh * 0.244;
 
   ctx.beginPath();
   ctx.moveTo(0, -hh);
@@ -136,140 +136,108 @@ function drawPrismFourPointStar(
   cx: number,
   cy: number,
   starWidth: number,
-  iridescent: boolean
+  iridescent: boolean,
+  rotateDeg = 0
 ) {
   const w = starWidth;
-  const h = starWidth * 1.64;
+  const h = starWidth * 1.8;
   const hw = w / 2;
   const hh = h / 2;
 
   ctx.save();
   ctx.translate(cx, cy);
+  if (rotateDeg) {
+    ctx.rotate((rotateDeg * Math.PI) / 180);
+  }
 
-  // Bold, deeply saturated 7-color rainbow gradients
-  const rainbowBold = ctx.createLinearGradient(-hw * 0.88, -hh * 0.92, hw * 0.88, hh * 0.92);
-  rainbowBold.addColorStop(0, '#FF0055');
-  rainbowBold.addColorStop(0.17, '#FF7A00');
-  rainbowBold.addColorStop(0.33, '#FFE600');
-  rainbowBold.addColorStop(0.5, '#00E676');
-  rainbowBold.addColorStop(0.67, '#00D4FF');
-  rainbowBold.addColorStop(0.84, '#4F46E5');
-  rainbowBold.addColorStop(1, '#D946EF');
+  // Thick Solid 5-Color Spotify Holographic Rainbow Border:
+  // #1D4ED8 -> #06B6D4 -> #D9F99D -> #FB7185 -> #9333EA
+  const rainbowShell = ctx.createLinearGradient(-hw * 0.8, -hh * 0.88, hw * 0.8, hh * 0.88);
+  rainbowShell.addColorStop(0, '#1D4ED8');
+  rainbowShell.addColorStop(0.25, '#06B6D4');
+  rainbowShell.addColorStop(0.5, '#D9F99D');
+  rainbowShell.addColorStop(0.76, '#FB7185');
+  rainbowShell.addColorStop(1, '#9333EA');
 
-  const rainbowInner = ctx.createLinearGradient(hw * 0.88, -hh * 0.88, -hw * 0.88, hh * 0.88);
-  rainbowInner.addColorStop(0, '#00D4FF');
-  rainbowInner.addColorStop(0.17, '#00E676');
-  rainbowInner.addColorStop(0.34, '#FFE600');
-  rainbowInner.addColorStop(0.52, '#FF7A00');
-  rainbowInner.addColorStop(0.68, '#FF0055');
-  rainbowInner.addColorStop(0.84, '#D946EF');
-  rainbowInner.addColorStop(1, '#4F46E5');
-
-  // Foil-Pack Holographic Body (#FFFFFF -> #52E3F4 -> #73EED1 -> #F9DFB3 -> #F495DF -> #B4A7FB)
-  const foilBody = ctx.createLinearGradient(-hw * 0.7, -hh * 0.84, hw * 0.7, hh * 0.84);
-  foilBody.addColorStop(0, '#FFFFFF');
-  foilBody.addColorStop(0.22, '#52E3F4');
-  foilBody.addColorStop(0.45, '#73EED1');
-  foilBody.addColorStop(0.66, '#F9DFB3');
-  foilBody.addColorStop(0.84, '#F495DF');
-  foilBody.addColorStop(1, '#B4A7FB');
-
-  // 1. Outer Saturated 7-Color Rainbow Shell (razor-sharp outer rainbow frame)
+  // Layer 1: Crisp Outer Rainbow Shell (tight low-blur shadow so edges stay razor-sharp)
   ctx.save();
   traceSlenderFourPointStar(ctx, hw, hh);
-  ctx.shadowColor = iridescent ? 'rgba(0, 212, 255, 0.58)' : 'rgba(0, 212, 255, 0.48)';
-  ctx.shadowBlur = starWidth * 0.44;
-  ctx.shadowOffsetY = Math.max(4, starWidth * 0.08);
-  ctx.fillStyle = rainbowBold;
+  ctx.shadowColor = iridescent ? 'rgba(6, 182, 212, 0.45)' : 'rgba(6, 182, 212, 0.34)';
+  ctx.shadowBlur = Math.max(4, starWidth * 0.14);
+  ctx.fillStyle = rainbowShell;
   ctx.fill();
+  ctx.strokeStyle = rainbowShell;
+  ctx.lineWidth = Math.max(2.4, starWidth * (iridescent ? 0.062 : 0.052));
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 8;
+  ctx.stroke();
   ctx.restore();
 
-  // 2. Inner 78% Sculpted Foil Pack Holographic Body + Bold Inner Rainbow Border
-  const ihw = hw * 0.78;
-  const ihh = hh * 0.78;
-  const cNearX = ihw * 0.028;
-  const cFarX = ihw * 0.15;
-  const cNearY = ihh * 0.024;
-  const cFarY = ihh * 0.22;
+  // Layer 2: Molded 3D Metallic Silver-Ice Core (#FFFFFF -> #BAE6FD -> #60A5FA)
+  const ihw = hw * 0.79;
+  const ihh = hh * 0.79;
+  const icNearX = ihw * 0.024;
+  const icFarX = ihw * 0.12;
+  const icNearY = ihh * 0.033;
+  const icFarY = ihh * 0.244;
 
   traceSlenderFourPointStar(ctx, ihw, ihh);
-  ctx.fillStyle = foilBody;
+  const metalCore = ctx.createLinearGradient(-ihw * 0.64, -ihh * 0.8, ihw * 0.64, ihh * 0.8);
+  metalCore.addColorStop(0, '#FFFFFF');
+  metalCore.addColorStop(0.48, '#BAE6FD');
+  metalCore.addColorStop(1, '#60A5FA');
+  ctx.fillStyle = metalCore;
   ctx.fill();
-  ctx.strokeStyle = rainbowInner;
-  ctx.lineWidth = Math.max(2.2, starWidth * 0.044);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = Math.max(1.0, starWidth * 0.02);
   ctx.lineJoin = 'miter';
-  ctx.miterLimit = 10;
+  ctx.miterLimit = 8;
   ctx.stroke();
 
-  // Top-left Ice-Silver -> Cyan facet
+  // Crisp 3D cast facets inside metallic core
   ctx.beginPath();
   ctx.moveTo(0, -ihh);
   ctx.lineTo(0, 0);
   ctx.lineTo(-ihw, 0);
-  ctx.bezierCurveTo(-cFarX, -cNearY, -cNearX, -cFarY, 0, -ihh);
+  ctx.bezierCurveTo(-icFarX, -icNearY, -icNearX, -icFarY, 0, -ihh);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
   ctx.fill();
 
-  // Top-right Mint Aqua -> Champagne facet
-  ctx.beginPath();
-  ctx.moveTo(0, -ihh);
-  ctx.bezierCurveTo(cNearX, -cFarY, cFarX, -cNearY, ihw, 0);
-  ctx.lineTo(0, 0);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(249, 223, 179, 0.28)';
-  ctx.fill();
-
-  // Bottom-left Cyan -> Lavender facet
-  ctx.beginPath();
-  ctx.moveTo(-ihw, 0);
-  ctx.lineTo(0, 0);
-  ctx.lineTo(0, ihh);
-  ctx.bezierCurveTo(-cNearX, cFarY, -cFarX, cNearY, -ihw, 0);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(82, 227, 244, 0.24)';
-  ctx.fill();
-
-  // Bottom-right Orchid -> Periwinkle depth facet
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(ihw, 0);
-  ctx.bezierCurveTo(cFarX, cNearY, cNearX, cFarY, 0, ihh);
+  ctx.bezierCurveTo(icFarX, icNearY, icNearX, icFarY, 0, ihh);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(180, 167, 251, 0.36)';
+  ctx.fillStyle = 'rgba(29, 78, 216, 0.34)';
   ctx.fill();
 
-  // 3. Bold Nested Inner 54% Rainbow Star Border inside the Foil Body
-  const nhw = ihw * 0.54;
-  const nhh = ihh * 0.54;
-  traceSlenderFourPointStar(ctx, nhw, nhh);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
-  ctx.fill();
-  ctx.strokeStyle = rainbowBold;
-  ctx.lineWidth = Math.max(2.0, starWidth * 0.036);
-  ctx.lineJoin = 'miter';
-  ctx.miterLimit = 10;
-  ctx.stroke();
-
-  // Crisp specular ridge spines + luminous center
   ctx.beginPath();
-  ctx.moveTo(0, -ihh * 0.92);
-  ctx.lineTo(0, ihh * 0.92);
-  ctx.moveTo(-ihw * 0.92, 0);
-  ctx.lineTo(ihw * 0.92, 0);
+  ctx.moveTo(0, -ihh);
+  ctx.bezierCurveTo(icNearX, -icFarY, icFarX, -icNearY, ihw, 0);
+  ctx.lineTo(0, 0);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(96, 165, 250, 0.28)';
+  ctx.fill();
+
+  // Crisp specular ridge spines + bright center core
+  ctx.beginPath();
+  ctx.moveTo(0, -ihh * 0.91);
+  ctx.lineTo(0, ihh * 0.91);
+  ctx.moveTo(-ihw * 0.84, 0);
+  ctx.lineTo(ihw * 0.84, 0);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.lineWidth = Math.max(1.3, starWidth * 0.024);
+  ctx.lineWidth = Math.max(1.2, starWidth * 0.025);
   ctx.lineCap = 'round';
   ctx.stroke();
 
-  const hubRadius = ihw * 0.22;
-  const hubGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, hubRadius);
-  hubGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-  hubGrad.addColorStop(0.55, 'rgba(228, 236, 245, 0.45)');
-  hubGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  const hubGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, ihw * 0.3);
+  hubGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  hubGrad.addColorStop(0.55, 'rgba(186, 230, 253, 0.65)');
+  hubGrad.addColorStop(1, 'rgba(96, 165, 250, 0)');
   ctx.fillStyle = hubGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, hubRadius, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, ihw * 0.18, ihh * 0.16, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -288,7 +256,7 @@ function drawPrismSparklesCanvas(
   for (const s of stars) {
     const cx = bx + (s.x / 100) * bw;
     const cy = by + (s.y / 100) * bh;
-    drawPrismFourPointStar(ctx, cx, cy, s.width * scale, iridescent);
+    drawPrismFourPointStar(ctx, cx, cy, s.width * scale, iridescent, s.rotate);
   }
 }
 
