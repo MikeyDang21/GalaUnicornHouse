@@ -18,6 +18,7 @@ import { Slide1Intro } from './slides/Slide1Intro';
 import { Slide2Days } from './slides/Slide2Days';
 import { Slide3Personality } from './slides/Slide3Personality';
 import { Slide4Projects } from './slides/Slide4Projects';
+import { SlideTop20Teaser } from './slides/SlideTop20Teaser';
 import { Slide5FoilPack } from './slides/Slide5FoilPack';
 import { Slide6Poster } from './slides/Slide6Poster';
 
@@ -45,6 +46,7 @@ const SLIDE_VARIANTS: ThermalVariant[] = [
   'days',
   'personality',
   'projects',
+  'teaser20',
   'pack',
   'poster',
 ];
@@ -55,6 +57,7 @@ const SLIDE_LABELS = [
   'Số ngày',
   'Thẻ tính cách',
   'Top 5 dự án',
+  'Dự đoán Top 20',
   'Túi thẻ Top 50',
   'Poster 9:16',
 ];
@@ -495,7 +498,8 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 onPlayTrack={onPlayProjectTrack}
               />
             )}
-            {slideIndex === 5 && (
+            {slideIndex === 5 && <SlideTop20Teaser />}
+            {slideIndex === 6 && (
               <Slide5FoilPack
                 member={member}
                 allMembers={allMembers}
@@ -504,14 +508,14 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 onFlipChange={setSlide5Flipped}
               />
             )}
-            {slideIndex === 6 && (
+            {slideIndex === 7 && (
               <Slide6Poster
                 member={member}
                 onOpenShare={() => {
                   setShareInitialPayload(null);
                   setIsShareOpen(true);
                 }}
-                onFallbackPreview={(blob) => openShareModalWithFallback(blob, 5)}
+                onFallbackPreview={(blob) => openShareModalWithFallback(blob, 6)}
                 onSavedToast={showToast}
               />
             )}

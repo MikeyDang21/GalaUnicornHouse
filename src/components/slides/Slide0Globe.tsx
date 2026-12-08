@@ -22,15 +22,6 @@ export const Slide0Globe: React.FC = () => {
           <span className="block whitespace-nowrap">rộng lớn này, hành trình</span>
           <span className="block whitespace-nowrap">2026 đã gọi tên bạn</span>
         </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-4 text-[15px] font-medium leading-[1.4] tracking-[-0.01em] text-[#FEF08A]/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
-        >
-          Và bây giờ sẽ đến lượt của bạn.
-        </motion.p>
       </div>
 
       {/* Lower-half 3D spinning thermal globe rising into bottom ~40% of screen */}

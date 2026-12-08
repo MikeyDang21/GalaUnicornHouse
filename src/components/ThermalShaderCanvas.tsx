@@ -7,6 +7,7 @@ export type ThermalVariant =
   | 'days'
   | 'personality'
   | 'projects'
+  | 'teaser20'
   | 'pack'
   | 'poster';
 
@@ -60,7 +61,8 @@ const VARIANT_INDEX: Record<ThermalVariant, number> = {
   projects: 4,
   pack: 5,
   poster: 6,
-  globe: 7,
+  teaser20: 7,
+  globe: 8,
 };
 
 const VERTEX_SHADER = `
@@ -208,7 +210,7 @@ const FRAGMENT_SHADER = `
         vec3(0.9922, 0.8784, 0.2784), // #FDE047
         modulated
       );
-    } else {
+    } else if (vId < 6.5) {
       // Variant 6 (Slide 6 - Unicorn Signature): #FF2E93 -> #C084FC -> #2DD4BF -> #D9F99D
       return mix4Spectrum(
         vec3(1.0000, 0.1804, 0.5765), // #FF2E93
@@ -217,15 +219,24 @@ const FRAGMENT_SHADER = `
         vec3(0.8510, 0.9765, 0.6157), // #D9F99D
         modulated
       );
+    } else {
+      // Variant 7 (Top 20% Teaser - Electric Sunset Prism): #1D4ED8 -> #EC4899 -> #F59E0B -> #D9F99D
+      return mix4Spectrum(
+        vec3(0.1137, 0.3059, 0.8471), // #1D4ED8
+        vec3(0.9255, 0.2824, 0.6000), // #EC4899
+        vec3(0.9608, 0.6196, 0.0431), // #F59E0B
+        vec3(0.8510, 0.9765, 0.6157), // #D9F99D
+        modulated
+      );
     }
   }
 
-  // +1.0 = Top-Left & Bottom-Right (HomeEntry, Slide 1, Slide 3, Slide 5)
+  // +1.0 = Top-Left & Bottom-Right (HomeEntry, Slide 1, Slide 3, Slide 5, Top 20% Teaser)
   // -1.0 = Top-Right & Bottom-Left (Slide 2, Slide 4, Slide 6)
   float getCornerSign(float vId) {
     if (vId > 1.5 && vId < 2.5) return -1.0;
     if (vId > 3.5 && vId < 4.5) return -1.0;
-    if (vId > 5.5) return -1.0;
+    if (vId > 5.5 && vId < 6.5) return -1.0;
     return 1.0;
   }
 
@@ -294,10 +305,10 @@ const FRAGMENT_SHADER = `
     vec2 warpDelta = warp1 * 0.26 + warp2 * 0.11;
 
     float signTo = getCornerSign(u_toVariant);
-    float waveTo = u_toVariant > 6.5
+    float waveTo = u_toVariant > 7.5
       ? 0.0
       : computeCornerPotential(mPos, mRes, warpDelta, signTo, u_time, u_impulse);
-    vec3 colTo = (u_toVariant <= 6.5 && waveTo > 0.01)
+    vec3 colTo = (u_toVariant <= 7.5 && waveTo > 0.01)
       ? evalVariantSpectrum(u_toVariant, waveTo)
       : vec3(0.0784, 0.0784, 0.0784);
 
@@ -305,12 +316,12 @@ const FRAGMENT_SHADER = `
 
     if (u_mix < 0.999) {
       float signFrom = getCornerSign(u_fromVariant);
-      float waveFrom = u_fromVariant > 6.5
+      float waveFrom = u_fromVariant > 7.5
         ? 0.0
-        : (abs(signFrom - signTo) < 0.1 && u_toVariant <= 6.5)
+        : (abs(signFrom - signTo) < 0.1 && u_toVariant <= 7.5)
           ? waveTo
           : computeCornerPotential(mPos, mRes, warpDelta, signFrom, u_time, u_impulse);
-      vec3 colFrom = (u_fromVariant <= 6.5 && waveFrom > 0.01)
+      vec3 colFrom = (u_fromVariant <= 7.5 && waveFrom > 0.01)
         ? evalVariantSpectrum(u_fromVariant, waveFrom)
         : vec3(0.0784, 0.0784, 0.0784);
       finalCol = mix(colFrom, colTo, u_mix);
