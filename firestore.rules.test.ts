@@ -189,4 +189,13 @@ export const DIRTY_DOZEN_CASES: SecurityTestCase[] = [
     payload: VALID_MEMBER_FIXTURE,
     expected: 'ALLOWED',
   },
+  {
+    id: 14,
+    name: 'Verified tertiary admin email allowed to update single member',
+    operation: 'update',
+    path: 'members/minh-anh',
+    auth: { uid: 'admin-3', email: 'suongltkse180233@fpt.edu.vn', email_verified: true },
+    payload: VALID_MEMBER_FIXTURE,
+    expected: 'ALLOWED',
+  },
 ];

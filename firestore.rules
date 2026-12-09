@@ -33,7 +33,8 @@ service cloud.firestore {
         request.auth.token.email in [
           'locdanghuynhtan1@gmail.com',
           'mikeydang735@gmail.com',
-          'phuongnhdse182276@fpt.edu.vn'
+          'phuongnhdse182276@fpt.edu.vn',
+          'suongltkse180233@fpt.edu.vn'
         ]
       );
     }

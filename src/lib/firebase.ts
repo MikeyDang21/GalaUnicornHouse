@@ -77,6 +77,7 @@ export const ADMIN_EMAILS = [
   'locdanghuynhtan1@gmail.com',
   'mikeydang735@gmail.com',
   'phuongnhdse182276@fpt.edu.vn',
+  'suongltkse180233@fpt.edu.vn',
 ] as const;
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {

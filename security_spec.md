@@ -6,7 +6,7 @@
    - `visibility` MUST equal `'public'` on every member document, and public `list` queries MUST explicitly filter `where('visibility', '==', 'public')`.
 2. **Strict Admin Write Gate (`isAdmin()`):**
    - Public visitors on `/` can never create, update, or delete `members` or `admins` documents.
-   - Only verified Google-authenticated admins (`request.auth.token.email_verified == true` AND either `/admins/{uid}` exists or `request.auth.token.email in ['locdanghuynhtan1@gmail.com', 'mikeydang735@gmail.com', 'phuongnhdse182276@fpt.edu.vn']`) can mutate `members` or `admins`.
+   - Only verified Google-authenticated admins (`request.auth.token.email_verified == true` AND either `/admins/{uid}` exists or `request.auth.token.email in ['locdanghuynhtan1@gmail.com', 'mikeydang735@gmail.com', 'phuongnhdse182276@fpt.edu.vn', 'suongltkse180233@fpt.edu.vn']`) can mutate `members` or `admins`.
 3. **Document & Portrait Boundaries:**
    - Document IDs MUST match `^[a-zA-Z0-9_-]+$` and `1 <= size <= 128`, and `data.id == memberId`.
    - `portraitUrl` MUST be a string `<= 500000` characters (`< 500KB` compressed base64).
