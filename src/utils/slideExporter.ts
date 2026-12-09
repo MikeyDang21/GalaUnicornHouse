@@ -941,6 +941,7 @@ async function renderSlide4Projects(
 
   drawGlobalStardustOnCanvas(ctx, W, H);
   drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
+  drawPrismSparklesCanvas(ctx, PRISM_FG_LIST_STARS, 0, 0, W, H, true, 2.4);
 
   ctx.font = '800 52px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
@@ -1122,9 +1123,6 @@ async function renderSlide4Projects(
     ctx.lineTo(listX + listW, startY);
     ctx.stroke();
   }
-
-  // Foreground iridescent 4-point prism stars framing projects list container
-  drawPrismSparklesCanvas(ctx, PRISM_FG_LIST_STARS, 0, 0, W, H, true, 2.4);
 
   await drawBrandFooter(ctx, '#D9F99D', `${member.name.toUpperCase()} · DẤU ẤN DỰ ÁN`);
 }

@@ -24,7 +24,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   onFlipChange,
 }) => {
   const [phase, setPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
-  const [viewMode, setViewMode] = useState<'rank' | 'top5'>('rank');
+  const [viewMode, setViewMode] = useState<'rank' | 'top20'>('rank');
   const [isFlipped, setIsFlipped] = useState(false);
   const [tearProgress, setTearProgress] = useState(0);
   const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
@@ -89,12 +89,80 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
     });
   }, []);
 
-  const top5Members = useMemo(() => {
-    const sorted = [...allMembers].sort((a, b) => a.rank - b.rank).slice(0, 5);
-    if (!sorted.some((m) => m.id === member.id) && sorted.length >= 5) {
-      sorted[4] = member;
+  const top10Slots = useMemo(() => {
+    const byId = new Map<string, MemberProfile>();
+    for (const m of allMembers) {
+      byId.set(m.id, m);
     }
-    return sorted;
+    if (!byId.has(member.id)) {
+      byId.set(member.id, member);
+    }
+
+    const parseNumericScore = (score: string) =>
+      Number(String(score || '0').replace(/[^\d]/g, '')) || 0;
+
+    const sorted = Array.from(byId.values()).sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return parseNumericScore(b.rankScore) - parseNumericScore(a.rankScore);
+    });
+
+    if (sorted.length >= 10) {
+      return sorted.slice(0, 10).map((m, idx) => ({
+        slotRank: idx + 1,
+        memberProfile: m,
+        displayRank: m.rank || idx + 1,
+        displayName: m.name,
+        displayPercent: m.topPercent,
+        displayScore: m.rankScore,
+        isSelf: m.id === member.id,
+        isPlaceholder: false,
+      }));
+    }
+
+    const slots: Array<MemberProfile | null> = Array(10).fill(null);
+    const leftovers: MemberProfile[] = [];
+
+    for (const m of sorted) {
+      const targetIdx = m.rank - 1;
+      if (targetIdx >= 0 && targetIdx < 10 && !slots[targetIdx]) {
+        slots[targetIdx] = m;
+      } else {
+        leftovers.push(m);
+      }
+    }
+
+    for (const m of leftovers) {
+      const openIdx = slots.findIndex((s) => s === null);
+      if (openIdx === -1) break;
+      slots[openIdx] = m;
+    }
+
+    return slots.map((m, idx) => {
+      const slotRank = idx + 1;
+      if (m) {
+        return {
+          slotRank,
+          memberProfile: m,
+          displayRank: m.rank || slotRank,
+          displayName: m.name,
+          displayPercent: m.topPercent,
+          displayScore: m.rankScore,
+          isSelf: m.id === member.id,
+          isPlaceholder: false,
+        };
+      }
+      const pct = ((slotRank / 50) * 100).toFixed(0);
+      return {
+        slotRank,
+        memberProfile: null,
+        displayRank: slotRank,
+        displayName: `Kỳ lân #${slotRank}`,
+        displayPercent: `Top ${pct}%`,
+        displayScore: 'Chờ lộ diện',
+        isSelf: false,
+        isPlaceholder: true,
+      };
+    });
   }, [allMembers, member]);
 
   const triggerOpen = () => {
@@ -735,7 +803,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   </motion.div>
                 </div>
 
-                {/* Flip hint + Top 5 Showcase / Reset controls */}
+                {/* Flip hint + Top 20 Showcase / Reset controls */}
                 <div className="mt-3.5 flex flex-col items-center gap-2">
                   <button
                     type="button"
@@ -749,11 +817,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setViewMode('top5');
+                        setViewMode('top20');
                       }}
                       className="min-h-[38px] rounded-lg bg-white/12 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
                     >
-                      Xem Top 5 Bảng Vàng
+                      Xem Top 20 Bảng Vàng
                     </button>
                     <button
                       type="button"
@@ -766,60 +834,125 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                 </div>
               </div>
             ) : (
-              /* 2-over-3 Top 5 Mini-Card Showcase */
-              <div className="flex w-full max-w-[360px] flex-col items-center">
-                <h3 className="font-display-wrapped mb-3.5 text-[20px] font-extrabold text-[#A5B4FC]">
-                  Top 5 Unicorn 2026
-                </h3>
-
-                <div className="flex items-center justify-center gap-2.5 mb-2.5">
-                  {top5Members.slice(0, 2).map((m, idx) => (
-                    <MiniTopCard
-                      key={m.id}
-                      m={m}
-                      isSelf={m.id === member.id}
-                      tilt={idx === 0 ? -2.5 : 2.5}
-                    />
-                  ))}
+              /* 10-Card Leaderboard Showcase + Top 10 Member Ranking List */
+              <div className="flex h-full w-full max-w-[368px] flex-col items-center">
+                <div className="mb-2 text-center shrink-0">
+                  <h3 className="font-display-wrapped text-[20px] leading-tight font-extrabold text-[#A5B4FC]">
+                    Top 20 Unicorn 2026
+                  </h3>
+                  <p className="mt-0.5 text-[11px] font-medium text-white/65">
+                    10 thẻ vinh danh &amp; danh sách 10 kỳ lân xuất sắc nhất
+                  </p>
                 </div>
 
-                <div className="flex items-center justify-center gap-2">
-                  {top5Members.slice(2, 5).map((m, idx) => (
-                    <MiniTopCard
-                      key={m.id}
-                      m={m}
-                      isSelf={m.id === member.id}
-                      tilt={idx === 0 ? -1.5 : idx === 2 ? 1.5 : 0}
-                      compact
-                    />
-                  ))}
-                </div>
-
-                <div className="mt-4 w-full max-w-[270px] space-y-1">
-                  {top5Members.map((m, idx) => (
-                    <div
-                      key={m.id}
-                      className={`flex items-center gap-3 text-[14px] font-bold ${
-                        m.id === member.id ? 'text-[#FDE68A]' : 'text-[#A5B4FC]'
-                      }`}
-                    >
-                      <span className="w-4 tabular-nums opacity-80">{idx + 1}</span>
-                      <span className="truncate flex-1 leading-[1.38]">{m.name}</span>
-                      <span className="tabular-nums text-[12px] opacity-80">#{m.rank}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setViewMode('rank');
-                  }}
-                  className="mt-3 min-h-[40px] rounded-lg bg-white/12 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                {/* Isolated Scroll Area: 10 Holographic Cards + Top 10 Ranking List */}
+                <div
+                  onWheel={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  className="no-scrollbar flex-1 min-h-0 w-full overflow-y-auto overscroll-contain touch-pan-y pr-0.5 pb-2"
                 >
-                  ← Quay lại thẻ #{member.rank} của bạn
-                </button>
+                  {/* 10 Cards Balanced Showcase (4 + 4 + 2 centered) */}
+                  <div className="flex flex-wrap justify-center gap-2 px-1 pt-1">
+                    {top10Slots.map((slot) => (
+                      <div key={slot.memberProfile?.id ?? `slot-${slot.slotRank}`} className="w-[78px] shrink-0">
+                        <MiniTopCard
+                          slotRank={slot.slotRank}
+                          displayRank={slot.displayRank}
+                          displayName={slot.displayName}
+                          displayPercent={slot.displayPercent}
+                          memberProfile={slot.memberProfile}
+                          isSelf={slot.isSelf}
+                          isPlaceholder={slot.isPlaceholder}
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Top 10 Ranking List */}
+                  <div className="mt-4 rounded-2xl border border-white/14 bg-[#14141A]/75 px-3 py-2.5 backdrop-blur-md">
+                    <div className="mb-2 flex items-center justify-between border-b border-white/12 pb-1.5">
+                      <span className="text-[11px] font-extrabold tracking-[0.06em] uppercase text-[#D9F99D]">
+                        Danh sách Top 10
+                      </span>
+                      <span className="text-[10.5px] font-semibold text-white/60">
+                        10 / 50 thành viên
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-white/10">
+                      {top10Slots.map((slot) => (
+                        <div
+                          key={`row-${slot.memberProfile?.id ?? slot.slotRank}`}
+                          className={`flex items-center gap-2.5 py-1.5 text-[12.5px] ${
+                            slot.isSelf
+                              ? 'font-extrabold text-[#FDE68A]'
+                              : 'font-bold text-white/92'
+                          }`}
+                        >
+                          <span
+                            className={`w-6 shrink-0 text-center tabular-nums text-[11.5px] font-extrabold ${
+                              slot.slotRank <= 3
+                                ? 'text-[#D9F99D]'
+                                : slot.isSelf
+                                  ? 'text-[#FDE68A]'
+                                  : 'text-white/65'
+                            }`}
+                          >
+                            {slot.slotRank}
+                          </span>
+
+                          {slot.memberProfile ? (
+                            <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/35">
+                              <MemberPortrait
+                                member={slot.memberProfile}
+                                className="h-full w-full"
+                                roundedClass="rounded-full"
+                              />
+                            </div>
+                          ) : (
+                            <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/35">
+                              <UnicornMark className="h-full w-full ring-0" />
+                            </div>
+                          )}
+
+                          <span className="min-w-0 flex-1 truncate leading-[1.3]">
+                            {slot.displayName}
+                          </span>
+
+                          <span className="shrink-0 tabular-nums text-[11px] opacity-75">
+                            {slot.displayScore}
+                          </span>
+
+                          <span className="w-8 shrink-0 text-right tabular-nums text-[11px] opacity-85">
+                            #{slot.displayRank}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sticky Footer Action Bar */}
+                <div className="mt-2.5 flex shrink-0 flex-col items-center gap-1">
+                  {member.rank > 10 && (
+                    <span className="text-[11px] font-semibold text-[#FDE68A]/90">
+                      Thứ hạng hiện tại của bạn: #{member.rank} / 50
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewMode('rank');
+                    }}
+                    className="min-h-[38px] rounded-lg bg-white/14 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/22 transition-colors cursor-pointer"
+                  >
+                    ← Quay lại thẻ #{member.rank} của bạn
+                  </button>
+                </div>
               </div>
             )}
           </motion.div>
@@ -830,27 +963,40 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 };
 
 const MiniTopCard: React.FC<{
-  m: MemberProfile;
+  slotRank: number;
+  displayRank: number;
+  displayName: string;
+  displayPercent: string;
+  memberProfile: MemberProfile | null;
   isSelf: boolean;
-  tilt: number;
-  compact?: boolean;
-}> = ({ m, isSelf, tilt, compact = false }) => {
-  const w = compact ? 'w-[100px] h-[136px]' : 'w-[122px] h-[162px]';
+  isPlaceholder: boolean;
+}> = ({
+  slotRank,
+  displayRank,
+  displayName,
+  displayPercent,
+  memberProfile,
+  isSelf,
+  isPlaceholder,
+}) => {
+  const isTop3 = slotRank <= 3;
   return (
     <div
-      className={`relative text-white ${w} ${isSelf ? 'z-10' : ''}`}
+      className={`relative w-full aspect-[3/4] text-white ${isSelf ? 'z-10' : ''}`}
       style={{
         overflow: 'hidden',
         isolation: 'isolate',
         WebkitMaskImage: '-webkit-radial-gradient(white, black)',
-        transform: `rotate(${tilt}deg) ${isSelf ? 'scale(1.04)' : ''}`,
-        borderTopLeftRadius: compact ? '28px' : '34px',
+        transform: isSelf ? 'scale(1.03)' : undefined,
+        borderTopLeftRadius: '20px',
         borderTopRightRadius: '7px',
         borderBottomRightRadius: '7px',
         borderBottomLeftRadius: '7px',
         border: isSelf
-          ? '1.5px solid rgba(255, 255, 255, 0.85)'
-          : '1px solid rgba(255, 255, 255, 0.35)',
+          ? '1.5px solid rgba(253, 230, 138, 0.95)'
+          : isTop3
+            ? '1.2px solid rgba(217, 249, 157, 0.72)'
+            : '1px solid rgba(255, 255, 255, 0.35)',
         background:
           'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
       }}
@@ -884,41 +1030,45 @@ const MiniTopCard: React.FC<{
         </>
       )}
 
-      <div className="absolute top-0 right-0 bottom-0 w-[16px] bg-white/28 text-[#0A0A0A] flex flex-col items-center justify-between py-1.5 z-10">
+      <div className="absolute top-0 right-0 bottom-0 w-[13px] bg-white/28 text-[#0A0A0A] flex flex-col items-center justify-between py-1 z-10">
         <span
-          className="font-condensed-wrapped whitespace-nowrap text-[7.5px] font-extrabold tracking-tight uppercase"
+          className="font-condensed-wrapped whitespace-nowrap text-[6px] font-extrabold tracking-tight uppercase"
           style={{ writingMode: 'vertical-rl' }}
         >
-          2026 WRAPPED
+          2026
         </span>
         <span
-          className="text-[7px] font-extrabold tabular-nums"
+          className="text-[6.5px] font-extrabold tabular-nums"
           style={{ writingMode: 'vertical-rl' }}
         >
-          #{m.rank}
+          #{displayRank}
         </span>
       </div>
 
-      <div className="relative z-10 flex h-full flex-col justify-between p-2 pr-5">
+      <div className="relative z-10 flex h-full flex-col justify-between p-1.5 pr-4">
         <div
-          className={`rounded-full overflow-hidden ${
-            isSelf ? 'border-2 border-white' : 'border border-white/70'
-          } ${compact ? 'w-[54px] h-[54px]' : 'w-[68px] h-[68px]'}`}
+          className={`h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden flex items-center justify-center ${
+            isSelf ? 'border-2 border-[#FDE68A]' : 'border border-white/70'
+          }`}
         >
-          <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
+          {memberProfile ? (
+            <MemberPortrait
+              member={memberProfile}
+              className="h-full w-full"
+              roundedClass="rounded-full"
+            />
+          ) : (
+            <UnicornMark className="h-full w-full ring-0" />
+          )}
         </div>
 
-        <div>
-          <div
-            className={`font-condensed-wrapped truncate font-extrabold leading-[1.32] drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)] ${
-              compact ? 'text-[13px]' : 'text-[15px]'
-            }`}
-          >
-            {m.name}
+        <div className="min-w-0">
+          <div className="font-condensed-wrapped truncate text-[10.5px] font-extrabold leading-[1.25] text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)]">
+            {displayName}
           </div>
-          <div className="mt-1 border-t border-white/45 pt-1 flex items-center justify-between text-[8px] font-bold tabular-nums drop-shadow-[0_1px_3px_rgba(15,23,42,0.45)]">
-            <span>{m.topPercent}</span>
-            <span>#{m.rank}</span>
+          <div className="mt-0.5 border-t border-white/45 pt-0.5 flex items-center justify-between text-[7px] font-bold tabular-nums drop-shadow-[0_1px_3px_rgba(15,23,42,0.45)]">
+            <span className="truncate">{displayPercent}</span>
+            <span>#{displayRank}</span>
           </div>
         </div>
       </div>

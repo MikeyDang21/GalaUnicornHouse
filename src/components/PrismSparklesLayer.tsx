@@ -45,11 +45,11 @@ export const PRISM_FG_CARD_STARS: PrismStarSpec[] = [
   { id: 'card-br', x: 91, y: 89, width: 54, rotate: 2, dx: -8, dy: -12, duration: 4.4, delay: -2.5, minOpacity: 0.9 },
 ];
 
-/** Multi-scale sparkles framing Slide 4 projects list organically */
+/** Multi-scale sparkles framing Slide 4 projects list cleanly in upper and lower margins without covering Play buttons */
 export const PRISM_FG_LIST_STARS: PrismStarSpec[] = [
-  { id: 'list-tr', x: 89, y: 21, width: 44, rotate: -4, dx: -8, dy: 10, duration: 3.8, delay: -1.2, minOpacity: 0.85 },
-  { id: 'list-lm', x: 5, y: 56, width: 48, rotate: 3, dx: 8, dy: -11, duration: 4.3, delay: -2.4, minOpacity: 0.88 },
-  { id: 'list-mr', x: 93, y: 49, width: 23, rotate: 8, dx: -6, dy: -8, duration: 4.0, delay: -0.7, minOpacity: 0.78 },
+  { id: 'list-tr', x: 89, y: 20, width: 44, rotate: -4, dx: -8, dy: 10, duration: 3.8, delay: -1.2, minOpacity: 0.85 },
+  { id: 'list-tl', x: 11, y: 25, width: 28, rotate: 5, dx: 7, dy: -8, duration: 4.3, delay: -2.4, minOpacity: 0.82 },
+  { id: 'list-bl', x: 14, y: 78, width: 32, rotate: -6, dx: 6, dy: 8, duration: 4.1, delay: -0.9, minOpacity: 0.8 },
   { id: 'list-br', x: 86, y: 82, width: 50, rotate: -2, dx: -8, dy: -11, duration: 4.6, delay: -3.1, minOpacity: 0.88 },
 ];
 
@@ -84,7 +84,7 @@ export const PrismSparklesLayer: React.FC<PrismSparklesLayerProps> = ({
       className={`pointer-events-none absolute inset-0 select-none ${
         isForeground ? 'z-30 overflow-visible' : 'z-[2] overflow-hidden'
       } ${className}`}
-      style={isForeground ? { transform: 'translateZ(28px)' } : undefined}
+      style={isForeground && variant === 'card' ? { transform: 'translateZ(28px)' } : undefined}
     >
       {/* Thick Multi-Band Rainbow Borders + Seamless Ultra-Glossy White Flat Core */}
       <svg width="0" height="0" className="absolute" focusable="false">

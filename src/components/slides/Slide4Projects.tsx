@@ -44,20 +44,20 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
         }}
       />
 
-      <PrismSparklesLayer layer="background" />
-      <PrismSparklesLayer layer="foreground" variant="list" />
+      <PrismSparklesLayer layer="background" className="!z-[2]" />
+      <PrismSparklesLayer layer="foreground" variant="list" className="!z-[5]" />
 
       <motion.h2
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 font-display-wrapped glow-lime mb-2.5 text-center text-[20px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:mb-3 sm:text-[22px]"
+        className="relative z-20 font-display-wrapped glow-lime mb-2.5 text-center text-[20px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:mb-3 sm:text-[22px]"
       >
         Dự án bạn đã <span className="text-[#D9F99D]">góp sức nhiều nhất</span>
       </motion.h2>
 
       {/* Editorial 1..5 list with crisp 1px horizontal dividers */}
-      <div className="relative z-10 w-full border-t border-[#FBCFE8]/25">
+      <div className="relative z-20 w-full border-t border-[#FBCFE8]/25">
         {projects.map((proj, index) => {
           const track = assignedTracks[index];
           const isSelected = Boolean(track && activeTrack?.videoId === track.videoId);
