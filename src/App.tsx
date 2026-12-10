@@ -43,6 +43,7 @@ import {
   MusicPlayerHandle,
 } from './components/BackgroundMusicPlayer';
 import { IntroStep, MomentPackPhase, UnicornIntroSting } from './components/UnicornIntroSting';
+import { UnicornLogoSting } from './components/UnicornLogoSting';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WrappedMusicTrack } from './data/projectTracks';
 
@@ -108,6 +109,7 @@ export default function App() {
   const [activeAlumniTrack, setActiveAlumniTrack] = useState<WrappedMusicTrack | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
+  const [showAlumniLogoIntro, setShowAlumniLogoIntro] = useState(false);
   const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
   const [introPackPhase, setIntroPackPhase] = useState<MomentPackPhase>('sealed');
   const [introThermalVariant, setIntroThermalVariant] = useState<ThermalVariant>('days');
@@ -146,7 +148,8 @@ export default function App() {
       if (foundAlumni) {
         setActiveProjectTrack(null);
         setActiveAlumniTrack(null);
-        setThermalVariant('intro');
+        setShowAlumniLogoIntro(true);
+        setThermalVariant('days');
         setRoute('alumni-story');
         return;
       }
@@ -166,6 +169,7 @@ export default function App() {
         musicRef.current?.stop();
         setActiveProjectTrack(null);
         setActiveAlumniTrack(null);
+        setShowAlumniLogoIntro(false);
         setRoute('admin');
       } else {
         const params = new URLSearchParams(window.location.search);
@@ -176,10 +180,12 @@ export default function App() {
           setActiveAlumniTrack(null);
           setActiveAlumniId(qAlumni);
           setActiveMemberId('');
-          setThermalVariant('intro');
+          setShowAlumniLogoIntro(true);
+          setThermalVariant('days');
           setRoute('alumni-story');
         } else if (qMember && members.some((m) => m.id === qMember)) {
           setActiveAlumniTrack(null);
+          setShowAlumniLogoIntro(false);
           setActiveMemberId(qMember);
           setActiveAlumniId('');
           setRoute('story');
@@ -187,6 +193,7 @@ export default function App() {
           musicRef.current?.stop();
           setActiveProjectTrack(null);
           setActiveAlumniTrack(null);
+          setShowAlumniLogoIntro(false);
           setActiveMemberId('');
           setActiveAlumniId('');
           setRoute('home');
@@ -211,6 +218,7 @@ export default function App() {
   const handleSelectMember = useCallback((m: MemberProfile) => {
     setActiveProjectTrack(null);
     setActiveAlumniTrack(null);
+    setShowAlumniLogoIntro(false);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveAlumniId('');
@@ -232,7 +240,8 @@ export default function App() {
     setActiveMemberId('');
     setActiveAlumniId(a.id);
     setShowIntroSting(false);
-    setThermalVariant('intro');
+    setShowAlumniLogoIntro(true);
+    setThermalVariant('days');
     setRoute('alumni-story');
     window.history.pushState({}, '', `/?alumni=${encodeURIComponent(a.id)}`);
   }, []);
@@ -244,6 +253,7 @@ export default function App() {
     setIsMusicPlaying(false);
     setIsShareModalOpen(false);
     setShowIntroSting(false);
+    setShowAlumniLogoIntro(false);
     setIntroInitialStep('logo');
     setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
@@ -795,7 +805,15 @@ export default function App() {
           />
         )}
 
-        {route === 'alumni-story' && activeAlumni && (
+        {route === 'alumni-story' && activeAlumni && showAlumniLogoIntro && (
+          <UnicornLogoSting
+            soundEnabled={soundEnabled}
+            onBackHome={handleExitStory}
+            onComplete={() => setShowAlumniLogoIntro(false)}
+          />
+        )}
+
+        {route === 'alumni-story' && activeAlumni && !showAlumniLogoIntro && (
           <AlumniStoryStage
             alumni={activeAlumni}
             soundEnabled={soundEnabled}
