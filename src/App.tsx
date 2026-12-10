@@ -13,6 +13,9 @@ import {
   syncMembersBatchToFirestore,
 } from './data/members';
 import {
+  DEFAULT_ALUMNI,
+  FOUNDER_ALUMNI_ID,
+  FOUNDER_ALUMNI_PROFILE,
   buildRestoredAlumniList,
   deleteAlumniFromFirestore,
   getAlumniDisplayName,
@@ -173,7 +176,9 @@ export default function App() {
   // Auto-enter story if ?member=id or ?alumni=id query param matches
   useEffect(() => {
     if (route === 'home' && activeAlumniId) {
-      const foundAlumni = alumni.find((a) => a.id === activeAlumniId);
+      const foundAlumni =
+        alumni.find((a) => a.id === activeAlumniId) ||
+        (activeAlumniId === FOUNDER_ALUMNI_ID ? FOUNDER_ALUMNI_PROFILE : undefined);
       if (foundAlumni) {
         setActiveProjectTrack(null);
         setActiveAlumniTrack(null);
@@ -204,7 +209,10 @@ export default function App() {
         const params = new URLSearchParams(window.location.search);
         const qAlumni = params.get('alumni');
         const qMember = params.get('member');
-        if (qAlumni && alumni.some((a) => a.id === qAlumni)) {
+        if (
+          qAlumni &&
+          (alumni.some((a) => a.id === qAlumni) || qAlumni === FOUNDER_ALUMNI_ID)
+        ) {
           setActiveProjectTrack(null);
           setActiveAlumniTrack(null);
           setActiveAlumniId(qAlumni);
@@ -242,7 +250,8 @@ export default function App() {
     members.find((m) => m.id === activeMemberId) || members[0];
 
   const activeAlumni =
-    alumni.find((a) => a.id === activeAlumniId) || alumni[0];
+    alumni.find((a) => a.id === activeAlumniId) ||
+    (activeAlumniId === FOUNDER_ALUMNI_ID ? FOUNDER_ALUMNI_PROFILE : alumni[0]);
 
   const handleSelectMember = useCallback((m: MemberProfile) => {
     setActiveProjectTrack(null);
@@ -652,7 +661,7 @@ export default function App() {
         localSaved: true,
         cloudSaved: false,
         message:
-          'Đã khôi phục 6 cựu thành viên mẫu cục bộ. Đăng nhập Google Admin để đồng bộ lên Firestore.',
+          `Đã khôi phục ${DEFAULT_ALUMNI.length} Cựu thành viên & Khách mời mẫu cục bộ. Đăng nhập Google Admin để đồng bộ lên Firestore.`,
       };
     }
 
@@ -683,7 +692,7 @@ export default function App() {
         cloudSaved: Boolean(isFirebaseConfigured && auth?.currentUser),
         addedCount: 0,
         restoredNames: [],
-        message: 'Danh sách Cựu thành viên đã có đầy đủ cả 6 người gốc.',
+        message: `Danh sách Cựu thành viên & Khách mời đã có đầy đủ cả ${DEFAULT_ALUMNI.length} hồ sơ gốc.`,
       };
     }
 

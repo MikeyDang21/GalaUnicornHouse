@@ -31,7 +31,24 @@ import {
   normalizeVietnameseText,
 } from './members';
 
+import { MOMENT_GALLERY_PHOTOS, MomentPhotoItem } from './moments';
+
 const ALUMNI_STORAGE_KEY = 'unicorn_wrapped_2026_alumni_v1';
+
+export const FOUNDER_ALUMNI_ID = 'le-thanh-phuong-ha';
+
+export const FOUNDER_ALUMNI_PROFILE: AlumniProfile = {
+  id: FOUNDER_ALUMNI_ID,
+  honorific: 'Chị',
+  name: 'Lê Thanh Phương Hà',
+  daysTogether: 1260,
+  minutesTogether: 1_814_400,
+  cardTitle: 'Người khai mở hành trình tuyệt vời này',
+  portraitUrl: '',
+  avatarSeed: 107,
+  avatarPalette: ['#FDE68A', '#F472B6', '#A855F7'],
+  customPhotos: [],
+};
 
 export const DEFAULT_ALUMNI: AlumniProfile[] = [
   {
@@ -106,7 +123,28 @@ export const DEFAULT_ALUMNI: AlumniProfile[] = [
     avatarPalette: ['#D9F99D', '#38BDF8', '#4C1D95'],
     customPhotos: [],
   },
+  FOUNDER_ALUMNI_PROFILE,
 ];
+
+export function isFounderAlumni(
+  alumni: Pick<AlumniProfile, 'id' | 'name'>
+): boolean {
+  if (alumni.id === FOUNDER_ALUMNI_ID) return true;
+  const bare = stripHonorificPrefix(normalizeVietnameseText(alumni.name));
+  return bare === 'le thanh phuong ha';
+}
+
+export function getEffectiveAlumniGalleryPhotos(
+  alumni: Pick<AlumniProfile, 'id' | 'name' | 'customPhotos'>
+): MomentPhotoItem[] {
+  if (alumni.customPhotos && alumni.customPhotos.length > 0) {
+    return alumni.customPhotos.map((src, idx) => ({ order: idx + 1, src }));
+  }
+  if (isFounderAlumni(alumni)) {
+    return MOMENT_GALLERY_PHOTOS;
+  }
+  return [];
+}
 
 export function formatAlumniNumber(value: number): string {
   const safe = Math.max(0, Math.round(Number(value) || 0));
@@ -302,20 +340,28 @@ export function lookupWrappedEntry(
   }
 
   // Check Alumni list (case-insensitive, diacritic-insensitive, optional leading "Anh"/"Chị")
-  const alumniMatches = alumniList.filter((a) => {
-    const fullDisplayNorm = normalizeVietnameseText(getAlumniDisplayName(a));
-    const bareNameNorm = stripHonorificPrefix(normalizeVietnameseText(a.name));
-    const idNorm = normalizeVietnameseText(a.id);
-    return (
-      fullDisplayNorm === normInput ||
-      bareNameNorm === normInput ||
-      bareNameNorm === inputBare ||
-      idNorm === normInput
-    );
-  });
+  const matchAlumni = (list: AlumniProfile[]) =>
+    list.filter((a) => {
+      const fullDisplayNorm = normalizeVietnameseText(getAlumniDisplayName(a));
+      const bareNameNorm = stripHonorificPrefix(normalizeVietnameseText(a.name));
+      const idNorm = normalizeVietnameseText(a.id);
+      return (
+        fullDisplayNorm === normInput ||
+        bareNameNorm === normInput ||
+        bareNameNorm === inputBare ||
+        idNorm === normInput
+      );
+    });
 
+  const alumniMatches = matchAlumni(alumniList);
   if (alumniMatches.length >= 1) {
     return { status: 'matched', kind: 'alumni', alumni: alumniMatches[0] };
+  }
+
+  // Fallback for Founder / Special Guest if Firestore has not synced her profile yet
+  const founderMatches = matchAlumni([FOUNDER_ALUMNI_PROFILE]);
+  if (founderMatches.length >= 1) {
+    return { status: 'matched', kind: 'alumni', alumni: founderMatches[0] };
   }
 
   // Also check bare name (if user typed "Anh Minh Anh" for a member)

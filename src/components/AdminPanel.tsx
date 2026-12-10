@@ -65,10 +65,12 @@ import {
   normalizeVietnameseText,
 } from '../data/members';
 import {
+  DEFAULT_ALUMNI,
   createBlankAlumni,
   findMissingDefaultAlumni,
   formatAlumniNumber,
   getAlumniDisplayName,
+  isFounderAlumni,
 } from '../data/alumni';
 import {
   ADMIN_EMAILS,
@@ -998,7 +1000,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         setFeedback(
           res.message ||
             (activeTab === 'alumni'
-              ? 'Đã khôi phục 6 cựu thành viên mẫu lên Firestore.'
+              ? `Đã khôi phục ${DEFAULT_ALUMNI.length} hồ sơ Cựu thành viên & Khách mời mẫu lên Firestore.`
               : 'Đã khôi phục dữ liệu mẫu lên Firestore.'),
           res.message ? 'warn' : 'ok'
         );
@@ -1006,7 +1008,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         setFeedback(
           res.message ||
             (activeTab === 'alumni'
-              ? 'Đã khôi phục 6 cựu thành viên mẫu ban đầu.'
+              ? `Đã khôi phục ${DEFAULT_ALUMNI.length} hồ sơ Cựu thành viên & Khách mời mẫu ban đầu.`
               : 'Đã khôi phục dữ liệu mẫu ban đầu.'),
           isFirebaseConfigured ? 'warn' : 'ok'
         );
@@ -1022,18 +1024,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const res = await onRestoreMissingAlumni();
       if (res.addedCount === 0) {
         setFeedback(
-          res.message || 'Danh sách Cựu thành viên đã có đầy đủ cả 6 người gốc.'
+          res.message ||
+            `Danh sách Cựu thành viên & Khách mời đã có đầy đủ cả ${DEFAULT_ALUMNI.length} hồ sơ gốc.`
         );
       } else if (res.cloudSaved) {
         setFeedback(
           res.message ||
-            `Đã khôi phục & đồng bộ ${res.addedCount} Cựu thành viên bị thiếu lên Firestore (${res.restoredNames.join(', ')}) mà không ghi đè dữ liệu hiện có.`,
+            `Đã khôi phục & đồng bộ ${res.addedCount} hồ sơ bị thiếu lên Firestore (${res.restoredNames.join(', ')}) mà không ghi đè dữ liệu hiện có.`,
           res.message ? 'warn' : 'ok'
         );
       } else {
         setFeedback(
           res.message ||
-            `Đã khôi phục ${res.addedCount} Cựu thành viên bị thiếu (${res.restoredNames.join(', ')}).`,
+            `Đã khôi phục ${res.addedCount} hồ sơ bị thiếu (${res.restoredNames.join(', ')}).`,
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
@@ -1946,7 +1949,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
             <span className="hidden sm:inline font-syne-wrapped text-[15px] font-extrabold text-white">
               {activeTab === 'alumni'
-                ? `ADMIN · ${alumni.length} CỰU THÀNH VIÊN`
+                ? `ADMIN · ${alumni.length} CỰU THÀNH VIÊN & KHÁCH MỜI`
                 : activeTab === 'music'
                   ? `ADMIN · ${ALL_DEFAULT_MUSIC_TRACKS.length} BÀI NHẠC & ĐIỆP KHÚC`
                   : `ADMIN · ${members.length}/${MAX_MEMBERS} THÀNH VIÊN`}
@@ -1973,7 +1976,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>
                         {activeTab === 'alumni'
-                          ? 'Xác nhận ghi đè 6 mẫu?'
+                          ? `Xác nhận ghi đè ${DEFAULT_ALUMNI.length} mẫu?`
                           : activeTab === 'music'
                             ? 'Đặt lại điệp khúc mặc định?'
                             : 'Xác nhận ghi đè mẫu?'}
@@ -2000,7 +2003,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">
                     {activeTab === 'alumni'
-                      ? 'Đặt lại 6 mẫu gốc'
+                      ? `Đặt lại ${DEFAULT_ALUMNI.length} mẫu gốc`
                       : activeTab === 'music'
                         ? 'Đặt lại điệp khúc'
                         : 'Khôi phục mẫu'}
@@ -2192,7 +2195,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
               }`}
             >
-              Cựu TV ({alumni.length})
+              Cựu TV &amp; Khách ({alumni.length})
             </button>
             <button
               type="button"
@@ -2354,10 +2357,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {missingDefaultAlumni.length > 0 && (
                 <div className="mb-2.5 rounded-xl border border-[#D9F99D]/40 bg-[#D9F99D]/10 p-3 space-y-2">
                   <div className="text-[12px] font-extrabold text-[#D9F99D]">
-                    Thiếu {missingDefaultAlumni.length}/6 Cựu TV gốc
+                    Thiếu {missingDefaultAlumni.length}/{DEFAULT_ALUMNI.length} Cựu TV &amp; Khách mời
                   </div>
                   <p className="text-[11px] leading-snug text-white/75">
-                    Bấm để khôi phục {missingDefaultAlumni.length} hồ sơ gốc còn thiếu (không ghi đè Anh La Đức Huy &amp; 50 thành viên).
+                    Bấm để thêm/đồng bộ {missingDefaultAlumni.map((item) => getAlumniDisplayName(item)).join(', ')} lên Firestore (không ghi đè hồ sơ hiện có &amp; 50 thành viên).
                   </p>
                   <button
                     type="button"
@@ -2369,7 +2372,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span>
                       {cloudBusy
                         ? 'Đang đồng bộ...'
-                        : `Khôi phục ${missingDefaultAlumni.length} Cựu TV gốc`}
+                        : `Khôi phục & đồng bộ (${missingDefaultAlumni.length})`}
                     </span>
                   </button>
                 </div>
@@ -2378,6 +2381,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
                 {filteredAlumniList.map((a) => {
                   const active = a.id === selectedAlumniId;
+                  const isFounder = isFounderAlumni(a);
                   return (
                     <button
                       key={a.id}
@@ -2385,7 +2389,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onClick={() => selectAlumni(a)}
                       className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#D9F99D]/16 border border-[#D9F99D]/45'
+                          ? isFounder
+                            ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
+                            : 'bg-[#D9F99D]/16 border border-[#D9F99D]/45'
                           : 'border border-transparent hover:bg-white/6'
                       }`}
                     >
@@ -2393,8 +2399,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <MemberPortrait member={a} className="h-full w-full" roundedClass="rounded-full" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13.5px] font-bold text-white">
-                          {getAlumniDisplayName(a)}
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[13.5px] font-bold text-white">
+                            {getAlumniDisplayName(a)}
+                          </span>
+                          {isFounder && (
+                            <span className="shrink-0 rounded-md border border-[#F9A8D4]/45 bg-[#FF79C6]/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#FBCFE8]">
+                              Khách mời đặc biệt
+                            </span>
+                          )}
                         </div>
                         <div className="truncate text-[11.5px] text-white/60">
                           {a.cardTitle} · {formatAlumniNumber(a.daysTogether)} ngày · {a.customPhotos.length} ảnh
@@ -3565,9 +3578,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* Action Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
-                <h2 className="font-display-wrapped text-[22px] font-extrabold text-white">
-                  {getAlumniDisplayName(alumniDraft)}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display-wrapped text-[22px] font-extrabold text-white">
+                    {getAlumniDisplayName(alumniDraft)}
+                  </h2>
+                  {isFounderAlumni(alumniDraft) && (
+                    <span className="rounded-md border border-[#F9A8D4]/50 bg-[#FF79C6]/20 px-2 py-0.5 text-[11px] font-extrabold text-[#FBCFE8]">
+                      Khách mời đặc biệt · Người khai mở
+                    </span>
+                  )}
+                </div>
                 <p className="text-[12.5px] text-white/65">
                   ID: {alumniDraft.id} · {alumniDraft.cardTitle}
                 </p>
@@ -3612,7 +3632,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#D9F99D]/45 bg-[#D9F99D]/12 px-4 py-3">
                 <div className="space-y-1">
                   <div className="text-[13px] font-extrabold text-[#D9F99D]">
-                    Đang thiếu {missingDefaultAlumni.length} Cựu thành viên gốc trên Firestore
+                    Đang thiếu {missingDefaultAlumni.length}/{DEFAULT_ALUMNI.length} hồ sơ Cựu TV &amp; Khách mời trên Firestore
                   </div>
                   <p className="text-[12px] text-white/80">
                     Thiếu: {missingDefaultAlumni.map((item) => getAlumniDisplayName(item)).join(', ')}. Khôi phục sẽ giữ nguyên dữ liệu hiện có &amp; không ảnh hưởng 50 thành viên.
@@ -3628,7 +3648,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <span>
                     {cloudBusy
                       ? 'Đang đồng bộ...'
-                      : `Khôi phục & đồng bộ ${missingDefaultAlumni.length} Cựu TV`}
+                      : `Khôi phục & đồng bộ (${missingDefaultAlumni.length})`}
                   </span>
                 </button>
               </div>
@@ -3733,7 +3753,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     )}
                   </div>
                   <p className="mt-0.5 text-[12px] text-white/70">
-                    Mỗi cựu thành viên có bộ ảnh kỷ niệm riêng biệt (không dùng chung bộ ảnh 50 thành viên 2026). Kéo thả hoặc bấm nút bên phải để thêm nhiều ảnh cùng lúc.
+                    {isFounderAlumni(alumniDraft)
+                      ? 'Nếu tải ảnh lên đây, Trang 3 sẽ ưu tiên hiển thị bộ ảnh kỷ niệm riêng của Chị Lê Thanh Phương Hà. Nếu để trống, hệ thống tự động hiển thị bộ ảnh kỷ niệm chung của nhà Unicorn.'
+                      : 'Mỗi cựu thành viên có bộ ảnh kỷ niệm riêng biệt (không dùng chung bộ ảnh 50 thành viên 2026). Kéo thả hoặc bấm nút bên phải để thêm nhiều ảnh cùng lúc.'}
                   </p>
                 </div>
 
@@ -3955,10 +3977,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         ) : activeTab === 'alumni' ? (
           <section className="rounded-2xl border border-white/12 bg-black/45 p-6 flex flex-col items-center justify-center text-center space-y-4">
             <h2 className="font-display-wrapped text-[20px] font-extrabold text-white">
-              Chưa có Cựu thành viên nào
+              Chưa có Cựu thành viên &amp; Khách mời nào
             </h2>
             <p className="max-w-md text-[13px] text-white/70">
-              Bạn có thể khôi phục ngay toàn bộ 6 Cựu thành viên gốc nhà Unicorn lên Firestore mà không ảnh hưởng tới 50 thành viên hiện tại.
+              Bạn có thể khôi phục ngay toàn bộ {DEFAULT_ALUMNI.length} hồ sơ Cựu thành viên &amp; Khách mời gốc nhà Unicorn lên Firestore mà không ảnh hưởng tới 50 thành viên hiện tại.
             </p>
             <button
               type="button"
@@ -3967,7 +3989,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-4 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-45 cursor-pointer"
             >
               <CloudUpload className="h-4 w-4" />
-              <span>Khôi phục &amp; đồng bộ 6 Cựu thành viên gốc</span>
+              <span>Khôi phục &amp; đồng bộ {DEFAULT_ALUMNI.length} hồ sơ gốc</span>
             </button>
           </section>
         ) : activeTab === 'music' ? (

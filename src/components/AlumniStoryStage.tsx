@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 import { AlumniProfile } from '../types';
 import { pickRandomTracksForProjects, WrappedMusicTrack } from '../data/projectTracks';
-import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
+import {
+  formatAlumniNumber,
+  getAlumniDisplayName,
+  getEffectiveAlumniGalleryPhotos,
+  isFounderAlumni,
+} from '../data/alumni';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { FoilPouchShader } from './FoilPouchShader';
@@ -89,15 +94,25 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   onShareOpenChange,
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
+  const isFounder = useMemo(() => isFounderAlumni(alumni), [alumni]);
   const fullName = useMemo(() => getAlumniDisplayName(alumni, true), [alumni]);
+  const founderDisplayName = useMemo(
+    () => getAlumniDisplayName(alumni, false),
+    [alumni]
+  );
+  const formattedDays = useMemo(
+    () => formatAlumniNumber(alumni.daysTogether),
+    [alumni.daysTogether]
+  );
   const formattedMinutes = useMemo(
     () => formatAlumniNumber(alumni.minutesTogether),
     [alumni.minutesTogether]
   );
 
-  const galleryPhotos = useMemo(() => {
-    return (alumni.customPhotos || []).map((src, idx) => ({ order: idx + 1, src }));
-  }, [alumni.customPhotos]);
+  const galleryPhotos = useMemo(
+    () => getEffectiveAlumniGalleryPhotos(alumni),
+    [alumni]
+  );
 
   const pickedPhotoTracks = useMemo(
     () => pickRandomTracksForProjects(galleryPhotos.length, musicPool),
@@ -126,6 +141,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
+  const [daysCount, setDaysCount] = useState(alumni.daysTogether);
   const [minutesCount, setMinutesCount] = useState(alumni.minutesTogether);
 
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -272,15 +288,18 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   // Animate Page 4 counter smoothly
   useEffect(() => {
     if (pageIndex !== 3) return;
+    const targetDays = Math.max(0, alumni.daysTogether);
     const targetMins = Math.max(0, alumni.minutesTogether);
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
+      setDaysCount(targetDays);
       setMinutesCount(targetMins);
       return;
     }
 
+    setDaysCount(0);
     setMinutesCount(0);
     const duration = 1200;
     const start = performance.now();
@@ -289,6 +308,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+      setDaysCount(Math.round(eased * targetDays));
       setMinutesCount(Math.round(eased * targetMins));
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
@@ -297,7 +317,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [pageIndex, alumni.minutesTogether]);
+  }, [pageIndex, alumni.daysTogether, alumni.minutesTogether]);
 
   const goToPage = useCallback((nextIdx: number) => {
     const clamped = Math.max(0, Math.min(ALUMNI_SLIDE_VARIANTS.length - 1, nextIdx));
@@ -801,10 +821,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   className="relative z-10 mb-[clamp(16px,2.8dvh,28px)] h-[clamp(150px,22dvh,212px)] w-[clamp(150px,22dvh,212px)] rounded-full shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
                 >
                   <MemberPortrait
-                    member={{ ...alumni, name: fullName }}
+                    member={{ ...alumni, name: isFounder ? founderDisplayName : fullName }}
                     className="h-full w-full ring-2 ring-[#F9A8D4]/55"
                     roundedClass="rounded-full"
-                    alt={fullName}
+                    alt={isFounder ? founderDisplayName : fullName}
                   />
                 </motion.div>
 
@@ -818,12 +838,24 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     UNICORN WRAPPED 2026
                   </span>
 
-                  <h1 className="font-display-wrapped text-[clamp(26px,4dvh,34px)] leading-[1.24] font-extrabold tracking-[-0.025em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
-                    Chào mừng{' '}
-                    <span className="unicorn-brand-shimmer inline-block px-0.5">
-                      {fullName}
-                    </span>{' '}
-                    trở về với nhà Unicorn
+                  <h1 className="font-display-wrapped text-[clamp(24px,3.8dvh,32px)] leading-[1.24] font-extrabold tracking-[-0.025em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
+                    {isFounder ? (
+                      <>
+                        Chào mừng{' '}
+                        <span className="unicorn-brand-shimmer inline-block px-0.5">
+                          {founderDisplayName}
+                        </span>{' '}
+                        đến với thế giới nhà Unicorn
+                      </>
+                    ) : (
+                      <>
+                        Chào mừng{' '}
+                        <span className="unicorn-brand-shimmer inline-block px-0.5">
+                          {fullName}
+                        </span>{' '}
+                        trở về với nhà Unicorn
+                      </>
+                    )}
                   </h1>
                 </motion.div>
               </div>
@@ -857,20 +889,33 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   className="relative z-10 max-w-[345px] space-y-4"
                 >
                   <div className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]">
-                    Ký ức đồng hành
+                    {isFounder ? 'Tri ân người đặt nền móng' : 'Ký ức đồng hành'}
                   </div>
 
-                  <h1 className="font-display-wrapped text-[clamp(22px,3.4dvh,29px)] leading-[1.3] font-black tracking-[-0.03em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_16px_rgba(244,114,182,0.32)]">
-                    Hãy cùng nhau xem lại những khoảnh khắc{' '}
-                    <span
-                      className="text-[#FF79C6]"
-                      style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.55)' }}
-                    >
-                      {fullName}
-                    </span>{' '}
-                    đã đồng hành cùng{' '}
-                    <span className="text-[#F9A8D4]">nhà Unicorn</span> trong những năm qua.
-                  </h1>
+                  {isFounder ? (
+                    <h1 className="font-display-wrapped text-[clamp(20.5px,3.2dvh,27px)] leading-[1.34] font-black tracking-[-0.025em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_16px_rgba(244,114,182,0.34)]">
+                      Từ tận đáy lòng, chúng em trân quý từng viên gạch đầu tiên và tất cả yêu thương mà{' '}
+                      <span
+                        className="text-[#FF79C6]"
+                        style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.55)' }}
+                      >
+                        chị
+                      </span>{' '}
+                      đã dày công tạo dựng.
+                    </h1>
+                  ) : (
+                    <h1 className="font-display-wrapped text-[clamp(22px,3.4dvh,29px)] leading-[1.3] font-black tracking-[-0.03em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_16px_rgba(244,114,182,0.32)]">
+                      Hãy cùng nhau xem lại những khoảnh khắc{' '}
+                      <span
+                        className="text-[#FF79C6]"
+                        style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.55)' }}
+                      >
+                        {fullName}
+                      </span>{' '}
+                      đã đồng hành cùng{' '}
+                      <span className="text-[#F9A8D4]">nhà Unicorn</span> trong những năm qua.
+                    </h1>
+                  )}
                 </motion.div>
               </div>
             )}
@@ -1300,7 +1345,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                   </span>
                                 </h3>
                                 <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-[#F9A8D4]">
-                                  Cùng {fullName} · Chạm ảnh để xem tiếp
+                                  Cùng {isFounder ? founderDisplayName : fullName} · Chạm ảnh để xem tiếp
                                 </p>
                               </div>
                             </div>
@@ -1402,49 +1447,79 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     Thời gian đồng hành
                   </motion.div>
 
-                  {/* Giant Minutes (Pink Font) */}
-                  <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-3 flex flex-col items-center justify-center"
-                  >
-                    <span
-                      className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
-                      style={{
-                        filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
-                      }}
+                  {isFounder ? (
+                    <motion.div
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                      className="mt-2.5 flex flex-col items-center justify-center"
                     >
-                      ~ {formatAlumniNumber(minutesCount)}
-                    </span>
-                    <span
-                      className="mt-1.5 font-display-wrapped text-[clamp(24px,3.6dvh,32px)] font-extrabold text-[#FF79C6]"
-                      style={{
-                        textShadow: '0 0 20px rgba(244, 114, 182, 0.45)',
-                      }}
+                      <span
+                        className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(36px,6.4dvh,56px)] leading-[1.06] font-extrabold tracking-[-0.04em] text-transparent select-none"
+                        style={{
+                          filter: 'drop-shadow(0 0 26px rgba(244, 114, 182, 0.52))',
+                        }}
+                      >
+                        {formatAlumniNumber(daysCount)} ngày
+                      </span>
+                      <span
+                        className="mt-1.5 font-display-wrapped tabular-nums text-[clamp(24px,4dvh,36px)] leading-[1.1] font-extrabold text-[#FF79C6]"
+                        style={{
+                          textShadow: '0 0 20px rgba(244, 114, 182, 0.48)',
+                        }}
+                      >
+                        ~ {formatAlumniNumber(minutesCount)} phút
+                      </span>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                      className="mt-3 flex flex-col items-center justify-center"
                     >
-                      phút
-                    </span>
-                  </motion.div>
+                      <span
+                        className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
+                        style={{
+                          filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
+                        }}
+                      >
+                        ~ {formatAlumniNumber(minutesCount)}
+                      </span>
+                      <span
+                        className="mt-1.5 font-display-wrapped text-[clamp(24px,3.6dvh,32px)] font-extrabold text-[#FF79C6]"
+                        style={{
+                          textShadow: '0 0 20px rgba(244, 114, 182, 0.45)',
+                        }}
+                      >
+                        phút
+                      </span>
+                    </motion.div>
+                  )}
 
                   {/* Poster Tribute Section */}
                   <motion.div
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.55, delay: 0.25 }}
-                    className="mt-8 w-full border-t border-[#FF79C6]/30 pt-6 text-center"
+                    className={`${
+                      isFounder ? 'mt-6 pt-5' : 'mt-8 pt-6'
+                    } w-full border-t border-[#FF79C6]/30 text-center`}
                   >
                     <div className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]">
                       Trân trọng
                     </div>
 
-                    <p className="mt-2 font-display-wrapped text-[clamp(17px,2.6dvh,21px)] leading-[1.35] font-extrabold text-[#FBCFE8] text-balance">
-                      {formattedMinutes} phút đồng hành cùng nhà Unicorn
+                    <p className="mt-2 font-display-wrapped text-[clamp(16px,2.45dvh,20px)] leading-[1.35] font-extrabold text-[#FBCFE8] text-balance">
+                      {isFounder
+                        ? `${formattedDays} ngày / ${formattedMinutes} phút đồng hành cùng nhà Unicorn`
+                        : `${formattedMinutes} phút đồng hành cùng nhà Unicorn`}
                     </p>
 
-                    <p className="mt-3 text-[13.5px] font-medium leading-[1.55] text-[#F9A8D4] text-balance">
-                      Cảm ơn vì luôn là một mảnh ghép rất đáng trân quý với mỗi khoảnh
-                      khắc tuyệt vời của nhà Unicorn.
+                    <p className="mt-2.5 text-[clamp(12.5px,1.8dvh,13.5px)] font-medium leading-[1.52] text-[#F9A8D4] text-balance">
+                      {isFounder
+                        ? 'Trân trọng cảm ơn chị vì đã gửi gắm cả tâm huyết và yêu thương, trở thành điểm tựa vững vàng trong từng khoảnh khắc tuyệt vời của dự án.'
+                        : 'Cảm ơn vì luôn là một mảnh ghép rất đáng trân quý với mỗi khoảnh khắc tuyệt vời của nhà Unicorn.'}
                     </p>
                   </motion.div>
                 </div>
@@ -1502,7 +1577,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                   className="relative z-10 flex w-full flex-col items-center"
                 >
-                  <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
+                  <p className="mb-1.5 text-[14px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
                     Thẻ Tên Vinh Danh 2026
                   </p>
 
@@ -1514,7 +1589,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                       onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                     }}
-                    className="perspective-1200 relative w-[clamp(286px,42dvh,364px)] max-w-[94%] h-[clamp(350px,50.5dvh,458px)]"
+                    className={`perspective-1200 relative max-w-[94%] ${
+                      isFounder
+                        ? 'w-[clamp(280px,40dvh,356px)] h-[clamp(256px,37.5dvh,342px)]'
+                        : 'w-[clamp(286px,42dvh,364px)] h-[clamp(350px,50.5dvh,458px)]'
+                    }`}
                   >
                     <PrismSparklesLayer layer="foreground" variant="card" />
                     <motion.div
@@ -1611,53 +1690,96 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       </div>
 
                       {/* Centered Honor Card Body: Portrait + Name + Card Title + Days Together */}
-                      <div className="relative z-10 flex h-full flex-col items-center justify-between pr-[56px] pl-5 pt-6 pb-5 text-center text-[#FBCFE8]">
-                        <div className="relative h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)] rounded-full p-[3px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                      <div
+                        className={`relative z-10 flex h-full flex-col items-center justify-between pr-[54px] pl-4.5 text-center text-[#FBCFE8] ${
+                          isFounder ? 'pt-3.5 pb-3.5' : 'pt-6 pb-5'
+                        }`}
+                      >
+                        <div
+                          className={`relative rounded-full p-[3px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)] ${
+                            isFounder
+                              ? 'h-[clamp(62px,9.2dvh,88px)] w-[clamp(62px,9.2dvh,88px)]'
+                              : 'h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)]'
+                          }`}
+                        >
                           <MemberPortrait
-                            member={alumni}
+                            member={isFounder ? { ...alumni, name: founderDisplayName } : alumni}
                             className="h-full w-full"
                             roundedClass="rounded-full"
-                            alt={alumni.name}
+                            alt={isFounder ? founderDisplayName : alumni.name}
                           />
                         </div>
 
-                        <div className="w-full space-y-2">
-                          <div className="inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[10.5px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
-                            Vinh danh nhà Unicorn
+                        <div className={`w-full ${isFounder ? 'space-y-1.5' : 'space-y-2'}`}>
+                          <div className="inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[10px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
+                            {isFounder ? 'Khách mời đặc biệt' : 'Vinh danh nhà Unicorn'}
                           </div>
 
                           <h3
                             className="font-condensed-wrapped font-extrabold text-[#FCE7F3] leading-[1.15] break-words drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]"
-                            style={{ fontSize: 'clamp(1.28rem, 5vw, 1.66rem)' }}
+                            style={{
+                              fontSize: isFounder
+                                ? 'clamp(1.12rem, 4.3vw, 1.44rem)'
+                                : 'clamp(1.28rem, 5vw, 1.66rem)',
+                            }}
                           >
-                            {alumni.name}
+                            {isFounder ? founderDisplayName : alumni.name}
                           </h3>
 
-                          <div className="mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 px-3 py-2.5 backdrop-blur-md">
-                            <div className="font-display-wrapped text-[clamp(14.5px,2.2dvh,17.5px)] font-extrabold leading-[1.28] text-[#FF9ED8]">
+                          <div
+                            className={`mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 backdrop-blur-md ${
+                              isFounder ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
+                            }`}
+                          >
+                            <div
+                              className={`font-display-wrapped font-extrabold leading-[1.25] text-[#FF9ED8] ${
+                                isFounder
+                                  ? 'text-[clamp(12.5px,1.9dvh,15px)]'
+                                  : 'text-[clamp(14.5px,2.2dvh,17.5px)]'
+                              }`}
+                            >
                               {alumni.cardTitle}
                             </div>
                           </div>
                         </div>
 
-                        <div className="w-full border-t border-[#F9A8D4]/45 pt-3">
-                          <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#F9A8D4]">
+                        <div
+                          className={`w-full border-t border-[#F9A8D4]/45 ${
+                            isFounder ? 'pt-2' : 'pt-3'
+                          }`}
+                        >
+                          <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#F9A8D4]">
                             Thời gian đồng hành
                           </div>
-                          <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-[#FBCFE8]">
-                            ~ {formattedMinutes} phút
+                          <div
+                            className={`mt-0.5 font-condensed-wrapped tabular-nums leading-none font-extrabold text-[#FBCFE8] ${
+                              isFounder ? 'text-[19px]' : 'text-[24px]'
+                            }`}
+                          >
+                            {isFounder
+                              ? `${formattedDays} ngày đồng hành`
+                              : `~ ${formattedMinutes} phút`}
                           </div>
                         </div>
                       </div>
                     </motion.div>
                   </div>
 
+                  {/* Full Founder Gratitude Card Below 3D Honor Card */}
+                  {isFounder && (
+                    <div className="mt-2.5 w-[clamp(284px,42dvh,356px)] max-w-[94%] rounded-2xl border border-[#F9A8D4]/38 bg-[#0F172A]/72 px-3.5 py-2.5 text-center shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                      <p className="text-[clamp(11px,1.55dvh,12.5px)] leading-[1.42] font-medium text-[#FCE7F3]">
+                        Trân trọng cảm ơn Chị Lê Thanh Phương Hà - người đã đặt nền móng vững chắc và lặng lẽ sưởi ấm từng khoảnh khắc của dự án suốt những năm qua. Chúng em luôn biết ơn những giá trị tử tế mà chị đã kiến tạo, để mỗi thế hệ Unicorn đi qua đều mang theo một phần ký ức thật đẹp về chị.
+                      </p>
+                    </div>
+                  )}
+
                   {/* Direct Save + Share Action Buttons on Page 5 */}
                   <div
                     onClick={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
                     onTouchEnd={(e) => e.stopPropagation()}
-                    className="mt-3.5 flex items-center justify-center gap-2.5"
+                    className={`${isFounder ? 'mt-2.5' : 'mt-3.5'} flex items-center justify-center gap-2.5`}
                   >
                     <button
                       type="button"

@@ -3,7 +3,12 @@ import { UNICORN_LOGO_URL } from '../components/UnicornMark';
 import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { MOMENT_GALLERY_PHOTOS } from '../data/moments';
 import { formatMemberNumber, getMemberMinutes } from '../data/members';
-import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
+import {
+  formatAlumniNumber,
+  getAlumniDisplayName,
+  getEffectiveAlumniGalleryPhotos,
+  isFounderAlumni,
+} from '../data/alumni';
 import {
   getAllParticipatedProjects,
   getVibrantProjectTileColors,
@@ -1486,7 +1491,8 @@ async function renderAlumniPage1Welcome(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni, true);
+  const isFounder = isFounderAlumni(alumni);
+  const fullName = getAlumniDisplayName(alumni, !isFounder);
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'intro', W, H);
@@ -1603,20 +1609,32 @@ async function renderAlumniPage1Welcome(
   ctx.shadowBlur = 14;
   ctx.fillStyle = '#FBCFE8';
   ctx.font = '800 54px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const backLines = wrapLines(ctx, 'trở về với nhà Unicorn', 880, 2);
+  const backLines = wrapLines(
+    ctx,
+    isFounder ? 'đến với thế giới nhà Unicorn' : 'trở về với nhà Unicorn',
+    880,
+    2
+  );
   backLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, afterNameY + 92 + i * 68);
   });
   ctx.restore();
 
-  await drawBrandFooter(ctx, '#F9A8D4', `${fullName.toUpperCase()} · TRỞ VỀ NHÀ UNICORN`);
+  await drawBrandFooter(
+    ctx,
+    '#F9A8D4',
+    isFounder
+      ? `${fullName.toUpperCase()} · THẾ GIỚI NHÀ UNICORN`
+      : `${fullName.toUpperCase()} · TRỞ VỀ NHÀ UNICORN`
+  );
 }
 
 async function renderAlumniPage2Prompt(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni, true);
+  const isFounder = isFounderAlumni(alumni);
+  const fullName = getAlumniDisplayName(alumni, !isFounder);
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'days', W, H);
@@ -1637,21 +1655,35 @@ async function renderAlumniPage2Prompt(
   ctx.save();
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('KÝ ỨC ĐỒNG HÀNH', W / 2, 610);
+  ctx.fillText(
+    isFounder ? 'TRI ÂN NGƯỜI ĐẶT NỀN MÓNG' : 'KÝ ỨC ĐỒNG HÀNH',
+    W / 2,
+    610
+  );
 
-  const message = `Hãy cùng nhau xem lại những khoảnh khắc ${fullName} đã đồng hành cùng nhà Unicorn trong những năm qua.`;
-  ctx.font = '800 58px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  const message = isFounder
+    ? 'Từ tận đáy lòng, chúng em trân quý từng viên gạch đầu tiên và tất cả yêu thương mà chị đã dày công tạo dựng.'
+    : `Hãy cùng nhau xem lại những khoảnh khắc ${fullName} đã đồng hành cùng nhà Unicorn trong những năm qua.`;
+  ctx.font = isFounder
+    ? '800 54px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif'
+    : '800 58px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const lines = wrapLines(ctx, message, 860, 6);
-  const startY = 760;
+  const startY = 740;
   ctx.shadowColor = 'rgba(244, 114, 182, 0.42)';
   ctx.shadowBlur = 22;
   ctx.fillStyle = '#FBCFE8';
   lines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, startY + idx * 80);
+    ctx.fillText(line, W / 2, startY + idx * 78);
   });
   ctx.restore();
 
-  await drawBrandFooter(ctx, '#F9A8D4', `${fullName.toUpperCase()} · KÝ ỨC UNICORN`);
+  await drawBrandFooter(
+    ctx,
+    '#F9A8D4',
+    isFounder
+      ? `${fullName.toUpperCase()} · TRI ÂN UNICORN`
+      : `${fullName.toUpperCase()} · KÝ ỨC UNICORN`
+  );
 }
 
 async function renderAlumniPage3Memories(
@@ -1659,8 +1691,9 @@ async function renderAlumniPage3Memories(
   alumni: AlumniProfile,
   photoIndex = 0
 ) {
-  const fullName = getAlumniDisplayName(alumni, true);
-  const gallery = alumni.customPhotos || [];
+  const isFounder = isFounderAlumni(alumni);
+  const fullName = getAlumniDisplayName(alumni, !isFounder);
+  const gallery = getEffectiveAlumniGalleryPhotos(alumni).map((item) => item.src);
   const hasPhotos = gallery.length > 0;
   const safeIdx = hasPhotos ? Math.max(0, Math.min(gallery.length - 1, photoIndex)) : 0;
   const photoSrc = hasPhotos ? gallery[safeIdx] : '';
@@ -1789,7 +1822,13 @@ async function renderAlumniPage3Memories(
     ctx.font = '800 46px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(`#${safeIdx + 1} / ${gallery.length}`, contentX, cy + 1068);
     ctx.font = '800 36px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    ctx.fillText(`${formatAlumniNumber(alumni.minutesTogether)} phút`, contentX + 286, cy + 1068);
+    ctx.fillText(
+      isFounder
+        ? `${formatAlumniNumber(alumni.daysTogether)} ngày`
+        : `${formatAlumniNumber(alumni.minutesTogether)} phút`,
+      contentX + 286,
+      cy + 1068
+    );
   } else {
     const pSize = 270;
     const centerX = contentX + contentMaxW / 2;
@@ -1853,7 +1892,9 @@ async function renderAlumniPage4TimePoster(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni, true);
+  const isFounder = isFounderAlumni(alumni);
+  const fullName = getAlumniDisplayName(alumni, !isFounder);
+  const formattedDays = formatAlumniNumber(alumni.daysTogether);
   const formattedMinutes = formatAlumniNumber(alumni.minutesTogether);
 
   ctx.fillStyle = '#141414';
@@ -1875,39 +1916,62 @@ async function renderAlumniPage4TimePoster(
 
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', W / 2, 376);
+  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', W / 2, isFounder ? 350 : 376);
 
-  const minuteText = `~ ${formattedMinutes}`;
-  let minFontSize = 166;
-  ctx.font = `800 ${minFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  while (minFontSize > 104 && ctx.measureText(minuteText).width > 900) {
-    minFontSize -= 6;
+  if (isFounder) {
+    const daysText = `${formattedDays} ngày`;
+    ctx.save();
+    const daysGrad = ctx.createLinearGradient(0, 400, 0, 610);
+    daysGrad.addColorStop(0, '#FCE7F3');
+    daysGrad.addColorStop(0.45, '#FBCFE8');
+    daysGrad.addColorStop(1, '#FF79C6');
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.5)';
+    ctx.shadowBlur = 40;
+    ctx.fillStyle = daysGrad;
+    ctx.font = '800 138px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    ctx.fillText(daysText, W / 2, 566);
+    ctx.restore();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.48)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#FF79C6';
+    ctx.font = '800 76px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`~ ${formattedMinutes} phút`, W / 2, 696);
+    ctx.restore();
+  } else {
+    const minuteText = `~ ${formattedMinutes}`;
+    let minFontSize = 166;
     ctx.font = `800 ${minFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    while (minFontSize > 104 && ctx.measureText(minuteText).width > 900) {
+      minFontSize -= 6;
+      ctx.font = `800 ${minFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    }
+
+    ctx.save();
+    const minGrad = ctx.createLinearGradient(0, 440, 0, 670);
+    minGrad.addColorStop(0, '#FCE7F3');
+    minGrad.addColorStop(0.45, '#FBCFE8');
+    minGrad.addColorStop(1, '#FF79C6');
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.5)';
+    ctx.shadowBlur = 42;
+    ctx.fillStyle = minGrad;
+    ctx.fillText(minuteText, W / 2, 640);
+    ctx.restore();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#FF79C6';
+    ctx.font = '800 66px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('phút', W / 2, 742);
+    ctx.restore();
   }
-
-  ctx.save();
-  const minGrad = ctx.createLinearGradient(0, 440, 0, 670);
-  minGrad.addColorStop(0, '#FCE7F3');
-  minGrad.addColorStop(0.45, '#FBCFE8');
-  minGrad.addColorStop(1, '#FF79C6');
-  ctx.shadowColor = 'rgba(244, 114, 182, 0.5)';
-  ctx.shadowBlur = 42;
-  ctx.fillStyle = minGrad;
-  ctx.fillText(minuteText, W / 2, 640);
-  ctx.restore();
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
-  ctx.shadowBlur = 22;
-  ctx.fillStyle = '#FF79C6';
-  ctx.font = '800 66px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('phút', W / 2, 742);
-  ctx.restore();
 
   // Poster Tribute Section matching Slide 6 aesthetic
   const boxX = 96;
   const boxW = W - 192;
-  const boxY = 950;
+  const boxY = isFounder ? 860 : 950;
 
   ctx.strokeStyle = 'rgba(255, 121, 198, 0.34)';
   ctx.lineWidth = 2;
@@ -1923,12 +1987,10 @@ async function renderAlumniPage4TimePoster(
 
   ctx.fillStyle = '#FBCFE8';
   ctx.font = '800 42px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const highlightLines = wrapLines(
-    ctx,
-    `${formattedMinutes} phút đồng hành cùng nhà Unicorn`,
-    boxW - 24,
-    2
-  );
+  const highlightText = isFounder
+    ? `${formattedDays} ngày / ${formattedMinutes} phút đồng hành cùng nhà Unicorn`
+    : `${formattedMinutes} phút đồng hành cùng nhà Unicorn`;
+  const highlightLines = wrapLines(ctx, highlightText, boxW - 24, 3);
   highlightLines.forEach((line, idx) => {
     ctx.fillText(line, W / 2, boxY + 162 + idx * 58);
   });
@@ -1936,24 +1998,31 @@ async function renderAlumniPage4TimePoster(
   const msgStartY = boxY + 162 + highlightLines.length * 58 + 38;
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '500 32px "Be Vietnam Pro", sans-serif';
-  const msgLines = wrapLines(
-    ctx,
-    'Cảm ơn vì luôn là một mảnh ghép rất đáng trân quý với mỗi khoảnh khắc tuyệt vời của nhà Unicorn.',
-    boxW - 36,
-    4
-  );
+  const tributeCopy = isFounder
+    ? 'Trân trọng cảm ơn chị vì đã gửi gắm cả tâm huyết và yêu thương, trở thành điểm tựa vững vàng trong từng khoảnh khắc tuyệt vời của dự án.'
+    : 'Cảm ơn vì luôn là một mảnh ghép rất đáng trân quý với mỗi khoảnh khắc tuyệt vời của nhà Unicorn.';
+  const msgLines = wrapLines(ctx, tributeCopy, boxW - 36, 5);
   msgLines.forEach((line, idx) => {
     ctx.fillText(line, W / 2, msgStartY + idx * 48);
   });
 
-  await drawBrandFooter(ctx, '#FF79C6', `${fullName.toUpperCase()} · ${formattedMinutes} PHÚT`);
+  await drawBrandFooter(
+    ctx,
+    '#FF79C6',
+    isFounder
+      ? `${fullName.toUpperCase()} · ${formattedDays} NGÀY ĐỒNG HÀNH`
+      : `${fullName.toUpperCase()} · ${formattedMinutes} PHÚT`
+  );
 }
 
 async function renderAlumniPage5HonorCard(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
+  const isFounder = isFounderAlumni(alumni);
+  const formattedDays = formatAlumniNumber(alumni.daysTogether);
   const formattedMinutes = formatAlumniNumber(alumni.minutesTogether);
+  const cardName = isFounder ? getAlumniDisplayName(alumni, false) : alumni.name;
 
   ctx.fillStyle = '#151624';
   ctx.fillRect(0, 0, W, H);
@@ -1968,7 +2037,7 @@ async function renderAlumniPage5HonorCard(
     const ry = (0.38 + (i % 3) * 0.05) * H;
     const px = W * 0.5 + Math.cos(angle) * rx;
     const py = H * 0.48 + Math.sin(angle) * ry;
-    if (px > 130 && px < 950 && py > 260 && py < 1440) continue;
+    if (px > 130 && px < 950 && py > 220 && py < 1440) continue;
     const r = i % 4 === 0 ? 5 : i % 2 === 0 ? 3.5 : 2.5;
     const col = orbitColors[i % orbitColors.length];
     ctx.globalAlpha = 0.65;
@@ -1986,12 +2055,12 @@ async function renderAlumniPage5HonorCard(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Thẻ Tên Vinh Danh 2026', W / 2, 204);
+  ctx.fillText('Thẻ Tên Vinh Danh 2026', W / 2, isFounder ? 174 : 204);
 
   const cw = 780;
-  const ch = 1140;
+  const ch = isFounder ? 950 : 1140;
   const cx = (W - cw) / 2;
-  const cy = 276;
+  const cy = isFounder ? 226 : 276;
 
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
@@ -2040,9 +2109,9 @@ async function renderAlumniPage5HonorCard(
   const contentCenterX = contentX + contentMaxW / 2;
 
   // Circular Portrait centered inside main card area
-  const pSize = 310;
+  const pSize = isFounder ? 236 : 310;
   const px = contentCenterX - pSize / 2;
-  const py = cy + 82;
+  const py = cy + (isFounder ? 56 : 82);
   ctx.save();
   ctx.beginPath();
   ctx.arc(contentCenterX, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
@@ -2051,7 +2120,7 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
   await drawMemberPortrait(
     ctx,
-    alumni,
+    isFounder ? { ...alumni, name: cardName } : alumni,
     px,
     py,
     pSize,
@@ -2059,11 +2128,12 @@ async function renderAlumniPage5HonorCard(
   );
 
   // Honor label pill (Zero #rank / zero score)
-  const pillText = 'VINH DANH NHÀ UNICORN';
+  const pillText = isFounder ? 'KHÁCH MỜI ĐẶC BIỆT' : 'VINH DANH NHÀ UNICORN';
+  const pillY = isFounder ? cy + 332 : cy + 448;
   ctx.font = '800 24px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const pillW = ctx.measureText(pillText).width + 40;
   ctx.save();
-  drawRoundedRect(ctx, contentCenterX - pillW / 2, cy + 448, pillW, 44, 12);
+  drawRoundedRect(ctx, contentCenterX - pillW / 2, pillY, pillW, 44, 12);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(249, 168, 212, 0.35)';
@@ -2074,20 +2144,19 @@ async function renderAlumniPage5HonorCard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#F9A8D4';
-  ctx.fillText(pillText, contentCenterX, cy + 471);
+  ctx.fillText(pillText, contentCenterX, pillY + 23);
 
-  // Alumni Name (without Anh/Chị prefix on Honor Card)
-  const cardName = alumni.name;
+  // Name on Honor Card
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FCE7F3';
-  let nameFontSize = 58;
+  let nameFontSize = isFounder ? 52 : 58;
   ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  while (nameFontSize > 40 && ctx.measureText(cardName).width > contentMaxW) {
+  while (nameFontSize > 38 && ctx.measureText(cardName).width > contentMaxW) {
     nameFontSize -= 3;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
   const nameLines = wrapLines(ctx, cardName, contentMaxW, 2);
-  const nameStartY = cy + 564;
+  const nameStartY = isFounder ? cy + 442 : cy + 564;
   ctx.save();
   ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
   ctx.shadowBlur = 16;
@@ -2097,10 +2166,10 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
 
   // Prominent Danh hiệu Thẻ Tên centered box
-  const titleBoxY = nameStartY + nameLines.length * (nameFontSize * 1.14) + 18;
-  ctx.font = '800 38px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  const titleBoxY = nameStartY + nameLines.length * (nameFontSize * 1.14) + 16;
+  ctx.font = `800 ${isFounder ? 34 : 38}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   const titleLines = wrapLines(ctx, alumni.cardTitle, contentMaxW - 44, 2);
-  const titleBoxH = Math.max(96, titleLines.length * 48 + 44);
+  const titleBoxH = Math.max(isFounder ? 88 : 96, titleLines.length * 46 + 40);
   ctx.save();
   drawRoundedRect(ctx, contentX, titleBoxY, contentMaxW, titleBoxH, 24);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
@@ -2112,13 +2181,13 @@ async function renderAlumniPage5HonorCard(
 
   ctx.fillStyle = '#FF9ED8';
   ctx.textBaseline = 'middle';
-  const firstTitleY = titleBoxY + titleBoxH / 2 - ((titleLines.length - 1) * 44) / 2;
+  const firstTitleY = titleBoxY + titleBoxH / 2 - ((titleLines.length - 1) * 42) / 2;
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, contentCenterX, firstTitleY + idx * 44);
+    ctx.fillText(line, contentCenterX, firstTitleY + idx * 42);
   });
 
   // Divider + Time Together (no score, no rank)
-  const divY = Math.max(cy + 894, titleBoxY + titleBoxH + 40);
+  const divY = Math.max(isFounder ? cy + 728 : cy + 894, titleBoxY + titleBoxH + 28);
   ctx.strokeStyle = 'rgba(249, 168, 212, 0.48)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -2129,11 +2198,15 @@ async function renderAlumniPage5HonorCard(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + 56);
+  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + (isFounder ? 48 : 56));
 
   ctx.fillStyle = '#FBCFE8';
-  ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(`~ ${formattedMinutes} phút`, contentCenterX, divY + 128);
+  ctx.font = `800 ${isFounder ? 44 : 50}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  ctx.fillText(
+    isFounder ? `${formattedDays} ngày đồng hành` : `~ ${formattedMinutes} phút`,
+    contentCenterX,
+    divY + (isFounder ? 112 : 128)
+  );
 
   ctx.restore();
 
@@ -2145,6 +2218,35 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
 
   drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
+
+  if (isFounder) {
+    const gratitude =
+      'Trân trọng cảm ơn Chị Lê Thanh Phương Hà - người đã đặt nền móng vững chắc và lặng lẽ sưởi ấm từng khoảnh khắc của dự án suốt những năm qua. Chúng em luôn biết ơn những giá trị tử tế mà chị đã kiến tạo, để mỗi thế hệ Unicorn đi qua đều mang theo một phần ký ức thật đẹp về chị.';
+    const msgBoxW = 860;
+    const msgBoxX = (W - msgBoxW) / 2;
+    const msgBoxY = cy + ch + 46;
+    ctx.font = '500 28px "Be Vietnam Pro", sans-serif';
+    const gLines = wrapLines(ctx, gratitude, msgBoxW - 64, 8);
+    const msgBoxH = gLines.length * 42 + 64;
+
+    ctx.save();
+    drawRoundedRect(ctx, msgBoxX, msgBoxY, msgBoxW, msgBoxH, 28);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(249, 168, 212, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#FCE7F3';
+    ctx.font = '500 28px "Be Vietnam Pro", sans-serif';
+    gLines.forEach((line, idx) => {
+      ctx.fillText(line, W / 2, msgBoxY + 56 + idx * 42);
+    });
+  }
+
   await drawBrandFooter(ctx, '#F9A8D4', `${cardName.toUpperCase()} · ${alumni.cardTitle.toUpperCase()}`);
 }
 
