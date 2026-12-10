@@ -284,7 +284,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
 
             {/* Crisp 9:16 Card Image Preview (long-press enabled for iOS Save to Photos) */}
             <div className="mt-4 flex flex-col items-center">
-              <div className="relative h-[min(40dvh,300px)] aspect-[9/16] overflow-hidden rounded-2xl border border-white/20 bg-[#111114] shadow-[0_18px_48px_rgba(0,0,0,0.72)]">
+              <div className="relative h-[min(44dvh,340px)] aspect-[9/16] overflow-hidden rounded-2xl border border-white/20 bg-[#111114] shadow-[0_18px_48px_rgba(0,0,0,0.72)]">
                 {isGenerating || !previewUrl ? (
                   <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white/[0.04]">
                     <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-[#D9F99D]" />

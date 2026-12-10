@@ -30,62 +30,55 @@ export const DEFAULT_THEME_TRACK: WrappedMusicTrack = {
   startSeconds: 0,
 };
 
-export const PROJECT_MUSIC_POOL: WrappedMusicTrack[] = [
+export const SHARED_SLIDE_LABELS: string[] = [
+  'Slide 1 · Mở màn / Chào mừng',
+  'Slide 2 · Khởi đầu / Ký ức',
+  'Slide 3 · Phút đồng hành / Bộ ảnh',
+  'Slide 4 · Tính cách / Thời gian',
+  'Slide 5 · Dự án góp sức (Thành viên)',
+  'Thẻ Tên Vinh Danh (Điệp khúc)',
+];
+
+export const SHARED_SLIDE_TRACKS: WrappedMusicTrack[] = [
   {
-    videoId: 'JgdXcwuggpU',
-    title: 'Miền An Nhiên',
-    artist: 'Phạm Minh Thành',
-    startSeconds: 54,
-  },
-  {
-    videoId: '9JsReRu1RoY',
-    title: 'You Are The Reason',
-    artist: 'Calum Scott',
-    startSeconds: 102,
-  },
-  {
-    videoId: 'f87EVco5hDo',
-    title: 'Tự Sự (OpenVerse)',
-    artist: 'CHANGG, Rhysmoker',
-    startSeconds: 50,
-  },
-  {
-    videoId: '4UcYDJc17FE',
-    title: 'Thiên Lý Ơi',
-    artist: 'JACK - J97',
+    videoId: '9_wGK7f91Ho',
+    title: 'Thanh Xuân',
+    artist: 'Da LAB',
     startSeconds: 0,
   },
   {
-    videoId: 'NIJHqNWMtAw',
-    title: 'Đừng Quên Tên Anh',
-    artist: 'Hoa Vinh',
+    videoId: 'mWMSKyqt8N0',
+    title: 'Tháng Năm Đẹp Nhất Cuộc Đời',
+    artist: 'Vũ Thịnh',
     startSeconds: 0,
   },
   {
-    videoId: 'CyoymdGNxhg',
-    title: 'We Don’t Know Everything',
-    artist: 'Seachains ft. Dan Tran',
+    videoId: '6Lrb6Yf21m8',
+    title: 'A Little Dream of Me',
+    artist: 'Công Dương ft. Thảo Tâm',
     startSeconds: 0,
   },
   {
-    videoId: 'XsdoVvSMzD0',
-    title: 'Wrong Times (Remake)',
-    artist: 'puppy',
+    videoId: 'q4Y9OZp9TlU',
+    title: 'Một Ngày Nào Đó',
+    artist: 'Hoàng Dũng ft. Đen & Bạn Nhạc',
     startSeconds: 0,
   },
   {
-    videoId: 'KWuyx6yZ21U',
-    title: 'A Sky Full of Stars',
-    artist: 'Coldplay',
+    videoId: 'vJhWVTLvzsI',
+    title: 'Thanh Xuân Như Pháo Hoa Sao Trời',
+    artist: 'Đỗ Hoàng Dương, Bảo Trâm Ryy',
     startSeconds: 0,
   },
   {
-    videoId: 'ITy0m2xYlw4',
-    title: 'Photograph',
-    artist: 'Ed Sheeran',
+    videoId: '0MmOHdJddyE',
+    title: 'Say Hi Never Say Goodbye',
+    artist: '30 Anh Trai',
     startSeconds: 0,
   },
 ];
+
+export const PROJECT_MUSIC_POOL: WrappedMusicTrack[] = SHARED_SLIDE_TRACKS;
 
 export const FOUNDER_SLIDE_LABELS: string[] = [
   'Slide 1 · Chào mừng',
@@ -130,7 +123,7 @@ export const FOUNDER_SLIDE_TRACKS: WrappedMusicTrack[] = [
 
 export const ALL_DEFAULT_MUSIC_TRACKS: WrappedMusicTrack[] = [
   DEFAULT_THEME_TRACK,
-  ...PROJECT_MUSIC_POOL,
+  ...SHARED_SLIDE_TRACKS,
   ...FOUNDER_SLIDE_TRACKS,
 ];
 

@@ -31,7 +31,7 @@ interface PreviewYTPlayer {
 
 interface MusicChorusEditorProps {
   selectedTrack: WrappedMusicTrack;
-  founderSlideLabel?: string;
+  slideRoleLabel?: string;
   draftStarts: TrackStartMap;
   isDirty: boolean;
   cloudBusy: boolean;
@@ -44,7 +44,7 @@ interface MusicChorusEditorProps {
 
 export const MusicChorusEditor: React.FC<MusicChorusEditorProps> = ({
   selectedTrack,
-  founderSlideLabel,
+  slideRoleLabel,
   draftStarts,
   isDirty,
   cloudBusy,
@@ -236,11 +236,11 @@ export const MusicChorusEditor: React.FC<MusicChorusEditorProps> = ({
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#F9A8D4]/15 px-2.5 py-0.5 text-[11px] font-extrabold text-[#F9A8D4] border border-[#F9A8D4]/30">
               <Music className="h-3 w-3" />
               <span>
-                {founderSlideLabel
-                  ? `Nhạc riêng Chị Phương Hà · ${founderSlideLabel}`
+                {slideRoleLabel
+                  ? slideRoleLabel
                   : isThemeTrack
-                    ? 'Nhạc nền mặc định'
-                    : 'Nhạc dự án & Bộ ảnh Cựu TV'}
+                    ? 'Nhạc nền mở màn'
+                    : 'Nhạc theo slide · Thành viên & Khách mời'}
               </span>
             </span>
             {isModifiedFromDefault && (

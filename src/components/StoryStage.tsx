@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../types';
-import { pickRandomTracksForProjects, WrappedMusicTrack } from '../data/projectTracks';
+import { SHARED_SLIDE_TRACKS, WrappedMusicTrack } from '../data/projectTracks';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
 import { ShareInitialPayload, ShareSlideModal } from './ShareSlideModal';
@@ -20,7 +20,6 @@ import { Slide3Personality } from './slides/Slide3Personality';
 import { Slide4Projects } from './slides/Slide4Projects';
 import { Slide5FoilPack } from './slides/Slide5FoilPack';
 import { Slide6Poster } from './slides/Slide6Poster';
-import { getAllParticipatedProjects } from '../utils/unicornScoring';
 
 interface StoryStageProps {
   member: MemberProfile;
@@ -28,8 +27,7 @@ interface StoryStageProps {
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
-  onPlayProjectTrack?: (track: WrappedMusicTrack) => void;
-  onLeaveProjectsSlide?: () => void;
+  onSelectSlideTrack?: (track: WrappedMusicTrack) => void;
   onToggleSound: () => void;
   onExit: () => void;
   onRewindToIntroPack?: () => void;
@@ -38,7 +36,7 @@ interface StoryStageProps {
   onShareOpenChange?: (isOpen: boolean) => void;
 }
 
-const PROJECTS_SLIDE_INDEX = 4;
+const MEMBER_SLIDE_TRACK_INDICES = [0, 1, 2, 3, 4, 5, 5];
 
 const SLIDE_VARIANTS: ThermalVariant[] = [
   'globe',
@@ -81,8 +79,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   soundEnabled,
   isMusicPlaying,
   activeTrack = null,
-  onPlayProjectTrack,
-  onLeaveProjectsSlide,
+  onSelectSlideTrack,
   onToggleSound,
   onExit,
   onRewindToIntroPack,
@@ -91,25 +88,16 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   onShareOpenChange,
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
-  const projectCount = useMemo(
-    () => getAllParticipatedProjects(member).length,
-    [member]
+  const slideTracks = useMemo(
+    () => (musicPool && musicPool.length > 0 ? musicPool : SHARED_SLIDE_TRACKS),
+    [musicPool]
   );
-  const pickedProjectTracks = useMemo(
-    () => pickRandomTracksForProjects(projectCount, musicPool),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [member.id, projectCount]
-  );
-  const projectTracks = useMemo(() => {
-    if (!musicPool || musicPool.length === 0) return pickedProjectTracks;
-    const byId = new Map(musicPool.map((t) => [t.videoId, t]));
-    return pickedProjectTracks.map((t) => byId.get(t.videoId) ?? t);
-  }, [pickedProjectTracks, musicPool]);
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
-  const slideIndexRef = useRef(0);
-  const prevSlideIndexRef = useRef(0);
-  slideIndexRef.current = slideIndex;
-  const visibleActiveTrack = slideIndex === PROJECTS_SLIDE_INDEX ? activeTrack : null;
+  const visibleActiveTrack =
+    slideTracks[MEMBER_SLIDE_TRACK_INDICES[slideIndex] ?? 0] ??
+    slideTracks[0] ??
+    null;
+  const hasDynamicIsland = Boolean(visibleActiveTrack);
   const exportSlideIndex = Math.max(0, slideIndex - 1);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [slide3Flipped, setSlide3Flipped] = useState(false);
@@ -122,6 +110,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const wheelLockRef = useRef<number>(0);
+  const lastTrackKeyRef = useRef<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -153,17 +142,22 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   }, [onShareOpenChange]);
 
   useEffect(() => {
-    const prevIdx = prevSlideIndexRef.current;
-    prevSlideIndexRef.current = slideIndex;
-    if (prevIdx === PROJECTS_SLIDE_INDEX && slideIndex !== PROJECTS_SLIDE_INDEX) {
-      onLeaveProjectsSlide?.();
+    if (visibleActiveTrack && soundEnabled) {
+      const key = `${member.id}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
+      if (lastTrackKeyRef.current !== key) {
+        lastTrackKeyRef.current = key;
+        onSelectSlideTrack?.(visibleActiveTrack);
+      }
     }
+  }, [member.id, onSelectSlideTrack, soundEnabled, visibleActiveTrack]);
+
+  useEffect(() => {
     onVariantChange(SLIDE_VARIANTS[slideIndex]);
     onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
     setDownloadState('idle');
     setSlide3Flipped(false);
     setSlide5Flipped(false);
-  }, [slideIndex, member.id, onLeaveProjectsSlide, onVariantChange, onShaderInteraction]);
+  }, [slideIndex, member.id, onVariantChange, onShaderInteraction]);
 
   const exportOptions: SlideExportOptions = {
     slide3Flipped,
@@ -221,43 +215,31 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     ]
   );
 
-  const goToSlide = useCallback(
-    (nextIdx: number) => {
-      const clamped = Math.max(0, Math.min(SLIDE_VARIANTS.length - 1, nextIdx));
-      if (slideIndexRef.current === PROJECTS_SLIDE_INDEX && clamped !== PROJECTS_SLIDE_INDEX) {
-        onLeaveProjectsSlide?.();
-      }
-      setSlideState((prev) => {
-        if (clamped === prev.index) return prev;
-        return { index: clamped, dir: clamped > prev.index ? 1 : -1 };
-      });
-    },
-    [onLeaveProjectsSlide]
-  );
+  const goToSlide = useCallback((nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(SLIDE_VARIANTS.length - 1, nextIdx));
+    setSlideState((prev) => {
+      if (clamped === prev.index) return prev;
+      return { index: clamped, dir: clamped > prev.index ? 1 : -1 };
+    });
+  }, []);
 
   const goNext = useCallback(() => {
-    if (slideIndexRef.current === PROJECTS_SLIDE_INDEX) {
-      onLeaveProjectsSlide?.();
-    }
     setSlideState((prev) => {
       if (prev.index >= SLIDE_VARIANTS.length - 1) return prev;
       return { index: prev.index + 1, dir: 1 };
     });
-  }, [onLeaveProjectsSlide]);
+  }, []);
 
   const goPrev = useCallback(() => {
     if (slideIndex <= 0) {
       onRewindToIntroPack?.();
       return;
     }
-    if (slideIndexRef.current === PROJECTS_SLIDE_INDEX) {
-      onLeaveProjectsSlide?.();
-    }
     setSlideState((prev) => {
       if (prev.index <= 0) return prev;
       return { index: prev.index - 1, dir: -1 };
     });
-  }, [onLeaveProjectsSlide, onRewindToIntroPack, slideIndex]);
+  }, [onRewindToIntroPack, slideIndex]);
 
   // Keyboard navigation (Vertical & Arrow keys)
   useEffect(() => {
@@ -359,12 +341,16 @@ export const StoryStage: React.FC<StoryStageProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           onTouchEnd={(e) => e.stopPropagation()}
           style={{
-            paddingTop: 'max(12px, calc(env(safe-area-inset-top) + 8px))',
+            paddingTop: hasDynamicIsland
+              ? 'max(10px, calc(env(safe-area-inset-top) + 6px))'
+              : 'max(12px, calc(env(safe-area-inset-top) + 8px))',
           }}
-          className="absolute top-0 right-0 left-0 z-30 px-3.5 pb-2"
+          className={`absolute top-0 right-0 left-0 z-30 flex flex-col px-3.5 pb-1.5 ${
+            hasDynamicIsland ? 'gap-1' : 'gap-2'
+          }`}
         >
-          {/* 6 Progress Segments */}
-          <div className="mb-2.5 flex items-center gap-1.5">
+          {/* 7 Progress Segments */}
+          <div className="flex items-center gap-1.5">
             {SLIDE_VARIANTS.map((v, idx) => (
               <button
                 key={v}
@@ -383,7 +369,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
           </div>
 
           {/* 3-slot compact controls */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
               onClick={onExit}
@@ -395,17 +381,26 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 
             <div className="flex items-center justify-center">
               <UnicornMark
-                className={
-                  slideIndex === 0
-                    ? 'h-10 w-10 ring-1 ring-white/75 shadow-[0_4px_16px_rgba(0,0,0,0.7)]'
-                    : 'h-12 w-12 ring-1 ring-white/45 shadow-[0_4px_16px_rgba(0,0,0,0.7)]'
-                }
+                className={`${
+                  hasDynamicIsland || slideIndex === 0 ? 'h-10 w-10' : 'h-12 w-12'
+                } ring-1 ring-white/55 shadow-[0_4px_16px_rgba(0,0,0,0.7)] transition-all`}
               />
             </div>
 
             <button
               type="button"
-              onClick={onToggleSound}
+              onClick={() => {
+                if (
+                  visibleActiveTrack &&
+                  (!soundEnabled || !isMusicPlaying) &&
+                  activeTrack?.videoId !== visibleActiveTrack.videoId
+                ) {
+                  lastTrackKeyRef.current = `${member.id}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
+                  onSelectSlideTrack?.(visibleActiveTrack);
+                } else {
+                  onToggleSound();
+                }
+              }}
               aria-label={waveActive ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
             >
@@ -413,37 +408,47 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             </button>
           </div>
 
-          {/* iPhone Dynamic Island Now-Playing Pill under Unicorn Logo (Slide 4 only) */}
+          {/* Compact iPhone Dynamic Island Now-Playing Pill under Unicorn Logo */}
           <AnimatePresence>
             {visibleActiveTrack && (
-              <div className="mt-1.5 flex justify-center pointer-events-none">
+              <div className="mt-0.5 flex justify-center pointer-events-none">
                 <motion.button
                   key={visibleActiveTrack.videoId}
                   type="button"
-                  onClick={onToggleSound}
-                  initial={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  onClick={() => {
+                    if (
+                      (!soundEnabled || !isMusicPlaying) &&
+                      activeTrack?.videoId !== visibleActiveTrack.videoId
+                    ) {
+                      lastTrackKeyRef.current = `${member.id}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
+                      onSelectSlideTrack?.(visibleActiveTrack);
+                    } else {
+                      onToggleSound();
+                    }
+                  }}
+                  initial={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -8 }}
                   animate={{ opacity: 1, scaleX: 1, scaleY: 1, y: 0 }}
-                  exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -8 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 28 }}
                   aria-label={`${waveActive ? 'Tạm dừng' : 'Phát tiếp'}: ${visibleActiveTrack.title} - ${visibleActiveTrack.artist}`}
-                  className="pointer-events-auto flex max-w-[min(86vw,312px)] items-center gap-2.5 rounded-full bg-[#050507]/95 px-3.5 py-1.5 text-left text-white shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.14)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
+                  className="pointer-events-auto flex max-w-[min(78vw,236px)] items-center gap-2 rounded-full bg-[#050507]/95 px-2.5 py-1 text-left text-white shadow-[0_8px_22px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.16)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
                 >
-                  <span className="flex h-4 shrink-0 items-center gap-[2.5px]" aria-hidden="true">
+                  <span className="flex h-3 shrink-0 items-center gap-[2px]" aria-hidden="true">
                     {[
-                      { min: 4, max: 13, dur: 0.68, delay: 0 },
-                      { min: 6, max: 15, dur: 0.82, delay: 0.14 },
-                      { min: 4, max: 12, dur: 0.74, delay: 0.26 },
-                      { min: 5, max: 14, dur: 0.88, delay: 0.1 },
+                      { min: 3, max: 10, dur: 0.68, delay: 0 },
+                      { min: 4, max: 11, dur: 0.82, delay: 0.14 },
+                      { min: 3, max: 9, dur: 0.74, delay: 0.26 },
+                      { min: 4, max: 10, dur: 0.88, delay: 0.1 },
                     ].map((b, i) => (
                       <motion.span
                         key={i}
-                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 3 }}
+                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 2.5 }}
                         transition={
                           waveActive
                             ? { duration: b.dur, repeat: Infinity, delay: b.delay, ease: 'easeInOut' }
                             : { duration: 0.2 }
                         }
-                        className={`w-[2.5px] rounded-full ${
+                        className={`w-[2px] rounded-full ${
                           waveActive
                             ? i % 2 === 0
                               ? 'bg-[#D9F99D]'
@@ -455,10 +460,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                    <span className="block truncate text-[10.5px] font-extrabold leading-[1.15] tracking-[-0.01em] text-white">
                       {visibleActiveTrack.title}
                     </span>
-                    <span className="block truncate text-[10px] font-medium leading-tight text-white/60">
+                    <span className="block truncate text-[9px] font-medium leading-[1.15] text-white/65">
                       {visibleActiveTrack.artist}
                     </span>
                   </span>
@@ -483,13 +488,18 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             }}
             className="h-full w-full"
           >
-            {slideIndex === 0 && <Slide0Globe />}
-            {slideIndex === 1 && <Slide1Intro member={member} />}
-            {slideIndex === 2 && <Slide2Days member={member} />}
+            {slideIndex === 0 && <Slide0Globe hasDynamicIsland={hasDynamicIsland} />}
+            {slideIndex === 1 && (
+              <Slide1Intro member={member} hasDynamicIsland={hasDynamicIsland} />
+            )}
+            {slideIndex === 2 && (
+              <Slide2Days member={member} hasDynamicIsland={hasDynamicIsland} />
+            )}
             {slideIndex === 3 && (
               <Slide3Personality
                 member={member}
                 soundEnabled={soundEnabled}
+                hasDynamicIsland={hasDynamicIsland}
                 onShaderInteraction={onShaderInteraction}
                 onFlipChange={setSlide3Flipped}
               />
@@ -497,17 +507,14 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             {slideIndex === 4 && (
               <Slide4Projects
                 member={member}
-                assignedTracks={projectTracks}
-                activeTrack={visibleActiveTrack}
-                isMusicPlaying={waveActive}
-                hasDynamicIsland={Boolean(visibleActiveTrack)}
-                onPlayTrack={onPlayProjectTrack}
+                hasDynamicIsland={hasDynamicIsland}
               />
             )}
             {slideIndex === 5 && (
               <Slide5FoilPack
                 member={member}
                 soundEnabled={soundEnabled}
+                hasDynamicIsland={hasDynamicIsland}
                 onShaderInteraction={onShaderInteraction}
                 onFlipChange={setSlide5Flipped}
               />
@@ -515,6 +522,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
             {slideIndex === 6 && (
               <Slide6Poster
                 member={member}
+                hasDynamicIsland={hasDynamicIsland}
                 onOpenShare={() => {
                   setShareInitialPayload(null);
                   setIsShareOpen(true);

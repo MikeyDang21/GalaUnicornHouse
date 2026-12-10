@@ -124,6 +124,43 @@ function wrapLines(
   return lines;
 }
 
+/**
+ * Balances wrapped text across up to 2 evenly proportioned lines when single-line width exceeds maxWidth,
+ * avoiding single orphan words on the second line.
+ */
+function balanceWrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (ctx.measureText(clean).width <= maxWidth) return [clean];
+
+  const words = clean.split(/\s+/);
+  if (words.length <= 1) return [clean];
+
+  let bestSplit = -1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(' ');
+    const l2 = words.slice(i).join(' ');
+    const w1 = ctx.measureText(l1).width;
+    const w2 = ctx.measureText(l2).width;
+    if (w1 <= maxWidth && w2 <= maxWidth) {
+      const diff = Math.abs(w1 - w2);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = i;
+      }
+    }
+  }
+  if (bestSplit > 0) {
+    return [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')];
+  }
+  return wrapLines(ctx, clean, maxWidth, 2);
+}
+
 function traceSlenderFourPointStar(
   ctx: CanvasRenderingContext2D,
   hw: number,
@@ -535,17 +572,43 @@ async function drawBrandFooter(
   ctx.fillStyle = '#FFFFFF';
   const textX = logoCx + logoR + 24;
   const maxFooterW = W - 88 - textX;
-  let tagSize = 28;
-  ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  while (tagSize > 20 && ctx.measureText(tag).width > maxFooterW) {
-    tagSize -= 1;
-    ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  }
-  ctx.fillText(tag, textX, 1802, maxFooterW);
 
-  ctx.fillStyle = accentColor;
-  ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('UNICORN.COM/WRAPPED', textX, 1834);
+  let tagSize = 27;
+  ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+
+  let footerLines: string[] = [tag];
+  if (ctx.measureText(tag).width > maxFooterW) {
+    tagSize = 24;
+    ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    const sepIdx = tag.indexOf(' · ');
+    if (sepIdx > 0) {
+      const partA = tag.slice(0, sepIdx).trim();
+      const partB = tag.slice(sepIdx + 3).trim();
+      if (
+        ctx.measureText(partA).width <= maxFooterW &&
+        ctx.measureText(partB).width <= maxFooterW
+      ) {
+        footerLines = [partA, partB];
+      } else {
+        footerLines = wrapLines(ctx, tag, maxFooterW, 2);
+      }
+    } else {
+      footerLines = wrapLines(ctx, tag, maxFooterW, 2);
+    }
+  }
+
+  if (footerLines.length <= 1) {
+    ctx.fillText(footerLines[0] ?? tag, textX, 1802, maxFooterW);
+    ctx.fillStyle = accentColor;
+    ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('UNICORN.COM/WRAPPED', textX, 1834);
+  } else {
+    ctx.fillText(footerLines[0], textX, 1784, maxFooterW);
+    ctx.fillText(footerLines[1], textX, 1814, maxFooterW);
+    ctx.fillStyle = accentColor;
+    ctx.font = '700 21px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('UNICORN.COM/WRAPPED', textX, 1848);
+  }
   ctx.restore();
 }
 
@@ -2212,11 +2275,13 @@ async function renderAlumniPage5HonorCard(
   ctx.fillText(cardName, contentCenterX, nameStartY);
   ctx.restore();
 
-  // Prominent Danh hiệu Thẻ Tên centered box
+  // Prominent Danh hiệu Thẻ Tên centered box (balanced wrapping so no orphan last word)
   const titleBoxY = nameStartY + Math.round(nameFontSize * 0.45) + 32;
-  ctx.font = `800 ${isFounder ? 34 : 38}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  const titleLines = wrapLines(ctx, alumni.cardTitle, contentMaxW - 44, 2);
-  const titleBoxH = Math.max(isFounder ? 88 : 96, titleLines.length * 46 + 40);
+  const titleFontSize = isFounder ? 30 : 36;
+  ctx.font = `800 ${titleFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  const titleLines = balanceWrapLines(ctx, alumni.cardTitle, contentMaxW - 36);
+  const titleLineH = isFounder ? 38 : 42;
+  const titleBoxH = Math.max(isFounder ? 86 : 96, titleLines.length * titleLineH + 38);
   ctx.save();
   drawRoundedRect(ctx, contentX, titleBoxY, contentMaxW, titleBoxH, 24);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
@@ -2228,9 +2293,10 @@ async function renderAlumniPage5HonorCard(
 
   ctx.fillStyle = '#FF9ED8';
   ctx.textBaseline = 'middle';
-  const firstTitleY = titleBoxY + titleBoxH / 2 - ((titleLines.length - 1) * 42) / 2;
+  const firstTitleY =
+    titleBoxY + titleBoxH / 2 - ((titleLines.length - 1) * titleLineH) / 2;
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, contentCenterX, firstTitleY + idx * 42);
+    ctx.fillText(line, contentCenterX, firstTitleY + idx * titleLineH);
   });
 
   // Divider + Time Together (no score, no rank)

@@ -13,6 +13,7 @@ import { stripScoreImpact } from '../../utils/unicornScoring';
 interface Slide5FoilPackProps {
   member: MemberProfile;
   soundEnabled: boolean;
+  hasDynamicIsland?: boolean;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onFlipChange?: (flipped: boolean) => void;
 }
@@ -20,6 +21,7 @@ interface Slide5FoilPackProps {
 export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   member,
   soundEnabled,
+  hasDynamicIsland = false,
   onShaderInteraction,
   onFlipChange,
 }) => {
@@ -201,8 +203,10 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   return (
     <div
       style={{
-        paddingTop: 'max(68px, calc(env(safe-area-inset-top) + 54px))',
-        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
+        paddingTop: hasDynamicIsland
+          ? 'max(108px, calc(env(safe-area-inset-top) + 94px))'
+          : 'max(68px, calc(env(safe-area-inset-top) + 54px))',
+        paddingBottom: 'max(68px, calc(env(safe-area-inset-bottom) + 56px))',
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
@@ -326,7 +330,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   rotateY: glare.ry,
                 }}
                 transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-                className="relative flex flex-col w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)] cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)]"
+                className={`relative flex flex-col cursor-grab active:cursor-grabbing touch-pan-y drop-shadow-[0_28px_60px_rgba(0,0,0,0.72)] ${
+                  hasDynamicIsland
+                    ? 'w-[clamp(236px,35.5dvh,302px)] h-[clamp(330px,49dvh,426px)]'
+                    : 'w-[clamp(248px,37.5dvh,314px)] h-[clamp(350px,52.5dvh,446px)]'
+                }`}
                 style={{ transformStyle: 'preserve-3d' }}
               >
               {/* Foreground large 3D prism stars overlapping Top 50 Foil Pack edges */}
@@ -458,7 +466,11 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                   onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                 }}
-                className="perspective-1200 relative w-[clamp(292px,44.5dvh,378px)] max-w-[94%] h-[clamp(370px,55dvh,488px)]"
+                className={`perspective-1200 relative max-w-[94%] ${
+                  hasDynamicIsland
+                    ? 'w-[clamp(278px,41.5dvh,364px)] h-[clamp(344px,51dvh,466px)]'
+                    : 'w-[clamp(292px,44.5dvh,378px)] h-[clamp(370px,55dvh,488px)]'
+                }`}
               >
                 {/* Foreground large iridescent 4-point prism stars overlapping card edges */}
                 <PrismSparklesLayer layer="foreground" variant="card" />

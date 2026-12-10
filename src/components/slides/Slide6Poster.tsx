@@ -13,6 +13,7 @@ import { getAllParticipatedProjects } from '../../utils/unicornScoring';
 
 interface Slide6PosterProps {
   member: MemberProfile;
+  hasDynamicIsland?: boolean;
   onOpenShare?: () => void;
   onFallbackPreview?: (blob: Blob) => void;
   onSavedToast?: (message: string) => void;
@@ -20,6 +21,7 @@ interface Slide6PosterProps {
 
 export const Slide6Poster: React.FC<Slide6PosterProps> = ({
   member,
+  hasDynamicIsland = false,
   onOpenShare,
   onFallbackPreview,
   onSavedToast,
@@ -54,10 +56,12 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
   return (
     <div
       style={{
-        paddingTop: 'max(66px, calc(env(safe-area-inset-top) + 52px))',
-        paddingBottom: 'max(56px, calc(env(safe-area-inset-bottom) + 48px))',
+        paddingTop: hasDynamicIsland
+          ? 'max(106px, calc(env(safe-area-inset-top) + 92px))'
+          : 'max(66px, calc(env(safe-area-inset-top) + 52px))',
+        paddingBottom: 'max(54px, calc(env(safe-area-inset-bottom) + 46px))',
       }}
-      className="relative flex h-full w-full flex-col justify-evenly gap-2.5 px-5 select-none overflow-hidden"
+      className="relative flex h-full w-full flex-col justify-evenly gap-2 px-5 select-none overflow-hidden"
     >
       {/* Centered soft charcoal cushion + light bottom footer band so text & footer stay legible without hiding corner waves */}
       <div
@@ -76,7 +80,13 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
         transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 flex flex-col items-center shrink-0"
       >
-        <div className="w-[clamp(112px,18dvh,184px)] h-[clamp(112px,18dvh,184px)] rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.72)]">
+        <div
+          className={`rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.72)] ${
+            hasDynamicIsland
+              ? 'w-[clamp(96px,15dvh,164px)] h-[clamp(96px,15dvh,164px)]'
+              : 'w-[clamp(112px,18dvh,184px)] h-[clamp(112px,18dvh,184px)]'
+          }`}
+        >
           <MemberPortrait
             member={member}
             className="h-full w-full ring-2 ring-white/30"

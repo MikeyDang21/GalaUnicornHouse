@@ -11,6 +11,7 @@ import { ShaderInteraction } from '../ThermalShaderCanvas';
 interface Slide3PersonalityProps {
   member: MemberProfile;
   soundEnabled: boolean;
+  hasDynamicIsland?: boolean;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onFlipChange?: (flipped: boolean) => void;
 }
@@ -18,6 +19,7 @@ interface Slide3PersonalityProps {
 export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   member,
   soundEnabled,
+  hasDynamicIsland = false,
   onShaderInteraction,
   onFlipChange,
 }) => {
@@ -97,8 +99,10 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   return (
     <div
       style={{
-        paddingTop: 'max(66px, calc(env(safe-area-inset-top) + 54px))',
-        paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
+        paddingTop: hasDynamicIsland
+          ? 'max(108px, calc(env(safe-area-inset-top) + 94px))'
+          : 'max(66px, calc(env(safe-area-inset-top) + 54px))',
+        paddingBottom: 'max(68px, calc(env(safe-area-inset-bottom) + 56px))',
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-3 select-none overflow-hidden"
     >
@@ -109,7 +113,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="relative z-10 mb-2.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
+        className="relative z-10 mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]"
       >
         Thẻ tính cách 2026 của bạn
       </motion.p>
@@ -119,7 +123,11 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
         ref={cardRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="perspective-1200 relative z-10 w-[clamp(296px,45dvh,380px)] max-w-[94%] h-[clamp(376px,56dvh,492px)]"
+        className={`perspective-1200 relative z-10 max-w-[94%] ${
+          hasDynamicIsland
+            ? 'w-[clamp(278px,41.5dvh,364px)] h-[clamp(344px,51dvh,466px)]'
+            : 'w-[clamp(296px,45dvh,380px)] h-[clamp(376px,56dvh,492px)]'
+        }`}
       >
         {/* Foreground large iridescent 4-point prism stars overlapping card borders for 3D depth */}
         <PrismSparklesLayer layer="foreground" variant="card" />

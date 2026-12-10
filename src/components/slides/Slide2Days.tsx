@@ -5,9 +5,13 @@ import { formatMemberNumber, getMemberMinutes } from '../../data/members';
 
 interface Slide2DaysProps {
   member: MemberProfile;
+  hasDynamicIsland?: boolean;
 }
 
-export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
+export const Slide2Days: React.FC<Slide2DaysProps> = ({
+  member,
+  hasDynamicIsland = false,
+}) => {
   const target = Math.max(0, getMemberMinutes(member));
   const [displayCount, setDisplayCount] = useState(0);
   const [milestone, setMilestone] = useState('Khá ta');
@@ -55,7 +59,9 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
   return (
     <div
       style={{
-        paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 58px))',
+        paddingTop: hasDynamicIsland
+          ? 'max(112px, calc(env(safe-area-inset-top) + 98px))'
+          : 'max(70px, calc(env(safe-area-inset-top) + 58px))',
         paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
       className="relative flex h-full w-full flex-col items-center justify-center px-5 text-center"

@@ -279,15 +279,12 @@ export default function App() {
   const handleSelectAlumni = useCallback(
     (a: AlumniProfile) => {
       setActiveProjectTrack(null);
-      if (isFounderAlumni(a)) {
-        const firstTrack = effectiveFounderTracks[0];
-        if (firstTrack) {
-          setActiveAlumniTrack(firstTrack);
-          musicRef.current?.loadTrack(firstTrack);
-        } else {
-          setActiveAlumniTrack(null);
-          musicRef.current?.playWithFadeIn();
-        }
+      const firstTrack = isFounderAlumni(a)
+        ? effectiveFounderTracks[0]
+        : effectiveMusicPool[0];
+      if (firstTrack) {
+        setActiveAlumniTrack(firstTrack);
+        musicRef.current?.loadTrack(firstTrack);
       } else {
         setActiveAlumniTrack(null);
         musicRef.current?.playWithFadeIn();
@@ -301,7 +298,7 @@ export default function App() {
       setRoute('alumni-story');
       window.history.pushState({}, '', `/?alumni=${encodeURIComponent(a.id)}`);
     },
-    [effectiveFounderTracks]
+    [effectiveFounderTracks, effectiveMusicPool]
   );
 
   const handleExitStory = useCallback(() => {
@@ -351,49 +348,19 @@ export default function App() {
     }
   }, [isMusicPlaying, soundEnabled]);
 
-  const handlePlayProjectTrack = useCallback(
-    (track: WrappedMusicTrack) => {
-      if (activeProjectTrack?.videoId === track.videoId) {
-        if (soundEnabled && isMusicPlaying) {
-          musicRef.current?.muteAndPause();
-          setSoundEnabled(false);
-          setIsMusicPlaying(false);
-        } else {
-          setSoundEnabled(true);
-          musicRef.current?.unmuteAndPlay();
-        }
-        return;
-      }
-      setActiveProjectTrack(track);
-      setSoundEnabled(true);
-      musicRef.current?.loadTrack(track);
-    },
-    [activeProjectTrack, isMusicPlaying, soundEnabled]
-  );
-
-  const handleLeaveProjectsSlide = useCallback(() => {
-    if (!activeProjectTrack) return;
-    setActiveProjectTrack(null);
+  const handleSelectMemberSlideTrack = useCallback((track: WrappedMusicTrack) => {
+    setActiveAlumniTrack(null);
+    setActiveProjectTrack(track);
     setSoundEnabled(true);
-    musicRef.current?.playWithFadeIn();
-  }, [activeProjectTrack]);
+    musicRef.current?.loadTrack(track);
+  }, []);
 
-  const handleSelectAlumniPhotoTrack = useCallback((track: WrappedMusicTrack) => {
+  const handleSelectAlumniSlideTrack = useCallback((track: WrappedMusicTrack) => {
     setActiveProjectTrack(null);
     setActiveAlumniTrack(track);
     setSoundEnabled(true);
     musicRef.current?.loadTrack(track);
   }, []);
-
-  const handleLeaveAlumniPhotoPack = useCallback(() => {
-    if (!activeAlumniTrack) return;
-    setActiveAlumniTrack(null);
-    if (soundEnabled) {
-      musicRef.current?.playWithFadeIn();
-    } else {
-      musicRef.current?.resetTrackMuted();
-    }
-  }, [activeAlumniTrack, soundEnabled]);
 
   const handleUpsertMember = useCallback(
     async (
@@ -880,12 +847,14 @@ export default function App() {
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeProjectTrack}
-            onPlayProjectTrack={handlePlayProjectTrack}
-            onLeaveProjectsSlide={handleLeaveProjectsSlide}
+            onSelectSlideTrack={handleSelectMemberSlideTrack}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onRewindToIntroPack={() => {
-              handleLeaveProjectsSlide();
+              setActiveProjectTrack(null);
+              if (soundEnabled) {
+                musicRef.current?.playWithFadeIn();
+              }
               setIntroInitialStep('momentPack');
               setIntroPackPhase('revealed');
               setIntroThermalVariant('pack');
@@ -913,8 +882,7 @@ export default function App() {
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeAlumniTrack}
-            onSelectPhotoTrack={handleSelectAlumniPhotoTrack}
-            onLeavePhotoPack={handleLeaveAlumniPhotoPack}
+            onSelectPhotoTrack={handleSelectAlumniSlideTrack}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onVariantChange={setThermalVariant}

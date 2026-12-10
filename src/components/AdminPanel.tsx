@@ -84,6 +84,8 @@ import {
   DEFAULT_THEME_TRACK,
   FOUNDER_SLIDE_LABELS,
   FOUNDER_SLIDE_TRACKS,
+  SHARED_SLIDE_LABELS,
+  SHARED_SLIDE_TRACKS,
   TrackStartMap,
   formatSecondsToMmSs,
   getAllEffectiveMusicTracks,
@@ -2452,9 +2454,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     matchesQuery(track.title, track.artist, `${slideLabel} le thanh phuong ha`)
                   );
 
-                const generalTracks = getAllEffectiveMusicTracks(musicDraftStarts).filter((t) =>
-                  matchesQuery(t.title, t.artist)
+                const slidePool = getAllEffectiveMusicTracks(musicDraftStarts);
+                const themeTrack = slidePool.find(
+                  (t) => t.videoId === DEFAULT_THEME_TRACK.videoId
                 );
+                const sharedTracks = SHARED_SLIDE_TRACKS.map((base, idx) => {
+                  const eff =
+                    slidePool.find((t) => t.videoId === base.videoId) || base;
+                  return {
+                    track: eff,
+                    slideLabel: SHARED_SLIDE_LABELS[idx] || `Slide ${idx + 1}`,
+                  };
+                }).filter(({ track, slideLabel }) =>
+                  matchesQuery(
+                    track.title,
+                    track.artist,
+                    `${slideLabel} thanh vien khach moi`
+                  )
+                );
+
+                const showTheme =
+                  themeTrack &&
+                  matchesQuery(
+                    themeTrack.title,
+                    themeTrack.artist,
+                    'nhac nen mo man intro'
+                  );
 
                 return (
                   <>
@@ -2506,14 +2531,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     )}
 
-                    {generalTracks.length > 0 && (
+                    {sharedTracks.length > 0 && (
                       <div className="space-y-1.5 border-t border-white/10 pt-2.5">
-                        <div className="px-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-white/55">
-                          Nhạc chung &amp; Dự án (Thành viên · {generalTracks.length})
+                        <div className="px-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#D9F99D]">
+                          Nhạc theo slide · Thành viên &amp; Khách mời ({sharedTracks.length})
                         </div>
-                        {generalTracks.map((track) => {
+                        {sharedTracks.map(({ track, slideLabel }) => {
                           const active = track.videoId === selectedTrackId;
-                          const isTheme = track.videoId === DEFAULT_THEME_TRACK.videoId;
                           const defaultSec = getDefaultTrackStartSeconds(track.videoId);
                           const customized = track.startSeconds !== defaultSec;
                           return (
@@ -2523,18 +2547,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               onClick={() => setSelectedTrackId(track.videoId)}
                               className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
+                                  ? 'bg-[#D9F99D]/16 border border-[#D9F99D]/50'
                                   : 'border border-transparent hover:bg-white/6'
                               }`}
                             >
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9A8D4]/18 text-[#F9A8D4] border border-[#F9A8D4]/30">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D9F99D]/14 text-[#D9F99D] border border-[#D9F99D]/30">
                                 <Music className="h-4 w-4" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="truncate text-[13.5px] font-bold text-white">
-                                    {isTheme ? `★ ${track.title}` : track.title}
-                                  </span>
+                                <div className="truncate text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#D9F99D]/90">
+                                  {slideLabel}
+                                </div>
+                                <div className="truncate text-[13.5px] font-bold text-white">
+                                  {track.title}
                                 </div>
                                 <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
                                   <span className="truncate">{track.artist}</span>
@@ -2551,6 +2576,50 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </button>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {showTheme && themeTrack && (
+                      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                        <div className="px-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-white/55">
+                          Nhạc mở màn · Intro
+                        </div>
+                        {(() => {
+                          const active = themeTrack.videoId === selectedTrackId;
+                          const defaultSec = getDefaultTrackStartSeconds(themeTrack.videoId);
+                          const customized = themeTrack.startSeconds !== defaultSec;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTrackId(themeTrack.videoId)}
+                              className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
+                                  : 'border border-transparent hover:bg-white/6'
+                              }`}
+                            >
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9A8D4]/18 text-[#F9A8D4] border border-[#F9A8D4]/30">
+                                <Music className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[13.5px] font-bold text-white">
+                                  ★ {themeTrack.title}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
+                                  <span className="truncate">{themeTrack.artist}</span>
+                                  <span>·</span>
+                                  <span
+                                    className={`shrink-0 font-extrabold tabular-nums ${
+                                      customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
+                                    }`}
+                                  >
+                                    {formatSecondsToMmSs(themeTrack.startSeconds)}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })()}
                       </div>
                     )}
                   </>
@@ -4102,12 +4171,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             const founderIdx = FOUNDER_SLIDE_TRACKS.findIndex(
               (t) => t.videoId === selectedTrack.videoId
             );
-            const founderSlideLabel =
-              founderIdx >= 0 ? FOUNDER_SLIDE_LABELS[founderIdx] : undefined;
+            const sharedIdx = SHARED_SLIDE_TRACKS.findIndex(
+              (t) => t.videoId === selectedTrack.videoId
+            );
+            const slideRoleLabel =
+              founderIdx >= 0
+                ? `Nhạc riêng Chị Phương Hà · ${FOUNDER_SLIDE_LABELS[founderIdx]}`
+                : sharedIdx >= 0
+                  ? `Thành viên & Khách mời · ${SHARED_SLIDE_LABELS[sharedIdx]}`
+                  : undefined;
             return (
               <MusicChorusEditor
                 selectedTrack={selectedTrack}
-                founderSlideLabel={founderSlideLabel}
+                slideRoleLabel={slideRoleLabel}
                 draftStarts={musicDraftStarts}
                 isDirty={isMusicDirty}
                 cloudBusy={cloudBusy}

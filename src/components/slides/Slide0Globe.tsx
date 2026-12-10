@@ -2,16 +2,24 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ThermalSpinningGlobe } from '../ThermalSpinningGlobe';
 
-export const Slide0Globe: React.FC = () => {
+interface Slide0GlobeProps {
+  hasDynamicIsland?: boolean;
+}
+
+export const Slide0Globe: React.FC<Slide0GlobeProps> = ({
+  hasDynamicIsland = false,
+}) => {
   return (
     <div
       style={{
-        paddingTop: 'max(78px, calc(env(safe-area-inset-top) + 66px))',
+        paddingTop: hasDynamicIsland
+          ? 'max(112px, calc(env(safe-area-inset-top) + 98px))'
+          : 'max(78px, calc(env(safe-area-inset-top) + 66px))',
       }}
       className="relative flex h-full w-full flex-col items-center overflow-hidden px-5 text-center"
     >
       {/* Upper-half editorial lead-in copy centered cleanly above the rising globe */}
-      <div className="relative z-10 flex w-full max-w-[360px] flex-1 flex-col items-center justify-start pt-[clamp(26px,8dvh,76px)]">
+      <div className="relative z-10 flex w-full max-w-[360px] flex-1 flex-col items-center justify-start pt-[clamp(14px,5dvh,56px)]">
         <motion.h1
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}

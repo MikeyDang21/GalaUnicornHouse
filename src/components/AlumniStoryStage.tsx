@@ -12,7 +12,7 @@ import {
 import { AlumniProfile } from '../types';
 import {
   FOUNDER_SLIDE_TRACKS,
-  pickRandomTracksForProjects,
+  SHARED_SLIDE_TRACKS,
   WrappedMusicTrack,
 } from '../data/projectTracks';
 import {
@@ -45,13 +45,14 @@ interface AlumniStoryStageProps {
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
   onSelectPhotoTrack?: (track: WrappedMusicTrack) => void;
-  onLeavePhotoPack?: () => void;
   onToggleSound: () => void;
   onExit: () => void;
   onVariantChange: (variant: ThermalVariant) => void;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onShareOpenChange?: (isOpen: boolean) => void;
 }
+
+const ALUMNI_SHARED_TRACK_INDICES = [0, 1, 2, 3, 5];
 
 const ALUMNI_SLIDE_VARIANTS: ThermalVariant[] = [
   'intro',
@@ -92,7 +93,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   isMusicPlaying,
   activeTrack = null,
   onSelectPhotoTrack,
-  onLeavePhotoPack,
   onToggleSound,
   onExit,
   onVariantChange,
@@ -116,16 +116,12 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     [alumni]
   );
 
-  const pickedPhotoTracks = useMemo(
-    () => pickRandomTracksForProjects(galleryPhotos.length, musicPool),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [alumni.id, galleryPhotos.length]
-  );
-  const photoTracks = useMemo(() => {
-    if (!musicPool || musicPool.length === 0) return pickedPhotoTracks;
-    const byId = new Map(musicPool.map((t) => [t.videoId, t]));
-    return pickedPhotoTracks.map((t) => byId.get(t.videoId) ?? t);
-  }, [pickedPhotoTracks, musicPool]);
+  const sharedTracks = useMemo(() => {
+    if (musicPool && musicPool.length > 0) {
+      return musicPool;
+    }
+    return SHARED_SLIDE_TRACKS;
+  }, [musicPool]);
 
   const founderTracks = useMemo(() => {
     if (founderSlideTracks && founderSlideTracks.length > 0) {
@@ -142,13 +138,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
 
-  const isPhotoPackRevealed =
-    pageIndex === 2 && packPhase === 'revealed' && galleryPhotos.length > 0;
   const visibleActiveTrack = isFounder
     ? founderTracks[pageIndex] ?? founderTracks[0] ?? null
-    : isPhotoPackRevealed
-      ? photoTracks[photoIdx] ?? photoTracks[0] ?? null
-      : null;
+    : sharedTracks[ALUMNI_SHARED_TRACK_INDICES[pageIndex] ?? 0] ??
+      sharedTracks[0] ??
+      null;
   const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
@@ -170,44 +164,20 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const wheelLockRef = useRef<number>(0);
   const ripTimerRef = useRef<number | null>(null);
   const lastPhotoTrackKeyRef = useRef<string | null>(null);
-  const wasPhotoPackRevealedRef = useRef(false);
 
-  // For Founder: play each slide's dedicated track continuously across slides (never re-triggered by opening the photo pack).
-  // For other alumni: switch background track for each photo card inside the opened alumni photo pack.
+  // Play each slide's dedicated track continuously across slides (opening the photo pack never interrupts slide music).
   useEffect(() => {
-    if (isFounder) {
-      if (visibleActiveTrack && soundEnabled) {
-        const key = `${alumni.id}:founder:${pageIndex}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
-        if (lastPhotoTrackKeyRef.current !== key) {
-          lastPhotoTrackKeyRef.current = key;
-          onSelectPhotoTrack?.(visibleActiveTrack);
-        }
-      }
-      return;
-    }
-
-    if (isPhotoPackRevealed && visibleActiveTrack) {
-      wasPhotoPackRevealedRef.current = true;
-      const key = `${alumni.id}:${photoIdx}:${visibleActiveTrack.videoId}`;
+    if (visibleActiveTrack && soundEnabled) {
+      const key = `${alumni.id}:${pageIndex}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
       if (lastPhotoTrackKeyRef.current !== key) {
         lastPhotoTrackKeyRef.current = key;
-        if (soundEnabled) {
-          onSelectPhotoTrack?.(visibleActiveTrack);
-        }
+        onSelectPhotoTrack?.(visibleActiveTrack);
       }
-    } else if (wasPhotoPackRevealedRef.current) {
-      wasPhotoPackRevealedRef.current = false;
-      lastPhotoTrackKeyRef.current = null;
-      onLeavePhotoPack?.();
     }
   }, [
     alumni.id,
-    isFounder,
-    isPhotoPackRevealed,
-    onLeavePhotoPack,
     onSelectPhotoTrack,
     pageIndex,
-    photoIdx,
     soundEnabled,
     visibleActiveTrack,
   ]);
@@ -1575,9 +1545,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
               <div
                 style={{
                   paddingTop: hasDynamicIsland
-                    ? 'max(114px, calc(env(safe-area-inset-top) + 100px))'
+                    ? 'max(106px, calc(env(safe-area-inset-top) + 92px))'
                     : 'max(70px, calc(env(safe-area-inset-top) + 56px))',
-                  paddingBottom: 'max(76px, calc(env(safe-area-inset-bottom) + 64px))',
+                  paddingBottom: isFounder
+                    ? 'max(54px, calc(env(safe-area-inset-bottom) + 46px))'
+                    : 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-3 overflow-hidden"
               >
@@ -1621,7 +1593,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                   className="relative z-10 flex w-full flex-col items-center"
                 >
-                  <p className="mb-1.5 text-[14px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
+                  <p className="mb-1.5 text-[13.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
                     Thẻ Tên Vinh Danh 2026
                   </p>
 
@@ -1635,8 +1607,8 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     }}
                     className={`perspective-1200 relative max-w-[94%] ${
                       isFounder
-                        ? 'w-[clamp(278px,39dvh,352px)] h-[clamp(238px,35.5dvh,326px)]'
-                        : 'w-[clamp(286px,42dvh,364px)] h-[clamp(350px,50.5dvh,458px)]'
+                        ? 'w-[clamp(284px,40.5dvh,360px)] h-[clamp(242px,35.5dvh,324px)]'
+                        : 'w-[clamp(282px,41.5dvh,360px)] h-[clamp(342px,49.5dvh,452px)]'
                     }`}
                   >
                     <PrismSparklesLayer layer="foreground" variant="card" />
@@ -1800,13 +1772,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
                           <div
                             className={`mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 backdrop-blur-md ${
-                              isFounder ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
+                              isFounder ? 'px-2 py-1.5' : 'px-3 py-2.5'
                             }`}
                           >
                             <div
-                              className={`font-display-wrapped font-extrabold leading-[1.25] text-[#FF9ED8] ${
+                              className={`font-display-wrapped font-extrabold leading-[1.25] text-balance text-[#FF9ED8] ${
                                 isFounder
-                                  ? 'text-[clamp(12.5px,1.9dvh,15px)]'
+                                  ? 'text-[clamp(11px,1.6dvh,13.5px)]'
                                   : 'text-[clamp(14.5px,2.2dvh,17.5px)]'
                               }`}
                             >
@@ -1837,8 +1809,8 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
                   {/* Full Founder Gratitude Card Below 3D Honor Card */}
                   {isFounder && (
-                    <div className="mt-2.5 w-[clamp(284px,42dvh,356px)] max-w-[94%] rounded-2xl border border-[#F9A8D4]/38 bg-[#0F172A]/72 px-3.5 py-2.5 text-center shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
-                      <p className="text-[clamp(11px,1.55dvh,12.5px)] leading-[1.42] font-medium text-[#FCE7F3]">
+                    <div className="mt-2 w-[clamp(284px,42dvh,356px)] max-w-[94%] rounded-2xl border border-[#F9A8D4]/38 bg-[#0F172A]/72 px-3 py-2 text-center shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                      <p className="text-[clamp(10.5px,1.48dvh,12px)] leading-[1.4] font-medium text-[#FCE7F3]">
                         Trân trọng cảm ơn Chị Lê Thanh Phương Hà - người đã đặt nền móng vững chắc và lặng lẽ sưởi ấm từng khoảnh khắc của dự án suốt những năm qua. Chúng em luôn biết ơn những giá trị tử tế mà chị đã kiến tạo, để mỗi thế hệ Unicorn đi qua đều mang theo một phần ký ức thật đẹp về chị.
                       </p>
                     </div>
@@ -1849,7 +1821,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     onClick={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
                     onTouchEnd={(e) => e.stopPropagation()}
-                    className={`${isFounder ? 'mt-2.5' : 'mt-3.5'} flex items-center justify-center gap-2.5`}
+                    className={`${isFounder ? 'mt-2' : 'mt-3.5'} flex items-center justify-center gap-2.5`}
                   >
                     <button
                       type="button"
