@@ -2027,7 +2027,9 @@ async function renderAlumniPage4TimePoster(
 
   ctx.fillStyle = '#FBCFE8';
   ctx.font = '800 42px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const highlightText = `${formattedMinutes} phút đồng hành cùng nhà Unicorn`;
+  const highlightText = isFounder
+    ? `${formattedMinutes} phút đồng hành cùng dự án`
+    : `${formattedMinutes} phút đồng hành cùng nhà Unicorn`;
   const highlightLines = wrapLines(ctx, highlightText, boxW - 24, 3);
   highlightLines.forEach((line, idx) => {
     ctx.fillText(line, W / 2, boxY + 162 + idx * 58);

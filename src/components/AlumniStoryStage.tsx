@@ -1515,7 +1515,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     </div>
 
                     <p className="mt-2 font-display-wrapped text-[clamp(16px,2.45dvh,20px)] leading-[1.35] font-extrabold text-[#FBCFE8] text-balance">
-                      {`${formattedMinutes} phút đồng hành cùng nhà Unicorn`}
+                      {isFounder
+                        ? `${formattedMinutes} phút đồng hành cùng dự án`
+                        : `${formattedMinutes} phút đồng hành cùng nhà Unicorn`}
                     </p>
 
                     <p className="mt-2.5 text-[clamp(12.5px,1.8dvh,13.5px)] font-medium leading-[1.52] text-[#F9A8D4] text-balance">
