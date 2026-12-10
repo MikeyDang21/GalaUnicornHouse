@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MemberProfile } from '../../types';
+import { formatMemberNumber, getMemberMinutes } from '../../data/members';
 
 interface Slide2DaysProps {
   member: MemberProfile;
 }
 
 export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
-  const target = Math.max(1, member.daysTogether);
+  const target = Math.max(0, getMemberMinutes(member));
   const [displayCount, setDisplayCount] = useState(0);
   const [milestone, setMilestone] = useState('Khá ta');
 
@@ -57,7 +58,7 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
         paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 58px))',
         paddingBottom: 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
       }}
-      className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
+      className="relative flex h-full w-full flex-col items-center justify-center px-5 text-center"
     >
       {/* Morphing milestone label */}
       <div className="mb-3 h-7 flex items-center justify-center">
@@ -80,10 +81,10 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
         initial={{ scale: 0.88, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="font-display-wrapped bg-gradient-to-b from-[#FFFFFF] to-[#A5B4FC] bg-clip-text py-1 tabular-nums text-[clamp(72px,11.5dvh,96px)] leading-[1.02] font-extrabold tracking-[-0.045em] text-transparent select-none"
+        className="font-display-wrapped max-w-full whitespace-nowrap bg-gradient-to-b from-[#FFFFFF] to-[#A5B4FC] bg-clip-text py-1 tabular-nums text-[clamp(44px,8.5dvh,74px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
         style={{ filter: 'drop-shadow(0 0 28px rgba(165, 180, 252, 0.45))' }}
       >
-        {displayCount}
+        ~ {formatMemberNumber(displayCount)}
       </motion.div>
 
       <motion.p
@@ -92,7 +93,7 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({ member }) => {
         transition={{ duration: 0.5, delay: 0.2 }}
         className="mt-3 text-[20px] font-extrabold tracking-[-0.025em] text-[#A5B4FC] glow-lavender"
       >
-        ngày đồng hành cùng{' '}
+        phút đồng hành cùng{' '}
         <span
           className="text-[#FF79C6]"
           style={{ textShadow: '0 0 18px rgba(244, 114, 182, 0.55)' }}

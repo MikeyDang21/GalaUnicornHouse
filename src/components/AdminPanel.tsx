@@ -60,6 +60,8 @@ import {
   MembersSyncStatus,
   UNRANKED_TOP_PERCENT,
   createBlankMember,
+  formatMemberNumber,
+  getMemberMinutes,
   normalizeVietnameseText,
 } from '../data/members';
 import {
@@ -186,6 +188,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     Partial<Record<string, HTMLInputElement | null>>
   >({});
 
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const isAlumniDirtyRef = useRef(isAlumniDirty);
+  isAlumniDirtyRef.current = isAlumniDirty;
+  const lastCloudMemberJsonRef = useRef<string>(
+    members[0] ? JSON.stringify(members[0]) : ''
+  );
+  const lastCloudAlumniJsonRef = useRef<string>(
+    alumni[0] ? JSON.stringify(alumni[0]) : ''
+  );
+
   useEffect(() => {
     if (!auth) {
       setAuthChecking(false);
@@ -198,55 +211,65 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return unsubscribe;
   }, []);
 
-  // Keep selection valid & sync real-time updates from concurrent Admins via Firestore onSnapshot
+  // Keep selection valid & detect true remote updates from Firestore without reacting to local keystrokes
   useEffect(() => {
     if (members.length === 0) return;
     const match = members.find((m) => m.id === selectedId);
     if (!match) {
-      setSelectedId(members[0].id);
-      setDraft(JSON.parse(JSON.stringify(members[0])) as MemberProfile);
+      const fallback = members[0];
+      setSelectedId(fallback.id);
+      setDraft(JSON.parse(JSON.stringify(fallback)) as MemberProfile);
+      lastCloudMemberJsonRef.current = JSON.stringify(fallback);
       setIsDirty(false);
       setHasRemoteUpdate(false);
       setPointInputDrafts({});
       return;
     }
 
-    if (draft && JSON.stringify(match) !== JSON.stringify(draft)) {
-      if (!isDirty) {
-        setDraft(JSON.parse(JSON.stringify(match)) as MemberProfile);
-        setPointInputDrafts({});
-        setHasRemoteUpdate(false);
-      } else {
-        setHasRemoteUpdate(true);
-      }
-    } else if (hasRemoteUpdate) {
-      setHasRemoteUpdate(false);
+    const matchJson = JSON.stringify(match);
+    if (matchJson === lastCloudMemberJsonRef.current) {
+      if (hasRemoteUpdate) setHasRemoteUpdate(false);
+      return;
     }
-  }, [members, selectedId, isDirty, draft, hasRemoteUpdate]);
 
-  // Keep Alumni selection valid & sync real-time updates from Firestore onSnapshot
+    if (!isDirtyRef.current) {
+      setDraft(JSON.parse(JSON.stringify(match)) as MemberProfile);
+      lastCloudMemberJsonRef.current = matchJson;
+      setPointInputDrafts({});
+      setHasRemoteUpdate(false);
+    } else {
+      setHasRemoteUpdate(true);
+    }
+  }, [members, selectedId, hasRemoteUpdate]);
+
+  // Keep Alumni selection valid & detect true remote updates from Firestore without reacting to local keystrokes
   useEffect(() => {
     if (alumni.length === 0) return;
     const match = alumni.find((a) => a.id === selectedAlumniId);
     if (!match) {
-      setSelectedAlumniId(alumni[0].id);
-      setAlumniDraft(JSON.parse(JSON.stringify(alumni[0])) as AlumniProfile);
+      const fallback = alumni[0];
+      setSelectedAlumniId(fallback.id);
+      setAlumniDraft(JSON.parse(JSON.stringify(fallback)) as AlumniProfile);
+      lastCloudAlumniJsonRef.current = JSON.stringify(fallback);
       setIsAlumniDirty(false);
       setHasAlumniRemoteUpdate(false);
       return;
     }
 
-    if (alumniDraft && JSON.stringify(match) !== JSON.stringify(alumniDraft)) {
-      if (!isAlumniDirty) {
-        setAlumniDraft(JSON.parse(JSON.stringify(match)) as AlumniProfile);
-        setHasAlumniRemoteUpdate(false);
-      } else {
-        setHasAlumniRemoteUpdate(true);
-      }
-    } else if (hasAlumniRemoteUpdate) {
-      setHasAlumniRemoteUpdate(false);
+    const matchJson = JSON.stringify(match);
+    if (matchJson === lastCloudAlumniJsonRef.current) {
+      if (hasAlumniRemoteUpdate) setHasAlumniRemoteUpdate(false);
+      return;
     }
-  }, [alumni, selectedAlumniId, isAlumniDirty, alumniDraft, hasAlumniRemoteUpdate]);
+
+    if (!isAlumniDirtyRef.current) {
+      setAlumniDraft(JSON.parse(JSON.stringify(match)) as AlumniProfile);
+      lastCloudAlumniJsonRef.current = matchJson;
+      setHasAlumniRemoteUpdate(false);
+    } else {
+      setHasAlumniRemoteUpdate(true);
+    }
+  }, [alumni, selectedAlumniId, hasAlumniRemoteUpdate]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -287,19 +310,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const applyDraftChange = (nextDraft: MemberProfile) => {
     setDraft(nextDraft);
-    setIsDirty(true);
-    setHasRemoteUpdate(false);
+    if (!isDirtyRef.current) setIsDirty(true);
   };
 
   const applyAlumniDraftChange = (nextDraft: AlumniProfile) => {
     setAlumniDraft(nextDraft);
-    setIsAlumniDirty(true);
-    setHasAlumniRemoteUpdate(false);
+    if (!isAlumniDirtyRef.current) setIsAlumniDirty(true);
   };
 
   const selectMember = (m: MemberProfile) => {
     setSelectedId(m.id);
     setDraft(JSON.parse(JSON.stringify(m)) as MemberProfile);
+    lastCloudMemberJsonRef.current = JSON.stringify(m);
     setIsDirty(false);
     setHasRemoteUpdate(false);
     setPointInputDrafts({});
@@ -309,6 +331,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const selectAlumni = (a: AlumniProfile) => {
     setSelectedAlumniId(a.id);
     setAlumniDraft(JSON.parse(JSON.stringify(a)) as AlumniProfile);
+    lastCloudAlumniJsonRef.current = JSON.stringify(a);
     setIsAlumniDirty(false);
     setHasAlumniRemoteUpdate(false);
     setStatusMsg('');
@@ -318,6 +341,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const latest = members.find((m) => m.id === selectedId);
     if (!latest) return;
     setDraft(JSON.parse(JSON.stringify(latest)) as MemberProfile);
+    lastCloudMemberJsonRef.current = JSON.stringify(latest);
     setIsDirty(false);
     setHasRemoteUpdate(false);
     setPointInputDrafts({});
@@ -328,6 +352,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const latest = alumni.find((a) => a.id === selectedAlumniId);
     if (!latest) return;
     setAlumniDraft(JSON.parse(JSON.stringify(latest)) as AlumniProfile);
+    lastCloudAlumniJsonRef.current = JSON.stringify(latest);
     setIsAlumniDirty(false);
     setHasAlumniRemoteUpdate(false);
     setFeedback('Đã tải dữ liệu Cựu thành viên mới nhất từ Firestore.');
@@ -1105,9 +1130,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }
 
   return (
-    <div className="relative z-20 min-h-[100dvh] w-full bg-[#141414]/88 backdrop-blur-md">
+    <div className="relative z-20 min-h-[100dvh] w-full bg-[#141414]/92">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#141414]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#141414]/96">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           <div className="flex items-center gap-3">
             <button
@@ -1338,8 +1363,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                       <div className="truncate text-[11.5px] text-white/60">
                         {m.rank > 0
-                          ? `#${m.rank}/50 · ${m.daysTogether} ngày`
-                          : `Chưa xếp hạng · ${m.daysTogether} ngày`}
+                          ? `#${m.rank}/50 · ~ ${formatMemberNumber(getMemberMinutes(m))} phút`
+                          : `Chưa xếp hạng · ~ ${formatMemberNumber(getMemberMinutes(m))} phút`}
                       </div>
                     </div>
                   </button>
@@ -1523,7 +1548,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={draft.department}
                 onChange={(v) => applyDraftChange({ ...draft, department: v })}
               />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[0.9fr_1.45fr_0.85fr]">
                 <div>
                   <div className="mb-1 flex items-center justify-between gap-1">
                     <span className="block text-[11.5px] font-bold text-white/70">
@@ -1580,17 +1605,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="h-10 w-full rounded-lg border border-white/12 bg-white/6 px-3 text-[13.5px] font-semibold text-white placeholder:font-normal placeholder:text-white/40 focus:border-[#FCA5A5] focus:outline-none"
                   />
                 </div>
-                <FieldInput
-                  label="Ngày đồng hành"
-                  type="number"
-                  value={String(draft.daysTogether)}
-                  onChange={(v) =>
-                    applyDraftChange({
-                      ...draft,
-                      daysTogether: Math.max(1, Number(v) || 1),
-                    })
-                  }
-                />
+                <div>
+                  <span className="mb-1 block truncate text-[11.5px] font-bold text-white/70">
+                    Phút (~ {formatMemberNumber(getMemberMinutes(draft))} phút)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={52704000}
+                    value={
+                      getMemberMinutes(draft) > 0
+                        ? String(getMemberMinutes(draft))
+                        : ''
+                    }
+                    placeholder="237600"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const nextMinutes =
+                        raw === ''
+                          ? 0
+                          : Math.min(
+                              52_704_000,
+                              Math.max(0, Math.round(Number(raw) || 0))
+                            );
+                      applyDraftChange({
+                        ...draft,
+                        minutesTogether: nextMinutes,
+                        daysTogether: Math.min(
+                          3660,
+                          Math.max(0, Math.round(nextMinutes / 1440))
+                        ),
+                      });
+                    }}
+                    className="h-10 w-full rounded-lg border border-white/12 bg-white/6 px-3 text-[13.5px] font-semibold text-white placeholder:font-normal placeholder:text-white/40 focus:border-[#FCA5A5] focus:outline-none"
+                  />
+                </div>
                 <FieldInput
                   label="Top %"
                   value={draft.topPercent}

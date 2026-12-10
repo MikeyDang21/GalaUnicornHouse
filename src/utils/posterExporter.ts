@@ -2,6 +2,7 @@ import { MemberProfile } from '../types';
 import { UNICORN_LOGO_URL } from '../components/UnicornMark';
 import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { STARDUST_PARTICLES } from '../components/StardustOverlay';
+import { formatMemberNumber, getMemberMinutes } from '../data/members';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -433,13 +434,32 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
   ctx.font = '600 26px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Số Ngày Đồng Hành', colLeftX, kpiTopY + 56);
+  ctx.fillText('Thời Gian Đồng Hành', colLeftX, kpiTopY + 56);
   ctx.fillText('Thứ Hạng Unicorn', colRightX, kpiTopY + 56);
 
+  const formattedMinutes = formatMemberNumber(getMemberMinutes(member));
+  const minNumText = `~ ${formattedMinutes} `;
+  let minSize = 54;
+  ctx.font = `800 ${minSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  let unitSize = 34;
+  while (minSize > 34) {
+    ctx.font = `800 ${minSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    const numW = ctx.measureText(minNumText).width;
+    ctx.font = `700 ${unitSize}px "Be Vietnam Pro", sans-serif`;
+    const unitW = ctx.measureText('phút').width;
+    if (numW + unitW <= colW - 8) break;
+    minSize -= 2;
+    unitSize = Math.max(24, Math.round(minSize * 0.62));
+  }
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 72px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(`${member.daysTogether}`, colLeftX, kpiTopY + 138);
+  ctx.font = `800 ${minSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  ctx.fillText(minNumText, colLeftX, kpiTopY + 138);
+  const minW = ctx.measureText(minNumText).width;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.font = `700 ${unitSize}px "Be Vietnam Pro", sans-serif`;
+  ctx.fillText('phút', colLeftX + minW, kpiTopY + 138);
 
+  ctx.font = '800 72px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillStyle = coral;
   if (member.rank > 0) {
     const rankNumText = `#${member.rank} `;

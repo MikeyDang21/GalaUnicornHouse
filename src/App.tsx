@@ -629,7 +629,7 @@ export default function App() {
           onPlaybackStateChange={setIsMusicPlaying}
         />
 
-        {/* Persistent Topographic Thermal Camera Wave Shader (40fps cap, paused when hidden/modal open) */}
+        {/* Persistent Topographic Thermal Camera Wave Shader (paused on /admin and when share modal is open) */}
         <ThermalShaderCanvas
           variant={
             route === 'story'
@@ -641,15 +641,16 @@ export default function App() {
                 : 'selector'
           }
           interaction={shaderInteraction}
-          paused={(route === 'story' || route === 'alumni-story') && isShareModalOpen}
+          paused={
+            route === 'admin' ||
+            ((route === 'story' || route === 'alumni-story') && isShareModalOpen)
+          }
           className="fixed inset-0 h-full w-full z-0"
         />
 
-        {/* Drifting Twinkling Stardust Particles in front of thermal corner waves across all slides */}
-        <StardustOverlay />
-
-        {/* Tactile Analog TV Static / Film Grain Overlay */}
-        <FilmGrainOverlay opacity={0.18} />
+        {/* Drifting Twinkling Stardust Particles & Film Grain (disabled in /admin for zero-jitter typing) */}
+        {route !== 'admin' && <StardustOverlay />}
+        {route !== 'admin' && <FilmGrainOverlay opacity={0.18} />}
 
         {/* Active Route View */}
         {route === 'home' && (

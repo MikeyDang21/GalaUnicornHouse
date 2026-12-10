@@ -77,7 +77,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'name', 'mssv', 'role', 'department', 'portraitUrl',
           'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
-          'daysTogether', 'daysSubline', 'personality', 'projects',
+          'daysTogether', 'minutesTogether', 'daysSubline', 'personality', 'projects',
           'activities', 'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -95,6 +95,7 @@ service cloud.firestore {
         && data.introHeadline is string && data.introHeadline.size() <= 240
         && data.introSubline is string && data.introSubline.size() <= 400
         && data.daysTogether is number && data.daysTogether >= 0 && data.daysTogether <= 3660
+        && (!('minutesTogether' in data) || (data.minutesTogether is number && data.minutesTogether >= 0 && data.minutesTogether <= 52704000))
         && data.daysSubline is string && data.daysSubline.size() <= 400
         && isValidPersonality(data.personality)
         && data.projects is list && data.projects.size() >= 1 && data.projects.size() <= 5
@@ -184,7 +185,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'mssv', 'role', 'department', 'portraitUrl',
           'avatarSeed', 'avatarPalette', 'introHeadline', 'introSubline',
-          'daysTogether', 'daysSubline', 'personality', 'projects',
+          'daysTogether', 'minutesTogether', 'daysSubline', 'personality', 'projects',
           'activities', 'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(memberId);

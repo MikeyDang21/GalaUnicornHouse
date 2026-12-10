@@ -2,6 +2,7 @@ import { AlumniProfile, MemberProfile } from '../types';
 import { UNICORN_LOGO_URL } from '../components/UnicornMark';
 import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { MOMENT_GALLERY_PHOTOS } from '../data/moments';
+import { formatMemberNumber, getMemberMinutes } from '../data/members';
 import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
 import {
   applyFilmGrainToCanvas,
@@ -636,20 +637,28 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.font = '800 44px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('Đỉnh nóc kịch trần', W / 2, 668);
 
+  const formattedMinutes = formatMemberNumber(getMemberMinutes(member));
+  const minuteText = `~ ${formattedMinutes}`;
+  let numFontSize = 188;
+  ctx.font = `800 ${numFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  while (numFontSize > 104 && ctx.measureText(minuteText).width > 900) {
+    numFontSize -= 6;
+    ctx.font = `800 ${numFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  }
+
   ctx.save();
-  ctx.font = '800 264px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const numGrad = ctx.createLinearGradient(0, 710, 0, 960);
   numGrad.addColorStop(0, '#FFFFFF');
   numGrad.addColorStop(1, '#A5B4FC');
   ctx.shadowColor = 'rgba(165, 180, 252, 0.48)';
   ctx.shadowBlur = 46;
   ctx.fillStyle = numGrad;
-  ctx.fillText(`${member.daysTogether}`, W / 2, 950);
+  ctx.fillText(minuteText, W / 2, 950);
   ctx.restore();
 
   ctx.save();
   ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const prefixText = 'ngày đồng hành cùng ';
+  const prefixText = 'phút đồng hành cùng ';
   const brandText = 'Unicorn';
   const prefixW = ctx.measureText(prefixText).width;
   const brandW = ctx.measureText(brandText).width;
@@ -673,7 +682,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
     ctx.fillText(line, W / 2, 1170 + i * 52);
   });
 
-  await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${member.daysTogether} NGÀY`);
+  await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ~ ${formattedMinutes} PHÚT`);
 }
 
 async function renderSlide3Personality(
@@ -1511,14 +1520,21 @@ async function renderSlide5RankCard(
       });
     });
 
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '700 27px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    ctx.fillText(member.personality.archetype, contentX, cy + 1076);
-
+    const formattedBackMins = `~ ${formatMemberNumber(getMemberMinutes(member))} phút`;
+    ctx.font = '700 25px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    const minsW = ctx.measureText(formattedBackMins).width;
     ctx.textAlign = 'right';
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(`${member.daysTogether} ngày`, contentX + contentMaxW, cy + 1076);
+    ctx.fillText(formattedBackMins, contentX + contentMaxW, cy + 1076);
+
     ctx.textAlign = 'left';
+    ctx.fillStyle = '#FDE68A';
+    const archMaxW = Math.max(120, contentMaxW - minsW - 18);
+    let archText = member.personality.archetype;
+    while (archText.length > 3 && ctx.measureText(archText).width > archMaxW) {
+      archText = `${archText.slice(0, -2)}…`;
+    }
+    ctx.fillText(archText, contentX, cy + 1076);
   }
 
   ctx.restore();

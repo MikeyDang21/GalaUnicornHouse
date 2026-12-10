@@ -60,6 +60,7 @@ export interface MemberProfile {
   introHeadline: string;
   introSubline: string;
   daysTogether: number;
+  minutesTogether?: number;
   daysSubline: string;
   personality: PersonalityProfile;
   projects: ProjectItem[]; // Always 1..5 items (synced from activities for Slide 4)

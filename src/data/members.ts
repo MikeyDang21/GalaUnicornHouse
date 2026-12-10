@@ -33,6 +33,21 @@ import {
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 export const UNRANKED_TOP_PERCENT = 'Chưa xếp';
 
+export function formatMemberNumber(value: number): string {
+  return Math.max(0, Math.round(value)).toLocaleString('vi-VN');
+}
+
+export function getMemberMinutes(
+  member: Pick<MemberProfile, 'daysTogether' | 'minutesTogether'>
+): number {
+  const rawMinutes = Number(member.minutesTogether);
+  if (Number.isFinite(rawMinutes) && rawMinutes >= 0) {
+    return Math.min(52_704_000, Math.round(rawMinutes));
+  }
+  const safeDays = Math.min(3660, Math.max(0, Math.round(Number(member.daysTogether) || 0)));
+  return safeDays * 1440;
+}
+
 export const DEFAULT_BACK_TRAITS = [
   { label: UNICORN_TRAIT_LABELS[0], score: 96 },
   { label: UNICORN_TRAIT_LABELS[1], score: 94 },
@@ -481,7 +496,8 @@ export function createBlankMember(existingCount: number): MemberProfile {
     avatarPalette: ['#FCA5A5', '#3B82F6', '#FBBF24'],
     introHeadline: '2026 là hành trình đáng nhớ cùng Unicorn',
     introSubline: 'Mỗi ngày đồng hành đều góp phần tạo nên dấu ấn rực rỡ.',
-    daysTogether: 120,
+    daysTogether: 165,
+    minutesTogether: 237_600,
     daysSubline: 'Cùng đội ngũ chinh phục những cột mốc mới.',
     personality: {
       archetype: 'Chiến Binh Bền Bỉ',
@@ -646,6 +662,16 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     safeActivities
   );
 
+  const safeDaysTogether = Math.min(
+    3660,
+    Math.max(0, Math.round(Number(member.daysTogether) || 0))
+  );
+  const rawMinutes = Number(member.minutesTogether);
+  const safeMinutesTogether =
+    Number.isFinite(rawMinutes) && rawMinutes >= 0
+      ? Math.min(52_704_000, Math.round(rawMinutes))
+      : safeDaysTogether * 1440;
+
   return {
     id: safeId,
     name: clampString(member.name, 'Thành viên Unicorn', 120) || 'Thành viên Unicorn',
@@ -659,7 +685,8 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     avatarPalette: safePalette,
     introHeadline: clampString(member.introHeadline, '2026 là hành trình đáng nhớ', 240),
     introSubline: clampString(member.introSubline, 'Cùng đội ngũ Unicorn bứt phá giới hạn.', 400),
-    daysTogether: Math.min(3660, Math.max(0, Math.round(Number(member.daysTogether) || 0))),
+    daysTogether: safeDaysTogether,
+    minutesTogether: safeMinutesTogether,
     daysSubline: clampString(member.daysSubline, 'Luôn sát cánh cùng đồng đội.', 400),
     personality: {
       archetype: clampString(member.personality?.archetype, 'Chiến Binh Bền Bỉ', 120),
@@ -684,15 +711,19 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
 function toFirestoreMemberDoc(
   member: MemberProfile,
   includeActivities = true,
-  forceLegacyMinRank = false
+  forceLegacyMinRank = false,
+  includeMinutes = true
 ) {
   const clean = normalizeMemberProfile(member);
-  const { activities, ...rest } = clean;
+  const { activities, minutesTogether, ...rest } = clean;
   const firestoreRank =
     forceLegacyMinRank && clean.rank <= 0 ? MAX_MEMBERS : clean.rank;
   return {
     ...rest,
     rank: firestoreRank,
+    ...(includeMinutes && typeof minutesTogether === 'number'
+      ? { minutesTogether }
+      : {}),
     ...(includeActivities && activities ? { activities } : {}),
     mssv: clean.mssv ?? '',
     visibility: 'public' as const,
@@ -708,10 +739,21 @@ function fromFirestoreMemberDoc(
   if (!data || typeof data !== 'object') return null;
   const resolvedId = typeof data.id === 'string' && data.id ? data.id : docId;
   const hasCloudActivities = Array.isArray(data.activities);
+  const hasCloudMinutes =
+    typeof data.minutesTogether === 'number' && Number.isFinite(data.minutesTogether);
   const localMatch = localFallbackById?.get(resolvedId);
+  const localMatchesDays =
+    localMatch &&
+    typeof localMatch.minutesTogether === 'number' &&
+    Math.round(localMatch.minutesTogether / 1440) === Math.round(Number(data.daysTogether) || 0);
   const candidate = {
     ...(data as Partial<MemberProfile>),
     id: resolvedId,
+    ...(hasCloudMinutes
+      ? {}
+      : localMatchesDays
+        ? { minutesTogether: localMatch.minutesTogether }
+        : {}),
     ...(hasCloudActivities
       ? {}
       : localMatch?.activities
@@ -793,36 +835,42 @@ export async function saveMemberToFirestore(
   }
   const firestoreDb = db;
   const path = `members/${clean.id}`;
+  const writeAttempt = async (
+    includeActivities: boolean,
+    forceLegacyMinRank: boolean,
+    includeMinutes: boolean
+  ) => {
+    await setDoc(
+      doc(firestoreDb, 'members', clean.id),
+      toFirestoreMemberDoc(clean, includeActivities, forceLegacyMinRank, includeMinutes),
+      { merge: true }
+    );
+  };
+
   try {
-    await setDoc(doc(firestoreDb, 'members', clean.id), toFirestoreMemberDoc(clean, true, false), {
-      merge: true,
-    });
+    await writeAttempt(true, false, true);
     return { member: clean, activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
-      if (clean.rank <= 0) {
+      const fallbacks: Array<[boolean, boolean, boolean]> = [
+        [true, false, false],
+        ...(clean.rank <= 0
+          ? [
+              [true, true, true] as [boolean, boolean, boolean],
+              [true, true, false] as [boolean, boolean, boolean],
+            ]
+          : []),
+        [false, clean.rank <= 0, false],
+      ];
+      for (const [incAct, legRank, incMin] of fallbacks) {
         try {
-          await setDoc(
-            doc(firestoreDb, 'members', clean.id),
-            toFirestoreMemberDoc(clean, true, true),
-            { merge: true }
-          );
-          return { member: clean, activitiesSynced: true };
-        } catch (legacyRankErr) {
-          if (!isPermissionDeniedError(legacyRankErr)) {
-            handleFirestoreError(legacyRankErr, OperationType.WRITE, path);
+          await writeAttempt(incAct, legRank, incMin);
+          return { member: clean, activitiesSynced: incAct };
+        } catch (fallbackError) {
+          if (!isPermissionDeniedError(fallbackError)) {
+            handleFirestoreError(fallbackError, OperationType.WRITE, path);
           }
         }
-      }
-      try {
-        await setDoc(
-          doc(firestoreDb, 'members', clean.id),
-          toFirestoreMemberDoc(clean, false, true),
-          { merge: true }
-        );
-        return { member: clean, activitiesSynced: false };
-      } catch (fallbackError) {
-        handleFirestoreError(fallbackError, OperationType.WRITE, path);
       }
     }
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -851,33 +899,44 @@ export async function syncMembersBatchToFirestore(
   const firestoreDb = db;
   const bounded = members.slice(0, MAX_MEMBERS);
 
-  const commitBatch = async (includeActivities: boolean, forceLegacyMinRank: boolean) => {
+  const commitBatch = async (
+    includeActivities: boolean,
+    forceLegacyMinRank: boolean,
+    includeMinutes: boolean
+  ) => {
     const batch = writeBatch(firestoreDb);
     for (const member of bounded) {
-      const payload = toFirestoreMemberDoc(member, includeActivities, forceLegacyMinRank);
+      const payload = toFirestoreMemberDoc(
+        member,
+        includeActivities,
+        forceLegacyMinRank,
+        includeMinutes
+      );
       batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();
   };
 
   try {
-    await commitBatch(true, false);
+    await commitBatch(true, false, true);
     return { activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
-      try {
-        await commitBatch(true, true);
-        return { activitiesSynced: true };
-      } catch (legacyErr) {
-        if (!isPermissionDeniedError(legacyErr)) {
-          handleFirestoreError(legacyErr, OperationType.WRITE, 'members');
+      const fallbacks: Array<[boolean, boolean, boolean]> = [
+        [true, false, false],
+        [true, true, true],
+        [true, true, false],
+        [false, true, false],
+      ];
+      for (const [incAct, legRank, incMin] of fallbacks) {
+        try {
+          await commitBatch(incAct, legRank, incMin);
+          return { activitiesSynced: incAct };
+        } catch (fallbackError) {
+          if (!isPermissionDeniedError(fallbackError)) {
+            handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
+          }
         }
-      }
-      try {
-        await commitBatch(false, true);
-        return { activitiesSynced: false };
-      } catch (fallbackError) {
-        handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
       }
     }
     handleFirestoreError(error, OperationType.WRITE, 'members');
@@ -894,7 +953,7 @@ export async function resetMembersInFirestore(
   const firestoreDb = db;
   const defaultIds = new Set(defaults.map((m) => m.id));
 
-  const commitReset = async (includeActivities: boolean) => {
+  const commitReset = async (includeActivities: boolean, includeMinutes: boolean) => {
     const batch = writeBatch(firestoreDb);
     for (const existing of currentMembers) {
       if (!defaultIds.has(existing.id)) {
@@ -902,22 +961,29 @@ export async function resetMembersInFirestore(
       }
     }
     for (const defMember of defaults) {
-      const payload = toFirestoreMemberDoc(defMember, includeActivities, false);
+      const payload = toFirestoreMemberDoc(defMember, includeActivities, false, includeMinutes);
       batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();
   };
 
   try {
-    await commitReset(true);
+    await commitReset(true, true);
     return { members: defaults, activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
-      try {
-        await commitReset(false);
-        return { members: defaults, activitiesSynced: false };
-      } catch (fallbackError) {
-        handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
+      for (const [incAct, incMin] of [
+        [true, false],
+        [false, false],
+      ] as const) {
+        try {
+          await commitReset(incAct, incMin);
+          return { members: defaults, activitiesSynced: incAct };
+        } catch (fallbackError) {
+          if (!isPermissionDeniedError(fallbackError)) {
+            handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
+          }
+        }
       }
     }
     handleFirestoreError(error, OperationType.WRITE, 'members');

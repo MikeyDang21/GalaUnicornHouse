@@ -7,6 +7,7 @@ import { FoilPouchShader } from '../FoilPouchShader';
 import { ShaderInteraction } from '../ThermalShaderCanvas';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 import { playCardFlip, playFoilRustle, triggerMobileHaptic, unlockAudioContext } from '../../utils/soundEffects';
+import { formatMemberNumber, getMemberMinutes } from '../../data/members';
 
 interface Slide5FoilPackProps {
   member: MemberProfile;
@@ -798,7 +799,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
                         <div className="flex items-center justify-between gap-2 text-[12px] leading-[1.35] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
                           <span className="truncate leading-[1.35]">{member.personality.archetype}</span>
-                          <span className="shrink-0 text-white">{member.daysTogether} ngày</span>
+                          <span className="shrink-0 tabular-nums text-white">
+                            ~ {formatMemberNumber(getMemberMinutes(member))} phút
+                          </span>
                         </div>
                       </div>
                     </div>

@@ -8,6 +8,7 @@ import { renderSlidePngBlob } from '../../utils/slideExporter';
 import {
   saveImageToDevice,
 } from '../../utils/mobileShare';
+import { formatMemberNumber, getMemberMinutes } from '../../data/members';
 
 interface Slide6PosterProps {
   member: MemberProfile;
@@ -154,10 +155,11 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
         <div className="grid grid-cols-2 gap-x-5 border-t border-[#FCA5A5]/20 pt-2.5">
           <div>
             <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
-              Số Ngày Đồng Hành
+              Thời Gian Đồng Hành
             </div>
-            <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-white">
-              {member.daysTogether}
+            <div className="mt-1 font-display-wrapped tabular-nums text-[clamp(20px,3.1dvh,24px)] leading-none font-extrabold text-white whitespace-nowrap">
+              ~ {formatMemberNumber(getMemberMinutes(member))}{' '}
+              <span className="text-[13.5px] font-bold text-white/75">phút</span>
             </div>
           </div>
 

@@ -622,8 +622,10 @@ export function rankAndScoreAllMembers(members: MemberProfile[]): MemberProfile[
     if (b.participatedCount !== a.participatedCount) {
       return b.participatedCount - a.participatedCount;
     }
-    if (b.member.daysTogether !== a.member.daysTogether) {
-      return b.member.daysTogether - a.member.daysTogether;
+    const bMins = b.member.minutesTogether ?? b.member.daysTogether * 1440;
+    const aMins = a.member.minutesTogether ?? a.member.daysTogether * 1440;
+    if (bMins !== aMins) {
+      return bMins - aMins;
     }
     return a.originalIdx - b.originalIdx;
   });

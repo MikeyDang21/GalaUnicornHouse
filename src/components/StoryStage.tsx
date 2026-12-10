@@ -54,7 +54,7 @@ const SLIDE_VARIANTS: ThermalVariant[] = [
 const SLIDE_LABELS = [
   'Mở màn',
   'Khởi đầu',
-  'Số ngày',
+  'Số phút đồng hành',
   'Thẻ tính cách',
   'Top 5 dự án',
   'Dự đoán Top 20',
