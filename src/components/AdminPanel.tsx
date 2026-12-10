@@ -850,19 +850,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleQuickCreateAndAddMember = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedEvent) return;
+  const createAndAddMemberByName = async (
+    rawName: string,
+    rawMssv = ''
+  ): Promise<boolean> => {
+    if (!selectedEvent) return false;
     if (members.length >= MAX_MEMBERS) {
       setFeedback(`Đã đạt giới hạn tối đa ${MAX_MEMBERS} thành viên.`, 'warn');
-      return;
+      return false;
     }
-    const cleanName = quickNewMemberName.trim().slice(0, 120);
+    const cleanName = rawName.trim().slice(0, 120);
     if (!cleanName) {
       setFeedback('Vui lòng nhập Họ và tên thành viên mới.', 'warn');
-      return;
+      return false;
     }
-    const cleanMssv = quickNewMemberMssv.trim().slice(0, 64);
+    const cleanMssv = rawMssv.trim().slice(0, 64);
 
     const blank = createBlankMember(members.length);
     const defaultRole = eventDefaultRoleDraft.trim() || selectedEvent.defaultRole;
@@ -911,9 +913,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         .map((m) => m.id);
 
       const res = await onBatchUpdateMembers(nextMembers, changedIds);
-      setQuickNewMemberName('');
-      setQuickNewMemberMssv('');
-      setShowQuickNewMember(false);
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
@@ -927,8 +926,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
+      return true;
     } finally {
       setCloudBusy(false);
+    }
+  };
+
+  const handleQuickCreateAndAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await createAndAddMemberByName(
+      quickNewMemberName,
+      quickNewMemberMssv
+    );
+    if (ok) {
+      setQuickNewMemberName('');
+      setQuickNewMemberMssv('');
+      setShowQuickNewMember(false);
     }
   };
 
@@ -1600,49 +1613,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           </div>
 
-          {activeTab === 'events' && showNewEventForm && (
-            <form
-              onSubmit={handleCreateCustomEvent}
-              className="mb-3 space-y-2 rounded-xl border border-[#67E8F9]/35 bg-[#67E8F9]/8 p-3"
-            >
-              <div className="text-[11.5px] font-extrabold text-[#67E8F9]">
-                Tạo sự kiện mới
-              </div>
-              <input
-                type="text"
-                value={newEventTitle}
-                onChange={(e) => setNewEventTitle(e.target.value)}
-                placeholder="VD: Workshop Media, Teambuilding..."
-                autoFocus
-                className="h-9 w-full rounded-lg border border-white/15 bg-black/50 px-2.5 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
-              />
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  max={1000000}
-                  value={newEventPoints}
-                  onChange={(e) => setNewEventPoints(clampActivityPoints(e.target.value))}
-                  aria-label="Điểm mặc định sự kiện mới"
-                  className="h-8 w-24 rounded-lg border border-white/15 bg-black/50 px-2.5 text-[12px] font-bold text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="h-8 flex-1 rounded-lg bg-[#67E8F9] text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
-                >
-                  Tạo &amp; Chọn TV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowNewEventForm(false)}
-                  className="h-8 rounded-lg border border-white/15 px-2 text-[11.5px] font-semibold text-white/70 hover:bg-white/10 cursor-pointer"
-                >
-                  Hủy
-                </button>
-              </div>
-            </form>
-          )}
-
           {activeTab === 'events' ? (
             <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
               {filteredEventList.map((ev, idx) => {
@@ -1764,6 +1734,57 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             return (
               <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
+                {showNewEventForm && (
+                  <form
+                    onSubmit={handleCreateCustomEvent}
+                    className="space-y-3 rounded-xl border border-[#67E8F9]/45 bg-[#67E8F9]/10 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-extrabold text-[#67E8F9]">
+                        Tạo sự kiện mới (sau khi tạo bạn có thể thêm thành viên ngay vào sự kiện)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewEventForm(false)}
+                        className="text-white/60 hover:text-white cursor-pointer"
+                        aria-label="Đóng biểu mẫu tạo sự kiện"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px_auto]">
+                      <input
+                        type="text"
+                        value={newEventTitle}
+                        onChange={(e) => setNewEventTitle(e.target.value)}
+                        placeholder="Tên sự kiện (VD: Ôn thi Tiếng Anh đầu vào, Workshop Media...)"
+                        autoFocus
+                        className="h-10 rounded-lg border border-white/15 bg-black/50 px-3 text-[13px] font-semibold text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
+                      />
+                      <div className="relative flex items-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={1000000}
+                          value={newEventPoints}
+                          onChange={(e) => setNewEventPoints(clampActivityPoints(e.target.value))}
+                          aria-label="Điểm mặc định sự kiện mới"
+                          className="h-10 w-full rounded-lg border border-white/15 bg-black/50 pr-7 pl-3 text-[13px] font-extrabold text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
+                        />
+                        <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                          đ
+                        </span>
+                      </div>
+                      <button
+                        type="submit"
+                        className="h-10 rounded-lg bg-[#67E8F9] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                      >
+                        Tạo &amp; Thêm thành viên
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 {/* Event Action Header */}
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                   <div className="min-w-0 flex-1">
@@ -1947,8 +1968,205 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Section 1: Danh sách thành viên đã tham gia sự kiện */}
-                <div className="space-y-3">
+                {/* Section 1: Thêm thành viên vào sự kiện (immediately visible at top) */}
+                <div className="space-y-3 rounded-xl border border-[#67E8F9]/28 bg-[#67E8F9]/[0.04] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <UserPlus className="h-4 w-4 text-[#67E8F9]" />
+                      <h3 className="text-[14.5px] font-extrabold text-white">
+                        Thêm thành viên vào sự kiện ({nonParticipants.length} chưa tham gia)
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {filteredNonParticipants.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (allFilteredSelected) {
+                              setEventSelectedToAdd((prev) =>
+                                prev.filter((id) => !filteredCandidateIds.includes(id))
+                              );
+                            } else {
+                              setEventSelectedToAdd((prev) =>
+                                Array.from(new Set([...prev, ...filteredCandidateIds]))
+                              );
+                            }
+                          }}
+                          className="h-8 rounded-lg border border-white/15 bg-white/6 px-2.5 text-[11.5px] font-bold text-white/85 hover:bg-white/12 cursor-pointer"
+                        >
+                          {allFilteredSelected
+                            ? 'Bỏ chọn tất cả'
+                            : `Chọn tất cả (${filteredNonParticipants.length})`}
+                        </button>
+                      )}
+
+                      {eventSelectedToAdd.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleAddSelectedToEvent(eventSelectedToAdd)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Thêm {eventSelectedToAdd.length} thành viên đã chọn</span>
+                        </button>
+                      )}
+                      {members.length < MAX_MEMBERS && (
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickNewMember((v) => !v)}
+                          className="h-8 rounded-lg border border-[#D9F99D]/40 bg-[#D9F99D]/10 px-2.5 text-[11.5px] font-bold text-[#D9F99D] hover:bg-[#D9F99D]/20 cursor-pointer"
+                        >
+                          + Tạo thành viên mới ({members.length}/{MAX_MEMBERS})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {showQuickNewMember && members.length < MAX_MEMBERS && (
+                    <form
+                      onSubmit={(e) => void handleQuickCreateAndAddMember(e)}
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[#D9F99D]/35 bg-[#D9F99D]/[0.06] p-3 sm:grid-cols-[1fr_160px_auto]"
+                    >
+                      <input
+                        type="text"
+                        value={quickNewMemberName}
+                        onChange={(e) => setQuickNewMemberName(e.target.value)}
+                        placeholder="Họ và tên thành viên mới..."
+                        autoFocus
+                        className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={quickNewMemberMssv}
+                        onChange={(e) => setQuickNewMemberMssv(e.target.value)}
+                        placeholder="MSSV (tùy chọn)"
+                        className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="submit"
+                          disabled={cloudBusy}
+                          className="h-9 rounded-lg bg-[#D9F99D] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-50 cursor-pointer"
+                        >
+                          Tạo &amp; Thêm vào sự kiện
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickNewMember(false)}
+                          className="h-9 rounded-lg border border-white/15 px-2.5 text-[11.5px] font-semibold text-white/70 hover:bg-white/10 cursor-pointer"
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
+                    <input
+                      type="text"
+                      value={eventAddSearch}
+                      onChange={(e) => setEventAddSearch(e.target.value)}
+                      placeholder="Tìm tên / MSSV thành viên có sẵn hoặc gõ tên mới để thêm vào sự kiện..."
+                      className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pl-9 pr-3 text-[12.5px] text-white placeholder:text-white/45 focus:border-[#67E8F9] focus:outline-none"
+                    />
+                  </div>
+
+                  {filteredNonParticipants.length === 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-[12.5px] text-white/65">
+                      <span>
+                        {nonParticipants.length === 0 && !eventAddSearch.trim()
+                          ? 'Tất cả thành viên hiện có đã tham gia sự kiện này!'
+                          : `Không tìm thấy "${eventAddSearch.trim()}" trong danh sách chưa tham gia.`}
+                      </span>
+                      {eventAddSearch.trim().length > 0 &&
+                        members.length < MAX_MEMBERS &&
+                        !members.some(
+                          (m) =>
+                            normalizeVietnameseText(m.name) ===
+                            normalizeVietnameseText(eventAddSearch)
+                        ) && (
+                          <button
+                            type="button"
+                            disabled={cloudBusy}
+                            onClick={async () => {
+                              const ok = await createAndAddMemberByName(eventAddSearch);
+                              if (ok) setEventAddSearch('');
+                            }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>
+                              Tạo &amp; thêm &ldquo;{eventAddSearch.trim()}&rdquo; vào sự kiện
+                            </span>
+                          </button>
+                        )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-[260px] overflow-y-auto pr-1">
+                      {filteredNonParticipants.map((m) => {
+                        const checked = eventSelectedToAdd.includes(m.id);
+                        return (
+                          <div
+                            key={m.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
+                              checked
+                                ? 'border-[#67E8F9]/55 bg-[#67E8F9]/12'
+                                : 'border-white/10 bg-black/30 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <label className="flex min-w-0 flex-1 items-center gap-2.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setEventSelectedToAdd((prev) => [...prev, m.id]);
+                                  } else {
+                                    setEventSelectedToAdd((prev) =>
+                                      prev.filter((id) => id !== m.id)
+                                    );
+                                  }
+                                }}
+                                className="h-4 w-4 rounded border-white/30 accent-[#67E8F9] cursor-pointer"
+                              />
+                              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                                <MemberPortrait
+                                  member={m}
+                                  className="h-full w-full"
+                                  roundedClass="rounded-full"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[12.5px] font-bold text-white">
+                                  {m.name}
+                                </div>
+                                <div className="truncate text-[10.5px] text-white/55">
+                                  {m.mssv ? `${m.mssv} · ` : ''}
+                                  {m.rank > 0 ? `#${m.rank}/${members.length}` : 'Chưa xếp hạng'}
+                                  {' · '}Tổng {m.rankScore}đ
+                                </div>
+                              </div>
+                            </label>
+
+                            <button
+                              type="button"
+                              onClick={() => handleAddSelectedToEvent([m.id])}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-2 text-[11px] font-extrabold text-[#67E8F9] hover:bg-[#67E8F9] hover:text-[#141414] cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Thêm</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 2: Danh sách thành viên đã tham gia sự kiện */}
+                <div className="space-y-3 border-t border-white/10 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-[#D9F99D]" />
@@ -1973,7 +2191,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {filteredParticipants.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-6 text-center text-[13px] text-white/60">
                       {participantsWithState.length === 0
-                        ? `Chưa có thành viên nào tham gia "${selectedEvent.title}". Hãy chọn thành viên ở khung bên dưới để thêm vào.`
+                        ? `Chưa có thành viên nào tham gia "${selectedEvent.title}". Hãy chọn thành viên ở khung bên trên để thêm vào.`
                         : 'Không tìm thấy thành viên phù hợp với từ khóa lọc.'}
                     </div>
                   ) : (
@@ -2078,181 +2296,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Section 2: Thêm thành viên vào sự kiện */}
-                <div className="space-y-3 border-t border-white/10 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2">
-                      <UserPlus className="h-4 w-4 text-[#67E8F9]" />
-                      <h3 className="text-[14.5px] font-extrabold text-white">
-                        Thêm thành viên vào sự kiện ({nonParticipants.length} chưa tham gia)
-                      </h3>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {filteredNonParticipants.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (allFilteredSelected) {
-                              setEventSelectedToAdd((prev) =>
-                                prev.filter((id) => !filteredCandidateIds.includes(id))
-                              );
-                            } else {
-                              setEventSelectedToAdd((prev) =>
-                                Array.from(new Set([...prev, ...filteredCandidateIds]))
-                              );
-                            }
-                          }}
-                          className="h-8 rounded-lg border border-white/15 bg-white/6 px-2.5 text-[11.5px] font-bold text-white/85 hover:bg-white/12 cursor-pointer"
-                        >
-                          {allFilteredSelected
-                            ? 'Bỏ chọn tất cả'
-                            : `Chọn tất cả (${filteredNonParticipants.length})`}
-                        </button>
-                      )}
-
-                      {eventSelectedToAdd.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleAddSelectedToEvent(eventSelectedToAdd)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>Thêm {eventSelectedToAdd.length} thành viên đã chọn</span>
-                        </button>
-                      )}
-                      {members.length < MAX_MEMBERS && (
-                        <button
-                          type="button"
-                          onClick={() => setShowQuickNewMember((v) => !v)}
-                          className="h-8 rounded-lg border border-[#D9F99D]/40 bg-[#D9F99D]/10 px-2.5 text-[11.5px] font-bold text-[#D9F99D] hover:bg-[#D9F99D]/20 cursor-pointer"
-                        >
-                          + Tạo thành viên mới ({members.length}/{MAX_MEMBERS})
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {showQuickNewMember && members.length < MAX_MEMBERS && (
-                    <form
-                      onSubmit={(e) => void handleQuickCreateAndAddMember(e)}
-                      className="grid grid-cols-1 gap-2 rounded-xl border border-[#D9F99D]/35 bg-[#D9F99D]/[0.06] p-3 sm:grid-cols-[1fr_160px_auto]"
-                    >
-                      <input
-                        type="text"
-                        value={quickNewMemberName}
-                        onChange={(e) => setQuickNewMemberName(e.target.value)}
-                        placeholder="Họ và tên thành viên mới..."
-                        autoFocus
-                        className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={quickNewMemberMssv}
-                        onChange={(e) => setQuickNewMemberMssv(e.target.value)}
-                        placeholder="MSSV (tùy chọn)"
-                        className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
-                      />
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="submit"
-                          disabled={cloudBusy}
-                          className="h-9 rounded-lg bg-[#D9F99D] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-50 cursor-pointer"
-                        >
-                          Tạo &amp; Thêm vào sự kiện
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowQuickNewMember(false)}
-                          className="h-9 rounded-lg border border-white/15 px-2.5 text-[11.5px] font-semibold text-white/70 hover:bg-white/10 cursor-pointer"
-                        >
-                          Hủy
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {nonParticipants.length > 0 && (
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
-                      <input
-                        type="text"
-                        value={eventAddSearch}
-                        onChange={(e) => setEventAddSearch(e.target.value)}
-                        placeholder="Tìm tên hoặc MSSV để thêm vào sự kiện..."
-                        className="h-9 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[12.5px] text-white placeholder:text-white/45 focus:border-[#67E8F9] focus:outline-none"
-                      />
-                    </div>
-                  )}
-
-                  {filteredNonParticipants.length === 0 ? (
-                    <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-4 text-center text-[12.5px] text-white/55">
-                      {nonParticipants.length === 0
-                        ? 'Tất cả thành viên đã có mặt trong sự kiện này!'
-                        : 'Không tìm thấy thành viên chưa tham gia nào khớp từ khóa.'}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-[320px] overflow-y-auto pr-1">
-                      {filteredNonParticipants.map((m) => {
-                        const checked = eventSelectedToAdd.includes(m.id);
-                        return (
-                          <div
-                            key={m.id}
-                            className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
-                              checked
-                                ? 'border-[#67E8F9]/55 bg-[#67E8F9]/12'
-                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'
-                            }`}
-                          >
-                            <label className="flex min-w-0 flex-1 items-center gap-2.5 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setEventSelectedToAdd((prev) => [...prev, m.id]);
-                                  } else {
-                                    setEventSelectedToAdd((prev) =>
-                                      prev.filter((id) => id !== m.id)
-                                    );
-                                  }
-                                }}
-                                className="h-4 w-4 rounded border-white/30 accent-[#67E8F9] cursor-pointer"
-                              />
-                              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
-                                <MemberPortrait
-                                  member={m}
-                                  className="h-full w-full"
-                                  roundedClass="rounded-full"
-                                />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate text-[12.5px] font-bold text-white">
-                                  {m.name}
-                                </div>
-                                <div className="truncate text-[10.5px] text-white/55">
-                                  {m.mssv ? `${m.mssv} · ` : ''}
-                                  {m.rank > 0 ? `#${m.rank}/${members.length}` : 'Chưa xếp hạng'}
-                                  {' · '}Tổng {m.rankScore}đ
-                                </div>
-                              </div>
-                            </label>
-
-                            <button
-                              type="button"
-                              onClick={() => handleAddSelectedToEvent([m.id])}
-                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-2 text-[11px] font-extrabold text-[#67E8F9] hover:bg-[#67E8F9] hover:text-[#141414] cursor-pointer"
-                            >
-                              <Plus className="h-3 w-3" />
-                              <span>Thêm</span>
-                            </button>
                           </div>
                         );
                       })}
