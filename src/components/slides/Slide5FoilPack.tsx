@@ -8,10 +8,10 @@ import { ShaderInteraction } from '../ThermalShaderCanvas';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 import { playCardFlip, playFoilRustle, triggerMobileHaptic, unlockAudioContext } from '../../utils/soundEffects';
 import { formatMemberNumber, getMemberMinutes } from '../../data/members';
+import { stripScoreImpact } from '../../utils/unicornScoring';
 
 interface Slide5FoilPackProps {
   member: MemberProfile;
-  allMembers: MemberProfile[];
   soundEnabled: boolean;
   onShaderInteraction?: (interaction: ShaderInteraction) => void;
   onFlipChange?: (flipped: boolean) => void;
@@ -19,13 +19,11 @@ interface Slide5FoilPackProps {
 
 export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   member,
-  allMembers,
   soundEnabled,
   onShaderInteraction,
   onFlipChange,
 }) => {
   const [phase, setPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
-  const [viewMode, setViewMode] = useState<'rank' | 'top20'>('rank');
   const [isFlipped, setIsFlipped] = useState(false);
   const [tearProgress, setTearProgress] = useState(0);
   const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
@@ -89,84 +87,6 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       };
     });
   }, []);
-
-  const top10Slots = useMemo(() => {
-    const byId = new Map<string, MemberProfile>();
-    for (const m of allMembers) {
-      byId.set(m.id, m);
-    }
-    if (!byId.has(member.id)) {
-      byId.set(member.id, member);
-    }
-
-    const parseNumericScore = (score: string) =>
-      Number(String(score || '0').replace(/[^\d]/g, '')) || 0;
-
-    const sorted = Array.from(byId.values()).sort((a, b) => {
-      const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
-      const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
-      if (ar !== br) return ar - br;
-      return parseNumericScore(b.rankScore) - parseNumericScore(a.rankScore);
-    });
-
-    if (sorted.length >= 10) {
-      return sorted.slice(0, 10).map((m, idx) => ({
-        slotRank: idx + 1,
-        memberProfile: m,
-        displayRank: m.rank > 0 ? m.rank : idx + 1,
-        displayName: m.name,
-        displayPercent: m.topPercent,
-        displayScore: m.rankScore,
-        isSelf: m.id === member.id,
-        isPlaceholder: false,
-      }));
-    }
-
-    const slots: Array<MemberProfile | null> = Array(10).fill(null);
-    const leftovers: MemberProfile[] = [];
-
-    for (const m of sorted) {
-      const targetIdx = m.rank > 0 ? m.rank - 1 : -1;
-      if (targetIdx >= 0 && targetIdx < 10 && !slots[targetIdx]) {
-        slots[targetIdx] = m;
-      } else {
-        leftovers.push(m);
-      }
-    }
-
-    for (const m of leftovers) {
-      const openIdx = slots.findIndex((s) => s === null);
-      if (openIdx === -1) break;
-      slots[openIdx] = m;
-    }
-
-    return slots.map((m, idx) => {
-      const slotRank = idx + 1;
-      if (m) {
-        return {
-          slotRank,
-          memberProfile: m,
-          displayRank: m.rank > 0 ? m.rank : slotRank,
-          displayName: m.name,
-          displayPercent: m.topPercent,
-          displayScore: m.rankScore,
-          isSelf: m.id === member.id,
-          isPlaceholder: false,
-        };
-      }
-      const pct = ((slotRank / 50) * 100).toFixed(0);
-      return {
-        slotRank,
-        memberProfile: null,
-        displayRank: slotRank,
-        displayName: `Kỳ lân #${slotRank}`,
-        displayPercent: `Top ${pct}%`,
-        displayScore: 'Chờ lộ diện',
-        isSelf: false,
-        isPlaceholder: true,
-      };
-    });
-  }, [allMembers, member]);
 
   const triggerOpen = () => {
     if (phase !== 'sealed') return;
@@ -274,7 +194,6 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
     e.stopPropagation();
     setPhase('sealed');
     setTearProgress(0);
-    setViewMode('rank');
     setIsFlipped(false);
     onFlipChange?.(false);
   };
@@ -468,8 +387,8 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       letterSpacing: '-0.025em',
                     }}
                   >
-                    <div>Top 50</div>
                     <div>Unicorn</div>
+                    <div>House</div>
                     <div>2026</div>
                   </div>
 
@@ -485,7 +404,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       className="font-condensed-wrapped tabular-nums text-[18px] leading-none tracking-[-0.025em]"
                       style={{ fontWeight: 800 }}
                     >
-                      #1–50
+                      2026
                     </span>
                   </div>
                 </div>
@@ -526,28 +445,27 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
             }}
             className="relative z-10 flex h-full w-full flex-col items-center justify-center"
           >
-            {viewMode === 'rank' ? (
-              <div className="flex w-full flex-col items-center">
-                <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
-                  Thứ hạng 2026 của bạn
-                </p>
+            <div className="flex w-full flex-col items-center">
+              <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                Thẻ Vinh Danh 2026 của bạn
+              </p>
 
-                {/* 3D Interactive Perspective Container for Asymmetric Rank Card */}
-                <div
-                  ref={cardRef}
-                  onPointerMove={handleCardPointerMove}
-                  onPointerLeave={() => {
-                    setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
-                    onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
-                  }}
-                  className="perspective-1200 relative w-[clamp(292px,44.5dvh,378px)] max-w-[94%] h-[clamp(370px,55dvh,488px)]"
-                >
-                  {/* Foreground large iridescent 4-point prism stars overlapping Top 50 card edges */}
-                  <PrismSparklesLayer layer="foreground" variant="card" />
-                  <motion.div
-                    role="button"
-                    tabIndex={0}
-                    aria-label={isFlipped ? 'Lật lại mặt trước thẻ thứ hạng' : 'Nhấn để xem dự án mặt sau thẻ'}
+              {/* 3D Interactive Perspective Container for Asymmetric Honor Card */}
+              <div
+                ref={cardRef}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={() => {
+                  setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
+                  onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
+                }}
+                className="perspective-1200 relative w-[clamp(292px,44.5dvh,378px)] max-w-[94%] h-[clamp(370px,55dvh,488px)]"
+              >
+                {/* Foreground large iridescent 4-point prism stars overlapping card edges */}
+                <PrismSparklesLayer layer="foreground" variant="card" />
+                <motion.div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={isFlipped ? 'Lật lại mặt trước thẻ vinh danh' : 'Nhấn để xem dự án mặt sau thẻ'}
                     onClick={handleCardFlip}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -648,21 +566,21 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          TOP 50 UNICORN
+                          NHÀ UNICORN
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[12px] font-extrabold tabular-nums"
+                          className="text-[11px] font-extrabold tracking-[0.14em] uppercase"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          {member.rank > 0 ? `#${member.rank} / 50` : 'CHỜ XẾP HẠNG'}
+                          VINH DANH
                         </div>
                       </div>
 
                       {/* Card Inner Content */}
                       <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-5 pb-5 text-white">
                         {/* Large Circular Portrait with Crisp Metallic Rim */}
-                        <div className="relative w-[clamp(122px,18dvh,170px)] h-[clamp(122px,18dvh,170px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                        <div className="relative w-[clamp(126px,19dvh,176px)] h-[clamp(126px,19dvh,176px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
                             member={member}
                             className="h-full w-full"
@@ -672,13 +590,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
 
                         <div>
-                          {/* Rank pill stacked cleanly above full name so name gets 100% width without ellipsis */}
-                          <div className="mb-1.5 inline-flex items-center rounded-md bg-[#0F172A]/35 px-2.5 py-1 text-[13px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
-                            {member.rank > 0 ? `#${member.rank} / 50` : 'Chờ xếp hạng'}
-                          </div>
                           <h3
                             className="font-condensed-wrapped font-extrabold text-white leading-[1.16] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                            style={{ fontSize: 'clamp(1.36rem, 5.6vw, 1.82rem)' }}
+                            style={{ fontSize: 'clamp(1.38rem, 5.6vw, 1.86rem)' }}
                           >
                             {member.name}
                           </h3>
@@ -688,22 +602,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
                           <div className="my-2.5 h-[1px] w-full bg-white/50" />
 
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
-                                TỔNG ĐIỂM
-                              </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-extrabold text-white">
-                                {member.rankScore}
-                              </div>
+                          <div>
+                            <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
+                              THỜI GIAN ĐỒNG HÀNH
                             </div>
-                            <div>
-                              <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
-                                TOP % UNICORN
-                              </div>
-                              <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[23px] leading-none font-extrabold text-white">
-                                {member.topPercent}
-                              </div>
+                            <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-white">
+                              ~ {formatMemberNumber(getMemberMinutes(member))} phút
                             </div>
                           </div>
                         </div>
@@ -758,14 +662,14 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          TOP 50 UNICORN
+                          NHÀ UNICORN
                         </div>
                         <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[12px] font-extrabold tabular-nums"
+                          className="text-[11px] font-extrabold tracking-[0.14em] uppercase"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          {member.rank > 0 ? `#${member.rank} / 50` : 'CHỜ XẾP HẠNG'}
+                          VINH DANH
                         </div>
                       </div>
 
@@ -779,21 +683,30 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           </h3>
 
                           <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3.5 py-0.5 backdrop-blur-md">
-                            {member.projects.slice(0, 5).map((proj, idx) => (
-                              <div key={proj.id || idx} className="py-1.5 flex items-baseline gap-2">
-                                <span className="tabular-nums text-[13px] font-extrabold text-[#FDE68A] shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[13.5px] font-bold text-white leading-[1.35]">
-                                    {proj.name}
-                                  </div>
-                                  <div className="truncate text-[11px] leading-[1.35] text-white/80">
-                                    {proj.role} {proj.impact.replace(/\s*·\s*/g, ' ')}
+                            {member.projects.slice(0, 5).map((proj, idx) => {
+                              const cleanRole = stripScoreImpact(proj.role);
+                              const cleanImpact = stripScoreImpact(proj.impact);
+                              return (
+                                <div key={proj.id || idx} className="py-1.5 flex items-baseline gap-2">
+                                  <span className="tabular-nums text-[13px] font-extrabold text-[#FDE68A] shrink-0">
+                                    {idx + 1}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="truncate text-[13.5px] font-bold text-white leading-[1.35]">
+                                      {proj.name}
+                                    </div>
+                                    <div className="truncate text-[11px] leading-[1.35] text-white/80">
+                                      {cleanRole}
+                                      {cleanImpact
+                                        ? cleanRole
+                                          ? ` · ${cleanImpact}`
+                                          : cleanImpact
+                                        : ''}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
 
@@ -808,277 +721,27 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                   </motion.div>
                 </div>
 
-                {/* Flip hint + Top 20 Showcase / Reset controls */}
-                <div className="mt-3.5 flex flex-col items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCardFlip}
-                    className="text-[12.5px] font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
-                  >
-                    {isFlipped ? 'Nhấn để lật mặt trước thẻ' : 'Nhấn thẻ để xem dự án mặt sau'}
-                  </button>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setViewMode('top20');
-                      }}
-                      className="min-h-[38px] rounded-lg bg-white/12 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/20 transition-colors cursor-pointer"
-                    >
-                      Xem Top 20 Bảng Vàng
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      className="min-h-[38px] px-3 py-1.5 text-[12.5px] font-semibold text-white/70 hover:text-white transition-colors cursor-pointer"
-                    >
-                      Khui lại
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              /* 10-Card Leaderboard Showcase + Top 10 Member Ranking List */
-              <div className="flex h-full w-full max-w-[368px] flex-col items-center">
-                <div className="mb-2 text-center shrink-0">
-                  <h3 className="font-display-wrapped text-[20px] leading-tight font-extrabold text-[#A5B4FC]">
-                    Top 20 Unicorn 2026
-                  </h3>
-                  <p className="mt-0.5 text-[11px] font-medium text-white/65">
-                    10 thẻ vinh danh &amp; danh sách 10 kỳ lân xuất sắc nhất
-                  </p>
-                </div>
-
-                {/* Isolated Scroll Area: 10 Holographic Cards + Top 10 Ranking List */}
-                <div
-                  onWheel={(e) => e.stopPropagation()}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onTouchEnd={(e) => e.stopPropagation()}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onPointerUp={(e) => e.stopPropagation()}
-                  className="no-scrollbar flex-1 min-h-0 w-full overflow-y-auto overscroll-contain touch-pan-y pr-0.5 pb-2"
+              {/* Flip hint + Reset control */}
+              <div className="mt-3.5 flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCardFlip}
+                  className="text-[12.5px] font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
                 >
-                  {/* 10 Cards Balanced Showcase (4 + 4 + 2 centered) */}
-                  <div className="flex flex-wrap justify-center gap-2 px-1 pt-1">
-                    {top10Slots.map((slot) => (
-                      <div key={slot.memberProfile?.id ?? `slot-${slot.slotRank}`} className="w-[78px] shrink-0">
-                        <MiniTopCard
-                          slotRank={slot.slotRank}
-                          displayRank={slot.displayRank}
-                          displayName={slot.displayName}
-                          displayPercent={slot.displayPercent}
-                          memberProfile={slot.memberProfile}
-                          isSelf={slot.isSelf}
-                          isPlaceholder={slot.isPlaceholder}
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Top 10 Ranking List */}
-                  <div className="mt-4 rounded-2xl border border-white/14 bg-[#14141A]/75 px-3 py-2.5 backdrop-blur-md">
-                    <div className="mb-2 flex items-center justify-between border-b border-white/12 pb-1.5">
-                      <span className="text-[11px] font-extrabold tracking-[0.06em] uppercase text-[#D9F99D]">
-                        Danh sách Top 10
-                      </span>
-                      <span className="text-[10.5px] font-semibold text-white/60">
-                        10 / 50 thành viên
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-white/10">
-                      {top10Slots.map((slot) => (
-                        <div
-                          key={`row-${slot.memberProfile?.id ?? slot.slotRank}`}
-                          className={`flex items-center gap-2.5 py-1.5 text-[12.5px] ${
-                            slot.isSelf
-                              ? 'font-extrabold text-[#FDE68A]'
-                              : 'font-bold text-white/92'
-                          }`}
-                        >
-                          <span
-                            className={`w-6 shrink-0 text-center tabular-nums text-[11.5px] font-extrabold ${
-                              slot.slotRank <= 3
-                                ? 'text-[#D9F99D]'
-                                : slot.isSelf
-                                  ? 'text-[#FDE68A]'
-                                  : 'text-white/65'
-                            }`}
-                          >
-                            {slot.slotRank}
-                          </span>
-
-                          {slot.memberProfile ? (
-                            <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/35">
-                              <MemberPortrait
-                                member={slot.memberProfile}
-                                className="h-full w-full"
-                                roundedClass="rounded-full"
-                              />
-                            </div>
-                          ) : (
-                            <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/35">
-                              <UnicornMark className="h-full w-full ring-0" />
-                            </div>
-                          )}
-
-                          <span className="min-w-0 flex-1 truncate leading-[1.3]">
-                            {slot.displayName}
-                          </span>
-
-                          <span className="shrink-0 tabular-nums text-[11px] opacity-75">
-                            {slot.displayScore}
-                          </span>
-
-                          <span className="w-8 shrink-0 text-right tabular-nums text-[11px] opacity-85">
-                            #{slot.displayRank}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sticky Footer Action Bar */}
-                <div className="mt-2.5 flex shrink-0 flex-col items-center gap-1">
-                  {member.rank > 10 && (
-                    <span className="text-[11px] font-semibold text-[#FDE68A]/90">
-                      Thứ hạng hiện tại của bạn: #{member.rank} / 50
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setViewMode('rank');
-                    }}
-                    className="min-h-[38px] rounded-lg bg-white/14 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/22 transition-colors cursor-pointer"
-                  >
-                    {member.rank > 0
-                      ? `← Quay lại thẻ #${member.rank} của bạn`
-                      : '← Quay lại thẻ của bạn'}
-                  </button>
-                </div>
+                  {isFlipped ? 'Nhấn để lật mặt trước thẻ' : 'Nhấn thẻ để xem dự án mặt sau'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="min-h-[38px] rounded-lg bg-white/12 px-4 py-1.5 text-[12.5px] font-semibold text-white/85 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+                >
+                  Khui lại
+                </button>
               </div>
-            )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
-  );
-};
-
-const MiniTopCard: React.FC<{
-  slotRank: number;
-  displayRank: number;
-  displayName: string;
-  displayPercent: string;
-  memberProfile: MemberProfile | null;
-  isSelf: boolean;
-  isPlaceholder: boolean;
-}> = ({
-  slotRank,
-  displayRank,
-  displayName,
-  displayPercent,
-  memberProfile,
-  isSelf,
-  isPlaceholder,
-}) => {
-  const isTop3 = slotRank <= 3;
-  return (
-    <div
-      className={`relative w-full aspect-[3/4] text-white ${isSelf ? 'z-10' : ''}`}
-      style={{
-        overflow: 'hidden',
-        isolation: 'isolate',
-        WebkitMaskImage: '-webkit-radial-gradient(white, black)',
-        transform: isSelf ? 'scale(1.03)' : undefined,
-        borderTopLeftRadius: '20px',
-        borderTopRightRadius: '7px',
-        borderBottomRightRadius: '7px',
-        borderBottomLeftRadius: '7px',
-        border: isSelf
-          ? '1.5px solid rgba(253, 230, 138, 0.95)'
-          : isTop3
-            ? '1.2px solid rgba(217, 249, 157, 0.72)'
-            : '1px solid rgba(255, 255, 255, 0.35)',
-        background:
-          'linear-gradient(152deg, #FDE68A 0%, #BAE6FD 28%, #818CF8 64%, #3730A3 100%)',
-      }}
-    >
-      {/* Contained metallic holographic glare & sweeping light beam strictly clipped inside card */}
-      {isSelf && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-25 mix-blend-screen"
-            style={{
-              background:
-                'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(254,249,195,0.22) 45%, rgba(255,255,255,0.08) 100%)',
-            }}
-          />
-          <motion.div
-            aria-hidden="true"
-            animate={{ x: ['-130%', '180%'] }}
-            transition={{
-              duration: 2.3,
-              repeat: Infinity,
-              repeatDelay: 0.9,
-              ease: 'easeInOut',
-            }}
-            className="pointer-events-none absolute inset-y-0 w-[62%] skew-x-[-20deg] mix-blend-screen"
-            style={{
-              background:
-                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.82) 50%, rgba(254,249,195,0.4) 68%, transparent 100%)',
-            }}
-          />
-        </>
-      )}
-
-      <div className="absolute top-0 right-0 bottom-0 w-[13px] bg-white/28 text-[#0A0A0A] flex flex-col items-center justify-between py-1 z-10">
-        <span
-          className="font-condensed-wrapped whitespace-nowrap text-[6px] font-extrabold tracking-tight uppercase"
-          style={{ writingMode: 'vertical-rl' }}
-        >
-          2026
-        </span>
-        <span
-          className="text-[6.5px] font-extrabold tabular-nums"
-          style={{ writingMode: 'vertical-rl' }}
-        >
-          #{displayRank}
-        </span>
-      </div>
-
-      <div className="relative z-10 flex h-full flex-col justify-between p-1.5 pr-4">
-        <div
-          className={`h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden flex items-center justify-center ${
-            isSelf ? 'border-2 border-[#FDE68A]' : 'border border-white/70'
-          }`}
-        >
-          {memberProfile ? (
-            <MemberPortrait
-              member={memberProfile}
-              className="h-full w-full"
-              roundedClass="rounded-full"
-            />
-          ) : (
-            <UnicornMark className="h-full w-full ring-0" />
-          )}
-        </div>
-
-        <div className="min-w-0">
-          <div className="font-condensed-wrapped truncate text-[10.5px] font-extrabold leading-[1.25] text-white drop-shadow-[0_1px_4px_rgba(15,23,42,0.5)]">
-            {displayName}
-          </div>
-          <div className="mt-0.5 border-t border-white/45 pt-0.5 flex items-center justify-between text-[7px] font-bold tabular-nums drop-shadow-[0_1px_3px_rgba(15,23,42,0.45)]">
-            <span className="truncate">{displayPercent}</span>
-            <span>#{displayRank}</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

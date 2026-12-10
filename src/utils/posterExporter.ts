@@ -3,6 +3,7 @@ import { UNICORN_LOGO_URL } from '../components/UnicornMark';
 import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { STARDUST_PARTICLES } from '../components/StardustOverlay';
 import { formatMemberNumber, getMemberMinutes } from '../data/members';
+import { getAllParticipatedProjects } from './unicornScoring';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -369,7 +370,8 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
   ctx.fillText('Top Dự Án 1–5', colLeftX, gridTopY);
 
-  const projects = member.projects.slice(0, 5);
+  const allParticipatedProjects = getAllParticipatedProjects(member);
+  const projects = allParticipatedProjects.slice(0, 5);
   let projCursorY = gridTopY + 62;
   projects.forEach((p, i) => {
     ctx.font = '800 29px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
@@ -384,10 +386,10 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
     projCursorY += pLines.length > 1 ? 86 : 64;
   });
 
-  // Right Column: Tính Cách & Chỉ Số
+  // Right Column: Tính Cách Nổi Bật
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
   ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Tính Cách & Chỉ Số', colRightX, gridTopY);
+  ctx.fillText('Tính Cách Nổi Bật', colRightX, gridTopY);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 38px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
@@ -404,7 +406,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
     ctx.fillText(line, colRightX, tagStartY + idx * 35);
   });
 
-  // Right Column Score Divider & Metric
+  // Right Column Trait Divider & Metric (no numeric score)
   const scoreTopY = Math.max(tagStartY + tagLines.length * 35 + 34, gridTopY + 296);
   ctx.strokeStyle = 'rgba(252, 165, 165, 0.22)';
   ctx.lineWidth = 2;
@@ -415,15 +417,21 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
 
   ctx.fillStyle = 'rgba(252, 165, 165, 0.80)';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('ĐIỂM', colRightX, scoreTopY + 46);
+  ctx.fillText('PHẨM CHẤT', colRightX, scoreTopY + 46);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 38px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(member.personality.energyScoreValue, colRightX + colW, scoreTopY + 48);
+  let badgeSize = 28;
+  ctx.font = `800 ${badgeSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  const badgeVal = member.personality.badgeText.toUpperCase();
+  while (badgeSize > 20 && ctx.measureText(badgeVal).width > colW - 155) {
+    badgeSize -= 2;
+    ctx.font = `800 ${badgeSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  }
+  ctx.fillText(badgeVal, colRightX + colW, scoreTopY + 46);
   ctx.textAlign = 'left';
 
-  // 5. Symmetrical Bottom KPI Row (Days Together & Rank / 50)
+  // 5. Symmetrical Bottom KPI Row (Days Together & Participated Activities Count)
   const kpiTopY = 1456;
   ctx.strokeStyle = 'rgba(252, 165, 165, 0.22)';
   ctx.lineWidth = 2;
@@ -435,7 +443,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
   ctx.font = '600 26px "Be Vietnam Pro", sans-serif';
   ctx.fillText('Thời Gian Đồng Hành', colLeftX, kpiTopY + 56);
-  ctx.fillText('Thứ Hạng Unicorn', colRightX, kpiTopY + 56);
+  ctx.fillText('Hoạt Động Tham Gia', colRightX, kpiTopY + 56);
 
   const formattedMinutes = formatMemberNumber(getMemberMinutes(member));
   const minNumText = `~ ${formattedMinutes} `;
@@ -459,19 +467,14 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.font = `700 ${unitSize}px "Be Vietnam Pro", sans-serif`;
   ctx.fillText('phút', colLeftX + minW, kpiTopY + 138);
 
-  ctx.font = '800 72px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  const activityCountText = `${allParticipatedProjects.length} `;
+  ctx.font = '800 68px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillStyle = coral;
-  if (member.rank > 0) {
-    const rankNumText = `#${member.rank} `;
-    ctx.fillText(rankNumText, colRightX, kpiTopY + 138);
-    const rankW = ctx.measureText(rankNumText).width;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.font = '700 38px "Be Vietnam Pro", sans-serif';
-    ctx.fillText('/ 50', colRightX + rankW, kpiTopY + 138);
-  } else {
-    ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    ctx.fillText('Chờ công bố', colRightX, kpiTopY + 132);
-  }
+  ctx.fillText(activityCountText, colRightX, kpiTopY + 138);
+  const actW = ctx.measureText(activityCountText).width;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.font = '700 36px "Be Vietnam Pro", sans-serif';
+  ctx.fillText('sự kiện', colRightX + actW, kpiTopY + 138);
 
   // 6. Footer Strip with >= 56px bottom padding for airy UNICORN.COM/WRAPPED sign-off
   const footerDividerY = 1696;

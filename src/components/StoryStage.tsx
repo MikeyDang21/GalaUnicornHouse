@@ -18,14 +18,12 @@ import { Slide1Intro } from './slides/Slide1Intro';
 import { Slide2Days } from './slides/Slide2Days';
 import { Slide3Personality } from './slides/Slide3Personality';
 import { Slide4Projects } from './slides/Slide4Projects';
-import { SlideTop20Teaser } from './slides/SlideTop20Teaser';
 import { Slide5FoilPack } from './slides/Slide5FoilPack';
 import { Slide6Poster } from './slides/Slide6Poster';
 import { getAllParticipatedProjects } from '../utils/unicornScoring';
 
 interface StoryStageProps {
   member: MemberProfile;
-  allMembers: MemberProfile[];
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
@@ -47,7 +45,6 @@ const SLIDE_VARIANTS: ThermalVariant[] = [
   'days',
   'personality',
   'projects',
-  'teaser20',
   'pack',
   'poster',
 ];
@@ -58,8 +55,7 @@ const SLIDE_LABELS = [
   'Số phút đồng hành',
   'Thẻ tính cách',
   'Sự kiện đã tham gia',
-  'Dự đoán Top 20',
-  'Túi thẻ Top 50',
+  'Thẻ Vinh Danh',
   'Poster 9:16',
 ];
 
@@ -80,7 +76,6 @@ const verticalSlideVariants = {
 
 export const StoryStage: React.FC<StoryStageProps> = ({
   member,
-  allMembers,
   soundEnabled,
   isMusicPlaying,
   activeTrack = null,
@@ -502,24 +497,22 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 onPlayTrack={onPlayProjectTrack}
               />
             )}
-            {slideIndex === 5 && <SlideTop20Teaser />}
-            {slideIndex === 6 && (
+            {slideIndex === 5 && (
               <Slide5FoilPack
                 member={member}
-                allMembers={allMembers}
                 soundEnabled={soundEnabled}
                 onShaderInteraction={onShaderInteraction}
                 onFlipChange={setSlide5Flipped}
               />
             )}
-            {slideIndex === 7 && (
+            {slideIndex === 6 && (
               <Slide6Poster
                 member={member}
                 onOpenShare={() => {
                   setShareInitialPayload(null);
                   setIsShareOpen(true);
                 }}
-                onFallbackPreview={(blob) => openShareModalWithFallback(blob, 6)}
+                onFallbackPreview={(blob) => openShareModalWithFallback(blob, 5)}
                 onSavedToast={showToast}
               />
             )}

@@ -33,6 +33,7 @@ import {
   formatPositiveTopPercent,
   normalizeActivities,
   sanitizeUnicornIdentity,
+  stripScoreImpact,
 } from '../utils/unicornScoring';
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
@@ -431,11 +432,14 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     } else if (projectId === 'act-the-thao-khac' && projectName === 'Hoạt động Thể thao khác') {
       projectName = 'F-Camp';
     }
+    const rawRole = typeof p?.role === 'string' ? stripScoreImpact(p.role) : 'Member';
+    const rawImpact =
+      typeof p?.impact === 'string' ? stripScoreImpact(p.impact) : 'Hoàn thành mục tiêu';
     return {
       id: projectId,
       name: projectName,
-      role: clampString(p?.role, 'Member', 120),
-      impact: clampString(p?.impact, 'Hoàn thành mục tiêu', 160),
+      role: clampString(rawRole, 'Member', 120),
+      impact: clampString(rawImpact, 'Hoàn thành mục tiêu', 160),
       palette: [
         clampString(p?.palette?.[0], '#F87171', 24),
         clampString(p?.palette?.[1], '#FBBF24', 24),

@@ -269,23 +269,23 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 <div className="my-3 h-[1px] w-full bg-white/55" />
 
                 <div className="grid grid-cols-2 gap-3 text-white">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
-                      {member.personality.topTraitLabel}
+                      THÀNH VIÊN
                     </div>
-                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[25px] leading-none font-extrabold">
-                      {member.personality.topTraitValue}
+                    <div className="mt-1 font-display-wrapped text-[15px] leading-[1.2] font-extrabold text-white break-words">
+                      {member.name}
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
-                      {member.personality.energyScoreLabel}
+                      PHẨM CHẤT 2026
                     </div>
-                    <div className="mt-0.5 font-display-wrapped tabular-nums text-[25px] leading-none font-extrabold">
-                      {member.personality.energyScoreValue}
-                    </div>
-                    <div className="mt-1 text-[10px] font-extrabold tracking-[0.08em] uppercase text-white/90">
+                    <div className="mt-1 font-display-wrapped text-[15px] leading-[1.2] font-extrabold tracking-[0.02em] uppercase text-[#FDE68A] break-words">
                       {member.personality.badgeText}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] font-semibold text-white/85 truncate">
+                      {member.department}
                     </div>
                   </div>
                 </div>
@@ -336,12 +336,10 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 EDITION 2026
               </div>
               <div
-                className="text-[11px] font-extrabold tabular-nums"
+                className="text-[11px] font-extrabold tracking-[0.08em] uppercase"
                 style={{ writingMode: 'vertical-rl' }}
               >
-                {member.rank > 0
-                  ? `#${String(member.rank).padStart(2, '0')}`
-                  : 'UNICORN'}
+                UNICORN
               </div>
             </div>
 
@@ -360,9 +358,6 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                     <div key={`${trait.label}-${idx}`}>
                       <div className="flex items-center justify-between gap-1.5 text-[12.5px] sm:text-[14px] leading-tight font-bold text-white">
                         <span>{trait.label}</span>
-                        <span className="shrink-0 tabular-nums font-extrabold text-[#FDE68A]">
-                          {trait.score}/100
-                        </span>
                       </div>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
                         <div

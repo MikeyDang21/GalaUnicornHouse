@@ -134,11 +134,11 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
             )}
           </div>
 
-          {/* Right: Tính Cách & Chỉ Số */}
+          {/* Right: Tính Cách Nổi Bật */}
           <div className="min-w-0 flex flex-col justify-between">
             <div>
               <div className="mb-1.5 text-[11px] font-bold tracking-[0.01em] text-[#FCA5A5]/85">
-                Tính Cách & Chỉ Số
+                Tính Cách Nổi Bật
               </div>
               <div className="font-display-wrapped text-[14.5px] leading-[1.18] font-extrabold text-white">
                 {member.personality.archetype}
@@ -150,16 +150,16 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
 
             <div className="mt-2 flex items-baseline justify-between gap-2 pt-1.5 border-t border-[#FCA5A5]/20">
               <span className="text-[10px] font-bold uppercase tracking-wide text-[#FCA5A5]/80 shrink-0">
-                Điểm
+                Phẩm chất
               </span>
-              <span className="font-display-wrapped tabular-nums text-[15px] font-extrabold text-white">
-                {member.personality.energyScoreValue}
+              <span className="font-display-wrapped truncate text-[13.5px] font-extrabold uppercase text-white">
+                {member.personality.badgeText}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Bottom 2-Column Highlight Metrics: Days Together & Rank /50 */}
+        {/* Bottom 2-Column Highlight Metrics: Time Together & Participated Activities */}
         <div className="grid grid-cols-2 gap-x-5 border-t border-[#FCA5A5]/20 pt-2.5">
           <div>
             <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
@@ -173,17 +173,11 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
 
           <div>
             <div className="text-[11px] font-semibold text-[#FCA5A5]/85">
-              Thứ Hạng Unicorn
+              Hoạt Động Tham Gia
             </div>
             <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
-              {member.rank > 0 ? (
-                <>
-                  #{member.rank}{' '}
-                  <span className="text-[15px] font-bold text-white/75">/ 50</span>
-                </>
-              ) : (
-                <span className="text-[20px]">Chờ công bố</span>
-              )}
+              {allParticipatedProjects.length}{' '}
+              <span className="text-[14px] font-bold text-white/75">sự kiện</span>
             </div>
           </div>
         </div>

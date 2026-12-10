@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Play } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { WrappedMusicTrack } from '../../data/projectTracks';
-import { getAllParticipatedProjects } from '../../utils/unicornScoring';
+import { getAllParticipatedProjects, stripScoreImpact } from '../../utils/unicornScoring';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 
 interface Slide4ProjectsProps {
@@ -213,9 +213,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                       : 'text-[#FBCFE8]/90 drop-shadow-[0_1px_6px_rgba(18,6,16,0.9)]'
                   }`}
                 >
-                  <span>{proj.role}</span>
-                  {proj.impact && (
-                    <span>{proj.impact.replace(/\s*·\s*/g, ' ')}</span>
+                  <span>{stripScoreImpact(proj.role)}</span>
+                  {stripScoreImpact(proj.impact) && (
+                    <span>{stripScoreImpact(proj.impact)}</span>
                   )}
                 </div>
               </div>

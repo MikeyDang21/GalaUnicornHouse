@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Save,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   UserPlus,
@@ -43,29 +42,22 @@ import {
   compressPortraitFile,
 } from '../utils/imageCompressor';
 import {
-  ACTIVITY_POINT_PRESETS,
   MAX_TOTAL_ACTIVITIES,
   UNICORN_ACTIVITIES,
-  UNICORN_BASE_SCORE,
   applyActivitySyncToMember,
-  calculateFromActivities,
   clampActivityPoints,
   createCustomActivityEntry,
-  formatScoreNumber,
-  getActivityPoints,
   getAllParticipatedProjects,
   getCustomActivityPalette,
   isCustomActivityId,
   normalizeActivities,
-  rankAndScoreAllMembers,
-  rebalanceManualMemberRank,
+  stripScoreImpact,
 } from '../utils/unicornScoring';
 import {
   DEFAULT_BACK_TRAITS,
   DEFAULT_MEMBER_DAYS,
   DEFAULT_MEMBER_MINUTES,
   MembersSyncStatus,
-  UNRANKED_TOP_PERCENT,
   createBlankMember,
   formatMemberNumber,
   getMemberMinutes,
@@ -199,11 +191,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
   const [isDirty, setIsDirty] = useState(false);
   const [hasRemoteUpdate, setHasRemoteUpdate] = useState(false);
-  const [pointInputDrafts, setPointInputDrafts] = useState<Record<string, string>>({});
   const [uploadingActivityId, setUploadingActivityId] = useState<string | null>(null);
   const [showCustomActivityForm, setShowCustomActivityForm] = useState(false);
   const [customActivityTitle, setCustomActivityTitle] = useState('');
-  const [customActivityPoints, setCustomActivityPoints] = useState<number>(5000);
 
   const [selectedEventKey, setSelectedEventKey] = useState<string>('on-thi-tieng-anh');
   const [eventSearch, setEventSearch] = useState('');
@@ -212,14 +202,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [extraCustomEvents, setExtraCustomEvents] = useState<EventCatalogEntry[]>([]);
   const [showNewEventForm, setShowNewEventForm] = useState(false);
   const [newEventTitle, setNewEventTitle] = useState('');
-  const [newEventPoints, setNewEventPoints] = useState<number>(6500);
   const [showQuickNewMember, setShowQuickNewMember] = useState(false);
   const [quickNewMemberName, setQuickNewMemberName] = useState('');
   const [quickNewMemberMssv, setQuickNewMemberMssv] = useState('');
   const [eventPendingMap, setEventPendingMap] = useState<Record<string, EventMemberDraft>>({});
   const [eventSelectedToAdd, setEventSelectedToAdd] = useState<string[]>([]);
   const [eventDefaultRoleDraft, setEventDefaultRoleDraft] = useState<string>('');
-  const [eventDefaultPointsDraft, setEventDefaultPointsDraft] = useState<number>(6500);
   const [eventCustomTitleDraft, setEventCustomTitleDraft] = useState<string>('');
   const [uploadingEventImage, setUploadingEventImage] = useState(false);
   const eventImageInputRef = useRef<HTMLInputElement | null>(null);
@@ -285,7 +273,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       lastCloudMemberJsonRef.current = JSON.stringify(fallback);
       setIsDirty(false);
       setHasRemoteUpdate(false);
-      setPointInputDrafts({});
       return;
     }
 
@@ -299,7 +286,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setDraft(JSON.parse(JSON.stringify(match)) as MemberProfile);
       lastCloudMemberJsonRef.current = matchJson;
       setHasRemoteUpdate(false);
-      setPointInputDrafts({});
     } else {
       setHasRemoteUpdate(true);
     }
@@ -334,13 +320,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [alumni, selectedAlumniId, hasAlumniRemoteUpdate]);
 
-  const compareMembersByRankThenName = (
-    a: MemberProfile,
-    b: MemberProfile
-  ): number => {
-    const rankA = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
-    const rankB = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
-    if (rankA !== rankB) return rankA - rankB;
+  const isSuongLeader = (m: MemberProfile): boolean => {
+    const n = normalizeVietnameseText(m.name);
+    return n.includes('suong') && n.includes('la thi kieu');
+  };
+
+  const compareMembersClean = (a: MemberProfile, b: MemberProfile): number => {
+    const aSuong = isSuongLeader(a);
+    const bSuong = isSuongLeader(b);
+    if (aSuong !== bSuong) return aSuong ? -1 : 1;
     return a.name.localeCompare(b.name, 'vi');
   };
 
@@ -352,15 +340,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           const nameNorm = normalizeVietnameseText(m.name);
           const mssvNorm = normalizeVietnameseText(m.mssv || '');
           const roleNorm = normalizeVietnameseText(m.role);
-          const rankStr = m.rank > 0 ? `#${m.rank}` : 'chua xep hang';
           return (
             nameNorm.includes(q) ||
             mssvNorm.includes(q) ||
-            roleNorm.includes(q) ||
-            rankStr.includes(q)
+            roleNorm.includes(q)
           );
         });
-    return [...base].sort(compareMembersByRankThenName);
+    return [...base].sort(compareMembersClean);
   }, [members, search]);
 
   const missingDefaultAlumni = useMemo(
@@ -513,7 +499,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setEventParticipantSearch('');
     setEventAddSearch('');
     setEventDefaultRoleDraft(ev.defaultRole);
-    setEventDefaultPointsDraft(ev.defaultPoints);
     setEventCustomTitleDraft(ev.title);
     setStatusMsg('');
   };
@@ -521,7 +506,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   useEffect(() => {
     if (!selectedEvent) return;
     setEventDefaultRoleDraft(selectedEvent.defaultRole);
-    setEventDefaultPointsDraft(selectedEvent.defaultPoints);
     setEventCustomTitleDraft(selectedEvent.title);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEvent?.key]);
@@ -550,7 +534,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     lastCloudMemberJsonRef.current = JSON.stringify(m);
     setIsDirty(false);
     setHasRemoteUpdate(false);
-    setPointInputDrafts({});
     setShowCustomActivityForm(false);
     setStatusMsg('');
   };
@@ -562,7 +545,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     lastCloudMemberJsonRef.current = JSON.stringify(latest);
     setIsDirty(false);
     setHasRemoteUpdate(false);
-    setPointInputDrafts({});
     setFeedback('Đã tải dữ liệu thành viên mới nhất từ Firestore.');
   };
 
@@ -597,38 +579,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!draft) return false;
     setCloudBusy(true);
     try {
-      const { nextList, changedIds } = rebalanceManualMemberRank(members, draft);
-      const savedDraft = nextList.find((m) => m.id === draft.id) || draft;
-      const rebalancedMultiple = changedIds.length > 1;
-      const res = rebalancedMultiple
-        ? await onBatchUpdateMembers(nextList, changedIds)
-        : await onUpsertMember(savedDraft, nextList);
+      const nextList = members.map((m) => (m.id === draft.id ? draft : m));
+      const res = await onUpsertMember(draft, nextList);
 
       if (res.cloudSaved) {
-        setDraft(JSON.parse(JSON.stringify(savedDraft)) as MemberProfile);
-        lastCloudMemberJsonRef.current = JSON.stringify(savedDraft);
+        setDraft(JSON.parse(JSON.stringify(draft)) as MemberProfile);
+        lastCloudMemberJsonRef.current = JSON.stringify(draft);
         setIsDirty(false);
         setHasRemoteUpdate(false);
         setFeedback(
           res.message ||
-            (rebalancedMultiple
-              ? 'Đã lưu hồ sơ, tự động dời hạng các thành viên còn lại (không trùng thứ hạng) và đồng bộ Firestore.'
-              : 'Đã lưu đúng hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.'),
+            'Đã lưu hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.',
           res.message ? 'warn' : 'ok'
         );
         return true;
       }
       if (res.localSaved) {
-        setDraft(JSON.parse(JSON.stringify(savedDraft)) as MemberProfile);
-        lastCloudMemberJsonRef.current = JSON.stringify(savedDraft);
+        setDraft(JSON.parse(JSON.stringify(draft)) as MemberProfile);
+        lastCloudMemberJsonRef.current = JSON.stringify(draft);
         setIsDirty(false);
       }
       setFeedback(
         res.message ||
           (res.localSaved
-            ? rebalancedMultiple
-              ? 'Đã lưu thông tin và tự động sắp xếp lại thứ hạng không trùng lặp.'
-              : 'Đã lưu thông tin thành viên.'
+            ? 'Đã lưu thông tin thành viên.'
             : 'Lỗi lưu trữ: dung lượng đã đạt giới hạn.'),
         res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
       );
@@ -762,10 +736,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setFeedback('Vui lòng nhập tên hoạt động / sự kiện.', 'warn');
       return;
     }
-    const created = createCustomActivityEntry(
-      rawTitle,
-      clampActivityPoints(customActivityPoints)
-    );
+    const created = createCustomActivityEntry(rawTitle, 5000);
     const synced = applyActivitySyncToMember({
       ...draft,
       activities: [...base, created],
@@ -773,7 +744,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     applyDraftChange(synced);
     if (!presetTitle) {
       setCustomActivityTitle('');
-      setCustomActivityPoints(5000);
       setShowCustomActivityForm(false);
     }
     setFeedback(`Đã thêm sự kiện "${rawTitle}" cho ${draft.name}. Nhớ bấm Lưu để đồng bộ.`);
@@ -934,44 +904,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setFeedback('Đã đăng xuất tài khoản Google Admin.', 'warn');
     } finally {
       setAuthBusy(false);
-    }
-  };
-
-  const handleAutoScoreAndRank = async () => {
-    setCloudBusy(true);
-    try {
-      const built = activeTab === 'events' && isEventDirty ? buildNextMembersForEventSave() : null;
-      let baseList = built ? built.nextList : members;
-      if (activeTab === 'members' && draft && isDirty) {
-        baseList = baseList.map((m) => (m.id === draft.id ? draft : m));
-      }
-      const ranked = rankAndScoreAllMembers(baseList);
-      const res = await onBatchUpdateMembers(ranked);
-      setEventPendingMap({});
-      if (draft) {
-        const updatedDraft = ranked.find((m) => m.id === draft.id);
-        if (updatedDraft) {
-          setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
-          lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
-          setIsDirty(false);
-          setHasRemoteUpdate(false);
-        }
-      }
-      if (res.cloudSaved) {
-        setFeedback(
-          res.message ||
-            `Đã tính điểm từ mọi sự kiện tham gia, cập nhật 3 chỉ số Thẻ 3D, Slide 4 & xếp hạng #1–#${ranked.length} cho toàn bộ ${ranked.length} thành viên.`,
-          res.message ? 'warn' : 'ok'
-        );
-      } else {
-        setFeedback(
-          res.message ||
-            `Đã tính điểm & xếp hạng tự động cho ${ranked.length} thành viên.`,
-          isFirebaseConfigured ? 'warn' : 'ok'
-        );
-      }
-    } finally {
-      setCloudBusy(false);
     }
   };
 
@@ -1339,7 +1271,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     const blank = createBlankMember(members.length);
     const defaultRole = eventDefaultRoleDraft.trim() || selectedEvent.defaultRole;
-    const defaultPts = clampActivityPoints(eventDefaultPointsDraft);
+    const defaultPts = selectedEvent.defaultPoints;
     const baseActs = normalizeActivities(blank.activities);
 
     let nextActs: UnicornActivityEntry[];
@@ -1369,25 +1301,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     setCloudBusy(true);
     try {
-      const nextMembers = rankAndScoreAllMembers([...members, newMember]);
-      const prevById = new Map(members.map((m) => [m.id, m]));
-      const changedIds = nextMembers
-        .filter((m) => {
-          const prev = prevById.get(m.id);
-          if (!prev) return true;
-          return (
-            prev.rank !== m.rank ||
-            prev.topPercent !== m.topPercent ||
-            prev.rankScore !== m.rankScore
-          );
-        })
-        .map((m) => m.id);
-
-      const res = await onBatchUpdateMembers(nextMembers, changedIds);
+      const nextMembers = [...members, newMember];
+      const res = await onUpsertMember(newMember, nextMembers);
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
-            `Đã tạo thành viên "${cleanName}" vào "${selectedEvent.title}" & cập nhật điểm xếp hạng.`,
+            `Đã tạo thành viên "${cleanName}" vào "${selectedEvent.title}" và đồng bộ Firestore.`,
           res.message ? 'warn' : 'ok'
         );
       } else {
@@ -1433,7 +1352,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
     const key = `custom:${norm}`;
-    const safePoints = clampActivityPoints(newEventPoints);
     const created: EventCatalogEntry = {
       key,
       isCustom: true,
@@ -1441,7 +1359,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       description: 'Sự kiện thêm ngoài 8 hoạt động cố định',
       rolePlaceholder: 'Trưởng ban, Hậu cần, Media, Thành viên tham gia...',
       defaultRole: 'Thành viên tham gia',
-      defaultPoints: safePoints,
+      defaultPoints: 5000,
       palette: getCustomActivityPalette(key),
       normalizedTitle: norm,
     };
@@ -1449,7 +1367,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     selectEvent(created);
     setShowNewEventForm(false);
     setNewEventTitle('');
-    setNewEventPoints(6500);
     setFeedback(
       `Đã tạo sự kiện "${cleanTitle}". Hãy chọn thành viên tham gia hoặc bấm Xóa sự kiện nếu tạo nhầm.`
     );
@@ -1493,26 +1410,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
 
-    const rankedList = rankAndScoreAllMembers(strippedList);
-    const prevById = new Map(members.map((m) => [m.id, m]));
-    const changedSet = new Set(changedIds);
-    for (const m of rankedList) {
-      const prev = prevById.get(m.id);
-      if (
-        !prev ||
-        prev.rank !== m.rank ||
-        prev.topPercent !== m.topPercent ||
-        prev.rankScore !== m.rankScore
-      ) {
-        changedSet.add(m.id);
-      }
-    }
-
     setCloudBusy(true);
     try {
-      const res = await onBatchUpdateMembers(rankedList, Array.from(changedSet));
+      const res = await onBatchUpdateMembers(strippedList, changedIds);
       if (draft && !isDirtyRef.current) {
-        const updatedDraft = rankedList.find((m) => m.id === draft.id);
+        const updatedDraft = strippedList.find((m) => m.id === draft.id);
         if (updatedDraft) {
           setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
           lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
@@ -1522,7 +1424,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
-            `Đã xóa sự kiện "${ev.title}" và cập nhật lại điểm xếp hạng trên Firestore.`,
+            `Đã xóa sự kiện "${ev.title}" và cập nhật lên Firestore.`,
           res.message ? 'warn' : 'ok'
         );
       } else {
@@ -1554,7 +1456,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddSelectedToEvent = async (targetIds: string[]) => {
     if (!selectedEvent || targetIds.length === 0) return;
     const defaultRole = eventDefaultRoleDraft.trim();
-    const defaultPts = clampActivityPoints(eventDefaultPointsDraft);
+    const defaultPts = selectedEvent.defaultPoints;
 
     const nextPending = { ...eventPendingMap };
     for (const mId of targetIds) {
@@ -1582,10 +1484,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     await handleSaveEventChanges(nextPending);
   };
 
-  const handleApplyDefaultPointsToAllParticipants = () => {
+  const handleApplyDefaultRoleToParticipants = () => {
     if (!selectedEvent) return;
-    const pts = clampActivityPoints(eventDefaultPointsDraft);
-    const roleFill = eventDefaultRoleDraft.trim();
+    const roleFill = eventDefaultRoleDraft.trim() || selectedEvent.defaultRole;
     setEventPendingMap((prev) => {
       const next = { ...prev };
       for (const m of members) {
@@ -1601,17 +1502,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             ...(base?.imageUrl ? { imageUrl: base.imageUrl } : {}),
           };
         })();
-        if (!curr.participated) continue;
+        if (!curr.participated || curr.role.trim()) continue;
         next[m.id] = {
           ...curr,
-          points: pts,
-          role: curr.role.trim() ? curr.role : roleFill,
+          role: roleFill,
         };
       }
       return next;
     });
     setFeedback(
-      `Đã đặt ${formatScoreNumber(pts)}đ cho các thành viên trong danh sách (bấm Lưu sự kiện để đồng bộ).`
+      `Đã điền vai trò mặc định "${roleFill}" cho các thành viên chưa có vai trò (bấm Lưu sự kiện để đồng bộ).`
     );
   };
 
@@ -1795,26 +1695,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return built.nextList;
     }
 
-    // Automatically recalculate total scores & #1–#50 ranks across all members from their participated events
-    const rankedList = rankAndScoreAllMembers(built.nextList);
-    const prevById = new Map(members.map((m) => [m.id, m]));
-    const changedSet = new Set(built.changedIds);
-    for (const m of rankedList) {
-      const prev = prevById.get(m.id);
-      if (
-        !prev ||
-        prev.rank !== m.rank ||
-        prev.topPercent !== m.topPercent ||
-        prev.rankScore !== m.rankScore
-      ) {
-        changedSet.add(m.id);
-      }
-    }
-    const allChangedIds = Array.from(changedSet);
-
     setCloudBusy(true);
     try {
-      const res = await onBatchUpdateMembers(rankedList, allChangedIds);
+      const res = await onBatchUpdateMembers(built.nextList, built.changedIds);
 
       if (built.renamedTitle) {
         const nextNorm = normalizeVietnameseText(built.renamedTitle);
@@ -1836,7 +1719,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       setEventPendingMap({});
       if (draft && !isDirtyRef.current) {
-        const updatedDraft = rankedList.find((m) => m.id === draft.id);
+        const updatedDraft = built.nextList.find((m) => m.id === draft.id);
         if (updatedDraft) {
           setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
           lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
@@ -1846,17 +1729,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
-            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" (${built.participantCount} thành viên), tự động tính lại điểm & xếp hạng và đồng bộ Firestore.`,
+            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" (${built.participantCount} thành viên) và đồng bộ Firestore.`,
           res.message ? 'warn' : 'ok'
         );
       } else {
         setFeedback(
           res.message ||
-            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" & cập nhật điểm xếp hạng cho ${rankedList.length} thành viên.`,
+            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" (${built.participantCount} thành viên).`,
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
-      return rankedList;
+      return built.nextList;
     } finally {
       setCloudBusy(false);
     }
@@ -1990,18 +1873,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(activeTab === 'members' || activeTab === 'events') && (
-              <button
-                type="button"
-                onClick={handleAutoScoreAndRank}
-                disabled={cloudBusy}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FDE68A] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FEF08A] disabled:opacity-45 cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>Tính điểm &amp; Xếp hạng tự động</span>
-              </button>
-            )}
-
             {(() => {
               const targetScope: 'members' | 'alumni' =
                 activeTab === 'alumni' ? 'alumni' : 'members';
@@ -2242,7 +2113,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               }}
               placeholder={
                 activeTab === 'members'
-                  ? 'Lọc theo tên hoặc #hạng...'
+                  ? 'Lọc theo tên hoặc MSSV...'
                   : activeTab === 'events'
                     ? 'Tìm sự kiện (VD: Tiếng Anh, FU20...)'
                     : 'Lọc cựu thành viên hoặc danh hiệu...'
@@ -2286,8 +2157,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {m.name}
                         </div>
                         <div className="truncate text-[11.5px] text-white/60">
-                          {m.rank > 0 ? `#${m.rank}` : 'Chưa xếp hạng'} · ~{' '}
-                          {formatMemberNumber(getMemberMinutes(m))} phút
+                          {m.role} · ~ {formatMemberNumber(getMemberMinutes(m))} phút
                         </div>
                       </div>
                     </button>
@@ -2334,10 +2204,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             }`}
                           >
                             {count} thành viên tham gia
-                          </span>
-                          <span className="text-white/40">·</span>
-                          <span className="text-white/60 tabular-nums">
-                            +{formatScoreNumber(ev.defaultPoints)}đ
                           </span>
                         </div>
                       </div>
@@ -2426,7 +2292,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             const participatedFixedCount = draftActivities.filter(
               (a) => !isCustomActivityId(a.id) && a.participated
             ).length;
-            const calcPreview = calculateFromActivities(draftActivities, draft);
             const allSlide4Projects = getAllParticipatedProjects(draft);
             const existingNormTitles = new Set(
               draftActivities
@@ -2447,8 +2312,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {draft.name}
                     </h2>
                     <p className="text-[12.5px] text-white/65">
-                      ID: {draft.id} ·{' '}
-                      {draft.rank > 0 ? `#${draft.rank}/${members.length}` : 'Chưa xếp hạng'}
+                      ID: {draft.id}
                       {draft.mssv ? ` · ${draft.mssv}` : ''}
                     </p>
                   </div>
@@ -2583,71 +2447,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(v) => applyDraftChange({ ...draft, department: v })}
                   />
 
-                  <div className="grid grid-cols-3 gap-2">
-                    <FieldInput
-                      label="Hạng (1–50)"
-                      type="number"
-                      value={draft.rank > 0 ? String(draft.rank) : ''}
-                      placeholder="Chưa xếp"
-                      onChange={(v) => {
-                        const trimmed = v.trim();
-                        if (!trimmed) {
-                          applyDraftChange({
-                            ...draft,
-                            rank: 0,
-                            topPercent: UNRANKED_TOP_PERCENT,
-                          });
-                          return;
-                        }
-                        const num = Math.min(MAX_MEMBERS, Math.max(0, Math.round(Number(trimmed) || 0)));
-                        applyDraftChange({
-                          ...draft,
-                          rank: num,
-                          topPercent:
-                            num === 0
-                              ? UNRANKED_TOP_PERCENT
-                              : draft.topPercent === UNRANKED_TOP_PERCENT
-                                ? '10%'
-                                : draft.topPercent,
-                        });
-                      }}
-                    />
-                    <FieldInput
-                      label={`Phút (~ ${formatMemberNumber(currentMinutes)} phút)`}
-                      type="number"
-                      value={String(currentMinutes)}
-                      onChange={(v) => {
-                        const mins = Math.max(0, Math.round(Number(v) || 0));
-                        applyDraftChange({
-                          ...draft,
-                          minutesTogether: mins,
-                          daysTogether: Math.max(1, Math.round(mins / 1440)),
-                        });
-                      }}
-                    />
-                    <FieldInput
-                      label="Top %"
-                      value={draft.topPercent}
-                      onChange={(v) => applyDraftChange({ ...draft, topPercent: v })}
-                    />
-                  </div>
+                  <FieldInput
+                    label={`Số phút đồng hành (~ ${formatMemberNumber(currentMinutes)} phút)`}
+                    type="number"
+                    value={String(currentMinutes)}
+                    onChange={(v) => {
+                      const mins = Math.max(0, Math.round(Number(v) || 0));
+                      applyDraftChange({
+                        ...draft,
+                        minutesTogether: mins,
+                        daysTogether: Math.max(1, Math.round(mins / 1440)),
+                      });
+                    }}
+                  />
 
                   <FieldInput
                     label="Tiêu đề mở đầu (Slide 1)"
                     value={draft.introHeadline}
                     onChange={(v) => applyDraftChange({ ...draft, introHeadline: v })}
-                  />
-
-                  <FieldInput
-                    label="Điểm tổng kết (Slide 5)"
-                    value={draft.rankScore}
-                    onChange={(v) =>
-                      applyDraftChange({
-                        ...draft,
-                        rankScore: v,
-                        personality: { ...draft.personality, energyScoreValue: v },
-                      })
-                    }
                   />
                 </div>
 
@@ -2703,10 +2520,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-[13px] font-extrabold text-white">
-                          3 thanh chỉ số mặt sau thẻ (1–100)
+                          3 phẩm chất nổi bật mặt sau thẻ
                         </div>
                         <div className="text-[11.5px] text-white/55">
-                          Tùy chỉnh tên chỉ số và điểm số riêng cho từng thành viên Unicorn.
+                          Tùy chỉnh tên 3 phẩm chất đặc trưng riêng cho từng thành viên Unicorn.
                         </div>
                       </div>
                       <button
@@ -2733,7 +2550,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {draft.personality.backTraits.slice(0, 3).map((trait, idx) => (
                         <div
                           key={idx}
-                          className="grid grid-cols-[34px_1fr_92px] items-center gap-2 rounded-lg border border-white/10 bg-black/35 px-3 py-2"
+                          className="grid grid-cols-[34px_1fr] items-center gap-2 rounded-lg border border-white/10 bg-black/35 px-3 py-2"
                         >
                           <span className="text-[12px] font-extrabold text-[#A5B4FC]">
                             #{idx + 1}
@@ -2752,29 +2569,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             }}
                             className="h-8 bg-transparent text-[13px] font-semibold text-white focus:outline-none"
                           />
-                          <div className="flex items-center justify-end gap-1">
-                            <input
-                              type="number"
-                              min={1}
-                              max={100}
-                              value={trait.score}
-                              onChange={(e) => {
-                                const score = Math.min(
-                                  100,
-                                  Math.max(1, Math.round(Number(e.target.value) || 1))
-                                );
-                                const nextTraits = draft.personality.backTraits.map((t, i) =>
-                                  i === idx ? { ...t, score } : t
-                                );
-                                applyDraftChange({
-                                  ...draft,
-                                  personality: { ...draft.personality, backTraits: nextTraits },
-                                });
-                              }}
-                              className="h-8 w-14 rounded bg-white/8 px-2 text-right text-[13px] font-extrabold tabular-nums text-white focus:outline-none"
-                            />
-                            <span className="text-[11.5px] font-bold text-white/45">/100</span>
-                          </div>
                         </div>
                       ))}
                     </div>
@@ -2789,16 +2583,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         Nhật ký Dự án &amp; Hoạt động 2026
                       </h3>
                       <p className="mt-0.5 text-[12px] text-white/60">
-                        Giữ nguyên 8 hoạt động cố định và bấm <strong className="text-white">+ Thêm hoạt động</strong> để bổ sung các sự kiện khác. Tổng điểm Slide 5 = {formatScoreNumber(UNICORN_BASE_SCORE)}đ (nền đồng hành) + Tổng điểm các hoạt động đã bật.
+                        Giữ nguyên 8 hoạt động cố định và bấm <strong className="text-white">+ Thêm hoạt động</strong> để bổ sung các sự kiện khác (hiển thị đầy đủ trên Wrapped Slide 4).
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg border border-white/15 bg-white/6 px-2.5 py-1.5 text-[12px] font-bold text-white/80">
                         Tham gia: {participatedFixedCount}/{UNICORN_ACTIVITIES.length}
-                      </span>
-                      <span className="rounded-lg border border-[#D9F99D]/35 bg-[#D9F99D]/10 px-2.5 py-1.5 text-[12px] font-extrabold text-[#D9F99D]">
-                        Điểm dự kiến: {calcPreview.formattedScore}
                       </span>
                       <button
                         type="button"
@@ -2816,7 +2607,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onSubmit={(e) => handleAddCustomActivity(e)}
                       className="space-y-2.5 rounded-xl border border-[#D9F99D]/40 bg-[#D9F99D]/8 p-3.5"
                     >
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_130px_auto]">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
                         <input
                           type="text"
                           value={customActivityTitle}
@@ -2825,21 +2616,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           autoFocus
                           className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
                         />
-                        <div className="relative flex items-center">
-                          <input
-                            type="number"
-                            min={0}
-                            max={1000000}
-                            value={customActivityPoints}
-                            onChange={(e) =>
-                              setCustomActivityPoints(clampActivityPoints(e.target.value))
-                            }
-                            className="h-9 w-full rounded-lg border border-white/15 bg-black/50 pr-7 pl-2.5 text-[12.5px] font-extrabold text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
-                          />
-                          <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
-                            đ
-                          </span>
-                        </div>
                         <button
                           type="submit"
                           className="h-9 rounded-lg bg-[#D9F99D] px-3.5 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] cursor-pointer"
@@ -2872,9 +2648,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {draftActivities.map((entry, idx) => {
                       const def = fixedDefById.get(entry.id);
                       const isCustom = isCustomActivityId(entry.id);
-                      const pts = getActivityPoints(entry);
-                      const rawPointValue =
-                        pointInputDrafts[entry.id] ?? String(entry.points ?? def?.defaultPoints ?? 5000);
                       const isUploadingThis = uploadingActivityId === entry.id;
 
                       return (
@@ -2939,9 +2712,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 }`}
                               >
                                 <span>{entry.participated ? 'Đã tham gia' : 'Chưa tham gia'}</span>
-                                {entry.participated && (
-                                  <span className="tabular-nums">+{formatScoreNumber(pts)}đ</span>
-                                )}
                               </button>
 
                               {isCustom && (
@@ -2958,116 +2728,58 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
 
                           {entry.participated && (
-                            <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3">
-                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px]">
-                                <input
-                                  type="text"
-                                  value={entry.role}
-                                  onChange={(e) =>
-                                    updateActivityEntry(entry.id, { role: e.target.value })
-                                  }
-                                  placeholder={`Vai trò (${def?.rolePlaceholder || 'Thành viên tham gia...'})`}
-                                  className="h-9 rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/35 focus:border-[#D9F99D] focus:outline-none"
-                                />
+                            <div className="mt-3 flex flex-col gap-2.5 border-t border-white/10 pt-3 sm:flex-row sm:items-center">
+                              <input
+                                type="text"
+                                value={entry.role}
+                                onChange={(e) =>
+                                  updateActivityEntry(entry.id, { role: e.target.value })
+                                }
+                                placeholder={`Vai trò (${def?.rolePlaceholder || 'Thành viên tham gia...'})`}
+                                className="h-9 flex-1 rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/35 focus:border-[#D9F99D] focus:outline-none"
+                              />
 
-                                <div className="relative flex items-center">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={1000000}
-                                    value={rawPointValue}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setPointInputDrafts((prev) => ({
-                                        ...prev,
-                                        [entry.id]: val,
-                                      }));
-                                      updateActivityEntry(entry.id, {
-                                        points: clampActivityPoints(val),
-                                      });
-                                    }}
-                                    onBlur={() =>
-                                      setPointInputDrafts((prev) => {
-                                        const next = { ...prev };
-                                        delete next[entry.id];
-                                        return next;
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-7 pl-2.5 text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
-                                  />
-                                  <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
-                                    đ
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {ACTIVITY_POINT_PRESETS.map((preset) => (
+                              <div className="flex items-center gap-2 shrink-0">
+                                {entry.imageUrl && (
+                                  <>
+                                    <img
+                                      src={entry.imageUrl}
+                                      alt=""
+                                      className="h-7 w-7 rounded object-cover ring-1 ring-white/25"
+                                    />
                                     <button
-                                      key={preset}
                                       type="button"
-                                      onClick={() => {
-                                        setPointInputDrafts((prev) => {
-                                          const next = { ...prev };
-                                          delete next[entry.id];
-                                          return next;
-                                        });
-                                        updateActivityEntry(entry.id, { points: preset });
-                                      }}
-                                      className={`h-7 rounded-md px-2 text-[11px] font-extrabold tabular-nums cursor-pointer ${
-                                        pts === preset
-                                          ? 'bg-[#D9F99D] text-[#141414]'
-                                          : 'border border-white/12 bg-white/6 text-white/75 hover:bg-white/14'
-                                      }`}
+                                      onClick={() => handleRemoveActivityImage(entry.id)}
+                                      className="text-[11px] font-bold text-[#F87171] hover:underline cursor-pointer"
                                     >
-                                      +{formatScoreNumber(preset)}đ
+                                      Gỡ ảnh
                                     </button>
-                                  ))}
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  {entry.imageUrl && (
-                                    <>
-                                      <img
-                                        src={entry.imageUrl}
-                                        alt=""
-                                        className="h-7 w-7 rounded object-cover ring-1 ring-white/25"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRemoveActivityImage(entry.id)}
-                                        className="text-[11px] font-bold text-[#F87171] hover:underline cursor-pointer"
-                                      >
-                                        Gỡ ảnh
-                                      </button>
-                                    </>
-                                  )}
-                                  <input
-                                    ref={(el) => {
-                                      activityFileInputRefs.current[entry.id] = el;
-                                    }}
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => void handleUploadActivityImage(entry.id, e)}
-                                    className="hidden"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={isUploadingThis || cloudBusy}
-                                    onClick={() => activityFileInputRefs.current[entry.id]?.click()}
-                                    className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/8 px-2.5 text-[11px] font-bold text-white/85 hover:bg-white/16 disabled:opacity-50 cursor-pointer"
-                                  >
-                                    <ImagePlus className="h-3 w-3 text-[#D9F99D]" />
-                                    <span>
-                                      {isUploadingThis
-                                        ? 'Đang nén...'
-                                        : entry.imageUrl
-                                          ? 'Đổi ảnh Slide 4'
-                                          : 'Gắn ảnh Slide 4'}
-                                    </span>
-                                  </button>
-                                </div>
+                                  </>
+                                )}
+                                <input
+                                  ref={(el) => {
+                                    activityFileInputRefs.current[entry.id] = el;
+                                  }}
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => void handleUploadActivityImage(entry.id, e)}
+                                  className="hidden"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isUploadingThis || cloudBusy}
+                                  onClick={() => activityFileInputRefs.current[entry.id]?.click()}
+                                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-3 text-[11.5px] font-bold text-white/85 hover:bg-white/16 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <ImagePlus className="h-3.5 w-3.5 text-[#D9F99D]" />
+                                  <span>
+                                    {isUploadingThis
+                                      ? 'Đang nén...'
+                                      : entry.imageUrl
+                                        ? 'Đổi ảnh Slide 4'
+                                        : 'Gắn ảnh Slide 4'}
+                                  </span>
+                                </button>
                               </div>
                             </div>
                           )}
@@ -3087,19 +2799,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {allSlide4Projects.map((p) => (
-                        <span
-                          key={p.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/40 px-2.5 py-1 text-[11.5px] font-semibold text-white/85"
-                        >
+                      {allSlide4Projects.map((p) => {
+                        const cleanImpact = stripScoreImpact(p.impact);
+                        return (
                           <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: p.palette[0] }}
-                          />
-                          <span>{p.name}</span>
-                          <span className="text-[#D9F99D] font-bold">{p.impact}</span>
-                        </span>
-                      ))}
+                            key={p.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/40 px-2.5 py-1 text-[11.5px] font-semibold text-white/85"
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: p.palette[0] }}
+                            />
+                            <span>{p.name}</span>
+                            {cleanImpact && (
+                              <span className="text-[#D9F99D] font-bold">{cleanImpact}</span>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -3127,11 +2844,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 state: getEffectiveMemberEventState(m, selectedEvent),
               }))
               .filter((item) => item.state.participated)
-              .sort((a, b) => compareMembersByRankThenName(a.member, b.member));
+              .sort((a, b) => compareMembersClean(a.member, b.member));
 
             const nonParticipants = members
               .filter((m) => !getEffectiveMemberEventState(m, selectedEvent).participated)
-              .sort(compareMembersByRankThenName);
+              .sort(compareMembersClean);
 
             const pQuery = normalizeVietnameseText(eventParticipantSearch);
             const filteredParticipants = pQuery
@@ -3177,7 +2894,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px_auto]">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto]">
                       <input
                         type="text"
                         value={newEventTitle}
@@ -3186,20 +2903,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         autoFocus
                         className="h-10 rounded-lg border border-white/15 bg-black/50 px-3 text-[13px] font-semibold text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
                       />
-                      <div className="relative flex items-center">
-                        <input
-                          type="number"
-                          min={0}
-                          max={1000000}
-                          value={newEventPoints}
-                          onChange={(e) => setNewEventPoints(clampActivityPoints(e.target.value))}
-                          aria-label="Điểm mặc định sự kiện mới"
-                          className="h-10 w-full rounded-lg border border-white/15 bg-black/50 pr-7 pl-3 text-[13px] font-extrabold text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
-                        />
-                        <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
-                          đ
-                        </span>
-                      </div>
                       <button
                         type="submit"
                         className="h-10 rounded-lg bg-[#67E8F9] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
@@ -3316,66 +3019,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold text-white/65">
-                        Vai trò mặc định cho người mới thêm
-                      </label>
-                      <input
-                        type="text"
-                        value={eventDefaultRoleDraft}
-                        onChange={(e) => setEventDefaultRoleDraft(e.target.value)}
-                        placeholder={`VD: ${selectedEvent.rolePlaceholder}`}
-                        className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-[11px] font-bold text-white/65">
-                        Điểm sự kiện mặc định
-                      </label>
-                      <div className="relative flex items-center">
-                        <input
-                          type="number"
-                          min={0}
-                          max={1000000}
-                          step={1}
-                          value={eventDefaultPointsDraft}
-                          onChange={(e) =>
-                            setEventDefaultPointsDraft(clampActivityPoints(e.target.value))
-                          }
-                          className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-8 pl-3 text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
-                        />
-                        <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
-                          đ
-                        </span>
-                      </div>
-                    </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-white/65">
+                      Vai trò mặc định cho người mới thêm
+                    </label>
+                    <input
+                      type="text"
+                      value={eventDefaultRoleDraft}
+                      onChange={(e) => setEventDefaultRoleDraft(e.target.value)}
+                      placeholder={`VD: ${selectedEvent.rolePlaceholder}`}
+                      className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {ACTIVITY_POINT_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setEventDefaultPointsDraft(preset)}
-                          className={`h-7 rounded-md px-2.5 text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
-                            eventDefaultPointsDraft === preset
-                              ? 'bg-[#D9F99D] text-[#141414]'
-                              : 'border border-white/12 bg-white/6 text-white/75 hover:bg-white/14'
-                          }`}
-                        >
-                          +{formatScoreNumber(preset)}đ
-                        </button>
-                      ))}
+                    <div>
                       {participantsWithState.length > 0 && (
                         <button
                           type="button"
-                          onClick={handleApplyDefaultPointsToAllParticipants}
-                          className="h-7 rounded-md border border-[#67E8F9]/35 bg-[#67E8F9]/10 px-2.5 text-[11px] font-bold text-[#67E8F9] hover:bg-[#67E8F9]/20 cursor-pointer"
+                          onClick={handleApplyDefaultRoleToParticipants}
+                          className="h-8 rounded-md border border-[#67E8F9]/35 bg-[#67E8F9]/10 px-3 text-[11.5px] font-bold text-[#67E8F9] hover:bg-[#67E8F9]/20 cursor-pointer"
                         >
-                          Áp dụng {formatScoreNumber(eventDefaultPointsDraft)}đ cho cả danh sách
+                          Điền vai trò mặc định cho người chưa có vai trò
                         </button>
                       )}
                     </div>
@@ -3392,7 +3057,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="button"
                         disabled={uploadingEventImage || cloudBusy}
                         onClick={() => eventImageInputRef.current?.click()}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-2.5 text-[11px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-3 text-[11.5px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
                       >
                         <ImagePlus className="h-3.5 w-3.5 text-[#D9F99D]" />
                         <span>
@@ -3582,8 +3247,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </div>
                                 <div className="truncate text-[10.5px] text-white/55">
                                   {m.mssv ? `${m.mssv} · ` : ''}
-                                  {m.rank > 0 ? `#${m.rank}/${members.length}` : 'Chưa xếp hạng'}
-                                  {' · '}Tổng {m.rankScore}đ
+                                  {m.role}
                                 </div>
                               </div>
                             </label>
@@ -3640,7 +3304,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         return (
                           <div
                             key={m.id}
-                            className={`grid grid-cols-1 gap-2.5 rounded-xl border p-3 sm:grid-cols-[minmax(180px,1.2fr)_1fr_130px_auto] sm:items-center ${
+                            className={`grid grid-cols-1 gap-2.5 rounded-xl border p-3 sm:grid-cols-[minmax(180px,1.2fr)_1fr_auto] sm:items-center ${
                               isModified
                                 ? 'border-[#67E8F9]/45 bg-[#67E8F9]/[0.06]'
                                 : 'border-[#D9F99D]/25 bg-[#D9F99D]/[0.04]'
@@ -3667,11 +3331,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </div>
                                 <div className="truncate text-[11px] text-white/55">
                                   {m.mssv ? `${m.mssv} · ` : ''}
-                                  {m.rank > 0 ? `#${m.rank}/${members.length}` : 'Chưa xếp hạng'}
-                                  {' · '}
-                                  <span className="text-[#D9F99D]/85 font-semibold">
-                                    Tổng {m.rankScore}đ
-                                  </span>
+                                  {m.role}
                                 </div>
                               </div>
                             </div>
@@ -3686,25 +3346,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               aria-label={`Vai trò của ${m.name} trong ${selectedEvent.title}`}
                               className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-2.5 text-[12.5px] font-medium text-white placeholder:text-white/35 focus:border-[#D9F99D] focus:outline-none"
                             />
-
-                            <div className="relative flex items-center">
-                              <input
-                                type="number"
-                                min={0}
-                                max={1000000}
-                                value={state.points}
-                                onChange={(e) =>
-                                  updateMemberEventDraft(m, {
-                                    points: clampActivityPoints(e.target.value),
-                                  })
-                                }
-                                aria-label={`Điểm của ${m.name} trong ${selectedEvent.title}`}
-                                className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-7 pl-2.5 text-[12.5px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
-                              />
-                              <span className="pointer-events-none absolute right-2 text-[11px] font-bold text-white/45">
-                                đ
-                              </span>
-                            </div>
 
                             <div className="flex items-center justify-end gap-1.5">
                               <button

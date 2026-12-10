@@ -331,7 +331,7 @@ export default function App() {
             ? {}
             : {
                 message:
-                  'Đã đồng bộ điểm, Thẻ 3D & Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để đồng bộ cả nhật ký 8 hoạt động).',
+                  'Đã đồng bộ hồ sơ, Thẻ 3D & Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để đồng bộ cả nhật ký hoạt động).',
               }),
         };
       } catch (err) {
@@ -380,7 +380,7 @@ export default function App() {
             ? {}
             : {
                 message:
-                  'Đã tính điểm & đồng bộ hạng/Thẻ 3D/Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký 8 hoạt động).',
+                  'Đã đồng bộ hồ sơ, Thẻ 3D & Slide 4 lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký hoạt động).',
               }),
         };
       } catch (err) {
@@ -484,7 +484,7 @@ export default function App() {
           ? {}
           : {
               message:
-                'Đã đồng bộ điểm & Slide lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký 8 hoạt động).',
+                'Đã đồng bộ hồ sơ & Slide lên Firestore (cần cập nhật firestore.rules trên Firebase Console để lưu kèm nhật ký hoạt động).',
             }),
       };
     } catch (err) {
@@ -746,7 +746,6 @@ export default function App() {
         {route === 'story' && activeMember && !showIntroSting && (
           <StoryStage
             member={activeMember}
-            allMembers={members}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeProjectTrack}

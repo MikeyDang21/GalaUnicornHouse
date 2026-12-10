@@ -37,7 +37,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     title: 'Cóc Nhập Ngũ 2026',
     slideTitle: 'Cóc Nhập Ngũ 2026',
     badge: 'Sự kiện trọng điểm',
-    description: 'Nhập vai trò thực tế & điểm sự kiện (gợi ý: Nòng cốt 12.000đ · Tham gia 8.500đ)',
+    description: 'Sự kiện trọng điểm gắn kết các thế hệ Nhà Unicorn',
     rolePlaceholder: 'Ban tổ chức, Hậu cần, Media, Chiến sĩ...',
     defaultRole: 'Chiến sĩ Cóc Nhập Ngũ',
     defaultPoints: 12_000,
@@ -48,7 +48,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     title: 'Nhảy kỷ niệm 10 năm Brothers & Sisters',
     slideTitle: 'Nhảy 10 năm Brothers & Sisters',
     badge: 'Sự kiện lớn',
-    description: 'Tập luyện & trình diễn công phu (gợi ý: 10.000đ – 12.000đ)',
+    description: 'Tập luyện & trình diễn kỷ niệm 10 năm Brothers & Sisters',
     rolePlaceholder: 'Dancer chính, Biên đạo, Hậu cần tập luyện, Media...',
     defaultRole: 'Thành viên trình diễn',
     defaultPoints: 10_000,
@@ -58,7 +58,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'su-kien-fu20',
     title: 'Sự kiện FU20 (Kỷ niệm 20 năm FPTU)',
     slideTitle: 'Sự kiện FU20 (20 năm FPTU)',
-    description: 'Tham gia nhảy & đồng hành FU20 (gợi ý: 8.500đ)',
+    description: 'Tham gia nhảy & đồng hành sự kiện kỷ niệm 20 năm FPTU',
     rolePlaceholder: 'Trình diễn, Hỗ trợ sự kiện, Truyền thông, Tham dự nhiệt tình...',
     defaultRole: 'Đồng hành cùng FU20',
     defaultPoints: 8_500,
@@ -68,7 +68,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'truc-orientation',
     title: 'Trực Orientation (Tuần lễ định hướng FPTU)',
     slideTitle: 'Trực Orientation FPTU',
-    description: 'Trực sảnh & hỗ trợ tân sinh viên (VD: Trực sảnh 4 ngày → 10.000đ)',
+    description: 'Trực sảnh & hỗ trợ tân sinh viên tuần lễ định hướng FPTU',
     rolePlaceholder: 'Đội trưởng trực sảnh, Trực sảnh 4 ngày, Hỗ trợ tân sinh viên...',
     defaultRole: 'Hỗ trợ Tân sinh viên',
     defaultPoints: 8_000,
@@ -78,7 +78,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'trung-thu-cho-em',
     title: 'Trung Thu Cho Em (Bán bánh tráng gây quỹ & Thăm cô nhi viện)',
     slideTitle: 'Trung Thu Cho Em',
-    description: 'Gây quỹ & trao quà cô nhi viện (gợi ý: 7.500đ)',
+    description: 'Bán bánh tráng gây quỹ & trao quà cô nhi viện',
     rolePlaceholder: 'Bán bánh tráng NVH Sinh viên, Điều phối quà cô nhi viện...',
     defaultRole: 'Tình nguyện viên gây quỹ',
     defaultPoints: 7_500,
@@ -88,7 +88,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'on-thi-tieng-anh',
     title: 'Ôn thi Tiếng Anh đầu vào',
     slideTitle: 'Ôn thi Tiếng Anh đầu vào',
-    description: 'Hỗ trợ khóa ôn thi cho thành viên (gợi ý: 6.500đ)',
+    description: 'Hỗ trợ khóa ôn thi Tiếng Anh đầu vào cho thành viên',
     rolePlaceholder: 'Mentor đứng lớp, Soạn tài liệu, Hỗ trợ kỹ thuật...',
     defaultRole: 'Đồng hành Ôn thi Tiếng Anh',
     defaultPoints: 6_500,
@@ -98,7 +98,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'da-banh-unicorn',
     title: 'Hội Thao Brothers & Sisters 2026',
     slideTitle: 'Hội Thao Brothers & Sisters 2026',
-    description: 'Thi đấu & cổ vũ Hội Thao truyền thống (gợi ý: 6.000đ)',
+    description: 'Thi đấu & cổ vũ Hội Thao truyền thống Brothers & Sisters',
     rolePlaceholder: 'Vận động viên, Cầu thủ, Hậu cần, Cổ động viên cháy hết mình...',
     defaultRole: 'Thành viên Hội Thao Brothers & Sisters',
     defaultPoints: 6_000,
@@ -108,7 +108,7 @@ export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
     id: 'the-thao-khac',
     title: 'F-Camp',
     slideTitle: 'F-Camp',
-    description: 'Trại tân sinh viên & gắn kết đại gia đình (gợi ý: 5.000đ)',
+    description: 'Trại tân sinh viên & gắn kết đại gia đình Nhà Unicorn',
     rolePlaceholder: 'Mentor nhà, Ban tổ chức, Hậu cần, Media, Thành viên tham gia...',
     defaultRole: 'Thành viên F-Camp',
     defaultPoints: 5_000,
@@ -157,6 +157,19 @@ export const UNICORN_TRAIT_LABELS = [
 export function formatScoreNumber(score: number): string {
   const safe = Math.max(0, Math.round(score));
   return String(safe).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function stripScoreImpact(impact?: string): string {
+  if (!impact) return '';
+  return impact
+    .replace(
+      /(?:\(\s*(?:\+?\s*\d[\d.,]*\s*đ|\+\s*\d[\d.,]*\s*điểm)\s*\)|(?:^|[\s·])\s*(?:\+?\s*\d[\d.,]*\s*đ|\+\s*\d[\d.,]*\s*điểm)(?=$|[\s·,;)|/!?]))/gi,
+      ' '
+    )
+    .replace(/^\s*·\s*|\s*·\s*$/g, '')
+    .replace(/(\s*·\s*){2,}/g, ' · ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 export function parseScoreNumber(formatted: string | number | undefined): number {
@@ -515,20 +528,19 @@ export function calculateFromActivities(
 
   const syncedProjects: ProjectItem[] = participatedItems
     .slice(0, 5)
-    .map(({ entry, def, points }) => {
+    .map(({ entry, def }) => {
       const slideTitle =
         def?.slideTitle ??
         (entry.title?.trim() || 'Hoạt động Nhà Unicorn 2026');
       const displayRole =
         entry.role.trim() || def?.defaultRole || 'Thành viên tham gia';
       const palette = def?.palette ?? getCustomActivityPalette(entry.id);
-      const impact = `+${formatScoreNumber(points)}đ`;
 
       return {
         id: `act-${entry.id}`,
         name: slideTitle,
         role: displayRole,
-        impact,
+        impact: '',
         palette,
         ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
       };
@@ -598,14 +610,13 @@ export function getAllParticipatedProjects(member: MemberProfile): ProjectItem[]
       .map((p) => [p.id, p.imageUrl!])
   );
 
-  return participatedItems.map(({ entry, def, points }) => {
+  return participatedItems.map(({ entry, def }) => {
     const slideTitle =
       def?.slideTitle ??
       (entry.title?.trim() || 'Hoạt động Nhà Unicorn 2026');
     const displayRole =
       entry.role.trim() || def?.defaultRole || 'Thành viên tham gia';
     const palette = def?.palette ?? getCustomActivityPalette(entry.id);
-    const impact = `+${formatScoreNumber(points)}đ`;
     const projId = `act-${entry.id}`;
     const resolvedImage = entry.imageUrl || projectImageById.get(projId);
 
@@ -613,7 +624,7 @@ export function getAllParticipatedProjects(member: MemberProfile): ProjectItem[]
       id: projId,
       name: slideTitle,
       role: displayRole,
-      impact,
+      impact: '',
       palette,
       ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
     };
