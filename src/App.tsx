@@ -105,6 +105,7 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [activeProjectTrack, setActiveProjectTrack] = useState<WrappedMusicTrack | null>(null);
+  const [activeAlumniTrack, setActiveAlumniTrack] = useState<WrappedMusicTrack | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showIntroSting, setShowIntroSting] = useState(false);
   const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
@@ -143,6 +144,8 @@ export default function App() {
     if (route === 'home' && activeAlumniId) {
       const foundAlumni = alumni.find((a) => a.id === activeAlumniId);
       if (foundAlumni) {
+        setActiveProjectTrack(null);
+        setActiveAlumniTrack(null);
         setThermalVariant('intro');
         setRoute('alumni-story');
         return;
@@ -162,23 +165,28 @@ export default function App() {
       if (isAdminLocation()) {
         musicRef.current?.stop();
         setActiveProjectTrack(null);
+        setActiveAlumniTrack(null);
         setRoute('admin');
       } else {
         const params = new URLSearchParams(window.location.search);
         const qAlumni = params.get('alumni');
         const qMember = params.get('member');
         if (qAlumni && alumni.some((a) => a.id === qAlumni)) {
+          setActiveProjectTrack(null);
+          setActiveAlumniTrack(null);
           setActiveAlumniId(qAlumni);
           setActiveMemberId('');
           setThermalVariant('intro');
           setRoute('alumni-story');
         } else if (qMember && members.some((m) => m.id === qMember)) {
+          setActiveAlumniTrack(null);
           setActiveMemberId(qMember);
           setActiveAlumniId('');
           setRoute('story');
         } else {
           musicRef.current?.stop();
           setActiveProjectTrack(null);
+          setActiveAlumniTrack(null);
           setActiveMemberId('');
           setActiveAlumniId('');
           setRoute('home');
@@ -202,6 +210,7 @@ export default function App() {
 
   const handleSelectMember = useCallback((m: MemberProfile) => {
     setActiveProjectTrack(null);
+    setActiveAlumniTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveAlumniId('');
@@ -217,6 +226,7 @@ export default function App() {
 
   const handleSelectAlumni = useCallback((a: AlumniProfile) => {
     setActiveProjectTrack(null);
+    setActiveAlumniTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveMemberId('');
@@ -230,6 +240,7 @@ export default function App() {
   const handleExitStory = useCallback(() => {
     musicRef.current?.stop();
     setActiveProjectTrack(null);
+    setActiveAlumniTrack(null);
     setIsMusicPlaying(false);
     setIsShareModalOpen(false);
     setShowIntroSting(false);
@@ -247,6 +258,7 @@ export default function App() {
     const demoMember = members[0];
     if (!demoMember) return;
     setActiveProjectTrack(null);
+    setActiveAlumniTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
     setActiveMemberId(demoMember.id);
@@ -297,6 +309,23 @@ export default function App() {
     setSoundEnabled(true);
     musicRef.current?.playWithFadeIn();
   }, [activeProjectTrack]);
+
+  const handleSelectAlumniPhotoTrack = useCallback((track: WrappedMusicTrack) => {
+    setActiveProjectTrack(null);
+    setActiveAlumniTrack(track);
+    setSoundEnabled(true);
+    musicRef.current?.loadTrack(track);
+  }, []);
+
+  const handleLeaveAlumniPhotoPack = useCallback(() => {
+    if (!activeAlumniTrack) return;
+    setActiveAlumniTrack(null);
+    if (soundEnabled) {
+      musicRef.current?.playWithFadeIn();
+    } else {
+      musicRef.current?.resetTrackMuted();
+    }
+  }, [activeAlumniTrack, soundEnabled]);
 
   const handleUpsertMember = useCallback(
     async (
@@ -771,6 +800,9 @@ export default function App() {
             alumni={activeAlumni}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
+            activeTrack={activeAlumniTrack}
+            onSelectPhotoTrack={handleSelectAlumniPhotoTrack}
+            onLeavePhotoPack={handleLeaveAlumniPhotoPack}
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onVariantChange={setThermalVariant}

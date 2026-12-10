@@ -4,7 +4,11 @@ import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { MOMENT_GALLERY_PHOTOS } from '../data/moments';
 import { formatMemberNumber, getMemberMinutes } from '../data/members';
 import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
-import { getAllParticipatedProjects, stripScoreImpact } from './unicornScoring';
+import {
+  getAllParticipatedProjects,
+  getVibrantProjectTileColors,
+  stripScoreImpact,
+} from './unicornScoring';
 import {
   applyFilmGrainToCanvas,
   canvasToBlob,
@@ -1022,7 +1026,7 @@ async function renderSlide4Projects(
   for (let idx = 0; idx < projects.length; idx++) {
     const proj = projects[idx];
     const rowMidY = startY + rowH / 2;
-    const [c1, c2] = proj.palette;
+    const [c1, c2, c3] = getVibrantProjectTileColors(proj.id, idx);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -1054,19 +1058,39 @@ async function renderSlide4Projects(
     if (!drewImage) {
       const tg = ctx.createLinearGradient(tx, ty, tx + thumbSize, ty + thumbSize);
       tg.addColorStop(0, c1);
-      tg.addColorStop(1, c2);
+      tg.addColorStop(0.52, c2);
+      tg.addColorStop(1, c3);
       ctx.fillStyle = tg;
       ctx.fillRect(tx, ty, thumbSize, thumbSize);
 
+      // Luminous prism highlight orb (no text)
+      ctx.save();
+      ctx.globalAlpha = 0.28;
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `800 ${ultraCompact ? 22 : compactMode ? 28 : 36}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        proj.name.trim().slice(0, 2).toUpperCase(),
-        tx + thumbSize / 2,
-        ty + thumbSize / 2
-      );
+      ctx.beginPath();
+      ctx.arc(tx + thumbSize * 0.8, ty + thumbSize * 0.2, thumbSize * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle 4-point sparkle
+      const sx = tx + thumbSize * 0.34;
+      const sy = ty + thumbSize * 0.34;
+      const sr = thumbSize * 0.14;
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sr);
+      ctx.lineTo(sx + sr * 0.22, sy - sr * 0.22);
+      ctx.lineTo(sx + sr, sy);
+      ctx.lineTo(sx + sr * 0.22, sy + sr * 0.22);
+      ctx.lineTo(sx, sy + sr);
+      ctx.lineTo(sx - sr * 0.22, sy + sr * 0.22);
+      ctx.lineTo(sx - sr, sy);
+      ctx.lineTo(sx - sr * 0.22, sy - sr * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
 
@@ -1462,7 +1486,7 @@ async function renderAlumniPage1Welcome(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni);
+  const fullName = getAlumniDisplayName(alumni, true);
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'intro', W, H);
@@ -1592,7 +1616,7 @@ async function renderAlumniPage2Prompt(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni);
+  const fullName = getAlumniDisplayName(alumni, true);
   ctx.fillStyle = '#141414';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'days', W, H);
@@ -1635,7 +1659,7 @@ async function renderAlumniPage3Memories(
   alumni: AlumniProfile,
   photoIndex = 0
 ) {
-  const fullName = getAlumniDisplayName(alumni);
+  const fullName = getAlumniDisplayName(alumni, true);
   const gallery = alumni.customPhotos || [];
   const hasPhotos = gallery.length > 0;
   const safeIdx = hasPhotos ? Math.max(0, Math.min(gallery.length - 1, photoIndex)) : 0;
@@ -1829,7 +1853,7 @@ async function renderAlumniPage4TimePoster(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni);
+  const fullName = getAlumniDisplayName(alumni, true);
   const formattedMinutes = formatAlumniNumber(alumni.minutesTogether);
 
   ctx.fillStyle = '#141414';

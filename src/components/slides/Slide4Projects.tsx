@@ -3,7 +3,11 @@ import { motion } from 'motion/react';
 import { Play } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { WrappedMusicTrack } from '../../data/projectTracks';
-import { getAllParticipatedProjects, stripScoreImpact } from '../../utils/unicornScoring';
+import {
+  getAllParticipatedProjects,
+  getVibrantProjectTileColors,
+  stripScoreImpact,
+} from '../../utils/unicornScoring';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 
 interface Slide4ProjectsProps {
@@ -89,7 +93,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
           const track = assignedTracks[index];
           const isSelected = Boolean(track && activeTrack?.videoId === track.videoId);
           const isPlayingThis = isSelected && isMusicPlaying;
-          const [c1, c2] = proj.palette;
+          const [c1, c2, c3] = getVibrantProjectTileColors(proj.id, index);
 
           return (
             <motion.button
@@ -156,7 +160,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                     : 'ring-1 ring-[#FBCFE8]/25 group-hover:ring-[#FF85CF]/55'
                 }`}
                 style={{
-                  background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                  background: `linear-gradient(135deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)`,
                 }}
               >
                 {proj.imageUrl ? (
@@ -169,25 +173,22 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                 ) : (
                   <svg
                     viewBox="0 0 44 44"
-                    className="h-full w-full opacity-85"
+                    className="h-full w-full"
                     aria-hidden="true"
                   >
-                    <circle cx="34" cy="10" r="14" fill="#141414" fillOpacity="0.22" />
+                    <circle cx="35" cy="9" r="16" fill="#FFFFFF" fillOpacity="0.28" />
+                    <circle cx="9" cy="36" r="14" fill={c1} fillOpacity="0.42" />
                     <path
-                      d="M0 32 Q16 20 44 30 L44 44 L0 44 Z"
-                      fill="#141414"
-                      fillOpacity="0.32"
+                      d="M-2 30 Q14 16 46 28 L46 46 L-2 46 Z"
+                      fill={c3}
+                      fillOpacity="0.35"
                     />
-                    <text
-                      x="10"
-                      y="28"
+                    <path
+                      d="M15 9 L16.3 13.7 L21 15 L16.3 16.3 L15 21 L13.7 16.3 L9 15 L13.7 13.7 Z"
                       fill="#FFFFFF"
-                      fontFamily="'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif"
-                      fontWeight="800"
-                      fontSize="15"
-                    >
-                      {proj.name.trim().slice(0, 2).toUpperCase()}
-                    </text>
+                      fillOpacity="0.9"
+                    />
+                    <circle cx="30" cy="29" r="2.2" fill="#FFFFFF" fillOpacity="0.72" />
                   </svg>
                 )}
               </div>

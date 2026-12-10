@@ -10,6 +10,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { AlumniProfile } from '../types';
+import { pickRandomTracksForProjects, WrappedMusicTrack } from '../data/projectTracks';
 import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
@@ -31,6 +32,9 @@ interface AlumniStoryStageProps {
   alumni: AlumniProfile;
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
+  activeTrack?: WrappedMusicTrack | null;
+  onSelectPhotoTrack?: (track: WrappedMusicTrack) => void;
+  onLeavePhotoPack?: () => void;
   onToggleSound: () => void;
   onExit: () => void;
   onVariantChange: (variant: ThermalVariant) => void;
@@ -73,6 +77,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   alumni,
   soundEnabled,
   isMusicPlaying,
+  activeTrack = null,
+  onSelectPhotoTrack,
+  onLeavePhotoPack,
   onToggleSound,
   onExit,
   onVariantChange,
@@ -80,7 +87,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   onShareOpenChange,
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
-  const fullName = useMemo(() => getAlumniDisplayName(alumni), [alumni]);
+  const fullName = useMemo(() => getAlumniDisplayName(alumni, true), [alumni]);
   const formattedMinutes = useMemo(
     () => formatAlumniNumber(alumni.minutesTogether),
     [alumni.minutesTogether]
@@ -90,6 +97,12 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     return (alumni.customPhotos || []).map((src, idx) => ({ order: idx + 1, src }));
   }, [alumni.customPhotos]);
 
+  const photoTracks = useMemo(
+    () => pickRandomTracksForProjects(galleryPhotos.length),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alumni.id, galleryPhotos.length]
+  );
+
   const [{ index: pageIndex, dir }, setPageState] = useState({ index: 0, dir: 1 });
   const [packPhase, setPackPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -97,6 +110,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const [tearProgress, setTearProgress] = useState(0);
   const [glare, setGlare] = useState({ nx: 0.08, ny: 0.14, rx: 0, ry: 0 });
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+
+  const isPhotoPackRevealed =
+    pageIndex === 2 && packPhase === 'revealed' && galleryPhotos.length > 0;
+  const visibleActiveTrack = isPhotoPackRevealed
+    ? photoTracks[photoIdx] ?? photoTracks[0] ?? null
+    : null;
+  const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
   const [minutesCount, setMinutesCount] = useState(alumni.minutesTogether);
@@ -116,6 +136,35 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const honorCardRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef<number>(0);
   const ripTimerRef = useRef<number | null>(null);
+  const lastPhotoTrackKeyRef = useRef<string | null>(null);
+  const wasPhotoPackRevealedRef = useRef(false);
+
+  // Switch background track for each photo card inside the opened alumni photo pack,
+  // and restore the default Wrapped theme when leaving Page 3 or resetting the pack.
+  useEffect(() => {
+    if (isPhotoPackRevealed && visibleActiveTrack) {
+      wasPhotoPackRevealedRef.current = true;
+      const key = `${alumni.id}:${photoIdx}:${visibleActiveTrack.videoId}`;
+      if (lastPhotoTrackKeyRef.current !== key) {
+        lastPhotoTrackKeyRef.current = key;
+        if (soundEnabled) {
+          onSelectPhotoTrack?.(visibleActiveTrack);
+        }
+      }
+    } else if (wasPhotoPackRevealedRef.current) {
+      wasPhotoPackRevealedRef.current = false;
+      lastPhotoTrackKeyRef.current = null;
+      onLeavePhotoPack?.();
+    }
+  }, [
+    alumni.id,
+    isPhotoPackRevealed,
+    onLeavePhotoPack,
+    onSelectPhotoTrack,
+    photoIdx,
+    soundEnabled,
+    visibleActiveTrack,
+  ]);
 
   const orbitParticles = useMemo(() => {
     const colors = ['#CFFAFE', '#06B6D4', '#8B5CF6', '#FBBF24', '#FFFFFF'];
@@ -594,7 +643,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             })}
           </div>
 
-          <div className="relative flex items-center justify-between pt-0.5">
+          <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
               onClick={onExit}
@@ -604,13 +653,23 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
               <ChevronLeft className="h-5 w-5" />
             </button>
 
-            <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center justify-center">
+            <div className="flex items-center justify-center">
               <UnicornMark className="h-12 w-12 ring-1 ring-white/45 shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
             </div>
 
             <button
               type="button"
-              onClick={onToggleSound}
+              onClick={() => {
+                if (
+                  visibleActiveTrack &&
+                  (!soundEnabled || !isMusicPlaying) &&
+                  activeTrack?.videoId !== visibleActiveTrack.videoId
+                ) {
+                  onSelectPhotoTrack?.(visibleActiveTrack);
+                } else {
+                  onToggleSound();
+                }
+              }}
               aria-label={waveActive ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
             >
@@ -630,6 +689,69 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
               </span>
             </button>
           </div>
+
+          {/* iPhone Dynamic Island Now-Playing Pill under Unicorn Logo (when photo card is revealed) */}
+          <AnimatePresence>
+            {visibleActiveTrack && (
+              <div className="mt-1.5 flex justify-center pointer-events-none">
+                <motion.button
+                  key={visibleActiveTrack.videoId}
+                  type="button"
+                  onClick={() => {
+                    if (
+                      (!soundEnabled || !isMusicPlaying) &&
+                      activeTrack?.videoId !== visibleActiveTrack.videoId
+                    ) {
+                      onSelectPhotoTrack?.(visibleActiveTrack);
+                    } else {
+                      onToggleSound();
+                    }
+                  }}
+                  initial={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  animate={{ opacity: 1, scaleX: 1, scaleY: 1, y: 0 }}
+                  exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                  aria-label={`${waveActive ? 'Tạm dừng' : 'Phát tiếp'}: ${visibleActiveTrack.title} - ${visibleActiveTrack.artist}`}
+                  className="pointer-events-auto flex max-w-[min(86vw,312px)] items-center gap-2.5 rounded-full bg-[#050507]/95 px-3.5 py-1.5 text-left text-white shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.14)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
+                >
+                  <span className="flex h-4 shrink-0 items-center gap-[2.5px]" aria-hidden="true">
+                    {[
+                      { min: 4, max: 13, dur: 0.68, delay: 0 },
+                      { min: 6, max: 15, dur: 0.82, delay: 0.14 },
+                      { min: 4, max: 12, dur: 0.74, delay: 0.26 },
+                      { min: 5, max: 14, dur: 0.88, delay: 0.1 },
+                    ].map((b, i) => (
+                      <motion.span
+                        key={i}
+                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 3 }}
+                        transition={
+                          waveActive
+                            ? { duration: b.dur, repeat: Infinity, delay: b.delay, ease: 'easeInOut' }
+                            : { duration: 0.2 }
+                        }
+                        className={`w-[2.5px] rounded-full ${
+                          waveActive
+                            ? i % 2 === 0
+                              ? 'bg-[#D9F99D]'
+                              : 'bg-[#22D3EE]'
+                            : 'bg-white/40'
+                        }`}
+                      />
+                    ))}
+                  </span>
+
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                      {visibleActiveTrack.title}
+                    </span>
+                    <span className="block truncate text-[10px] font-medium leading-tight text-white/60">
+                      {visibleActiveTrack.artist}
+                    </span>
+                  </span>
+                </motion.button>
+              </div>
+            )}
+          </AnimatePresence>
         </header>
 
         {/* Active Alumni Page Content */}
@@ -648,7 +770,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             {pageIndex === 0 && (
               <div
                 style={{
-                  paddingTop: 'max(74px, calc(env(safe-area-inset-top) + 60px))',
+                  paddingTop: hasDynamicIsland
+                    ? 'max(118px, calc(env(safe-area-inset-top) + 104px))'
+                    : 'max(74px, calc(env(safe-area-inset-top) + 60px))',
                   paddingBottom: 'max(78px, calc(env(safe-area-inset-bottom) + 66px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
@@ -702,7 +826,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             {pageIndex === 1 && (
               <div
                 style={{
-                  paddingTop: 'max(74px, calc(env(safe-area-inset-top) + 60px))',
+                  paddingTop: hasDynamicIsland
+                    ? 'max(118px, calc(env(safe-area-inset-top) + 104px))'
+                    : 'max(74px, calc(env(safe-area-inset-top) + 60px))',
                   paddingBottom: 'max(78px, calc(env(safe-area-inset-bottom) + 66px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
@@ -746,7 +872,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             {pageIndex === 2 && (
               <div
                 style={{
-                  paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 56px))',
+                  paddingTop: hasDynamicIsland
+                    ? 'max(116px, calc(env(safe-area-inset-top) + 102px))'
+                    : 'max(72px, calc(env(safe-area-inset-top) + 56px))',
                   paddingBottom: 'max(76px, calc(env(safe-area-inset-bottom) + 64px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-3 overflow-hidden"
@@ -1002,7 +1130,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                           onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                         }}
-                        className="perspective-1200 relative w-[clamp(296px,45dvh,386px)] max-w-[94%] h-[clamp(376px,55.5dvh,496px)]"
+                        className="perspective-1200 relative w-[clamp(290px,43dvh,372px)] max-w-[94%] h-[clamp(356px,52dvh,472px)]"
                       >
                         <PrismSparklesLayer layer="foreground" variant="card" />
                         <motion.div
@@ -1240,7 +1368,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             {pageIndex === 3 && (
               <div
                 style={{
-                  paddingTop: 'max(74px, calc(env(safe-area-inset-top) + 60px))',
+                  paddingTop: hasDynamicIsland
+                    ? 'max(118px, calc(env(safe-area-inset-top) + 104px))'
+                    : 'max(74px, calc(env(safe-area-inset-top) + 60px))',
                   paddingBottom: 'max(80px, calc(env(safe-area-inset-bottom) + 66px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center overflow-hidden"
@@ -1318,7 +1448,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             {pageIndex === 4 && (
               <div
                 style={{
-                  paddingTop: 'max(70px, calc(env(safe-area-inset-top) + 56px))',
+                  paddingTop: hasDynamicIsland
+                    ? 'max(114px, calc(env(safe-area-inset-top) + 100px))'
+                    : 'max(70px, calc(env(safe-area-inset-top) + 56px))',
                   paddingBottom: 'max(76px, calc(env(safe-area-inset-bottom) + 64px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-3 overflow-hidden"
@@ -1375,7 +1507,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                       onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                     }}
-                    className="perspective-1200 relative w-[clamp(290px,43.5dvh,372px)] max-w-[94%] h-[clamp(368px,53.5dvh,476px)]"
+                    className="perspective-1200 relative w-[clamp(286px,42dvh,364px)] max-w-[94%] h-[clamp(350px,50.5dvh,458px)]"
                   >
                     <PrismSparklesLayer layer="foreground" variant="card" />
                     <motion.div

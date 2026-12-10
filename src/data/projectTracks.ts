@@ -86,3 +86,22 @@ export function pickRandomTracksForProjects(count: number): WrappedMusicTrack[] 
   }
   return result;
 }
+
+/**
+ * Picks one random track from PROJECT_MUSIC_POOL for an alumni story session,
+ * avoiding tracks in `usedVideoIds` until the entire pool has been cycled.
+ */
+export function pickRandomAlumniTrack(usedVideoIds?: Set<string>): WrappedMusicTrack {
+  let pool = PROJECT_MUSIC_POOL;
+  if (usedVideoIds && usedVideoIds.size > 0) {
+    const remaining = PROJECT_MUSIC_POOL.filter((t) => !usedVideoIds.has(t.videoId));
+    if (remaining.length > 0) {
+      pool = remaining;
+    } else {
+      usedVideoIds.clear();
+    }
+  }
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  usedVideoIds?.add(picked.videoId);
+  return picked;
+}

@@ -15,6 +15,7 @@ const TARGET_YT_VOLUME = 85;
 export interface MusicPlayerHandle {
   playWithFadeIn: () => void;
   loadTrack: (track: WrappedMusicTrack) => void;
+  resetTrackMuted: () => void;
   unmuteAndPlay: () => void;
   muteAndPause: () => void;
   stop: () => void;
@@ -193,6 +194,9 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
           gestureStartedRef.current = true;
           currentTrackRef.current = track;
           startPlayback(true, track);
+        },
+        resetTrackMuted: () => {
+          currentTrackRef.current = DEFAULT_THEME_TRACK;
         },
         unmuteAndPlay: () => {
           soundRef.current = true;

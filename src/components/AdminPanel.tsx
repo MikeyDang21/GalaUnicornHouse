@@ -3663,7 +3663,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 >
                   <ImagePlus className="h-6 w-6 text-[#D9F99D]" />
                   <span className="text-[13px] font-bold text-white">
-                    Chưa có ảnh kỷ niệm riêng cho {getAlumniDisplayName(alumniDraft)}
+                    Chưa có ảnh kỷ niệm riêng cho {getAlumniDisplayName(alumniDraft, true)}
                   </span>
                   <span className="text-[12px] text-white/60">
                     Bấm vào đây hoặc kéo thả nhiều ảnh vào khung này để tải lên (tối đa {MAX_ALUMNI_CUSTOM_PHOTOS} ảnh).

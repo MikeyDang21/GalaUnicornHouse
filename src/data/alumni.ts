@@ -133,9 +133,13 @@ function stripRawHonorific(rawName: string): {
   };
 }
 
-export function getAlumniDisplayName(alumni: Pick<AlumniProfile, 'honorific' | 'name'>): string {
+export function getAlumniDisplayName(
+  alumni: Pick<AlumniProfile, 'honorific' | 'name'>,
+  lowercaseHonorific = false
+): string {
   const { cleanName } = stripRawHonorific(alumni.name);
-  const honorific = alumni.honorific === 'Chị' ? 'Chị' : 'Anh';
+  const baseHonorific = alumni.honorific === 'Chị' ? 'Chị' : 'Anh';
+  const honorific = lowercaseHonorific ? baseHonorific.toLowerCase() : baseHonorific;
   return cleanName ? `${honorific} ${cleanName}` : honorific;
 }
 

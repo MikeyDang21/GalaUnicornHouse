@@ -31,6 +31,45 @@ export const CUSTOM_ACTIVITY_PALETTES: readonly [string, string][] = [
   ['#F472B6', '#60A5FA'],
 ];
 
+export const VIBRANT_PROJECT_TILE_GRADIENTS: readonly [string, string, string][] = [
+  ['#FF2E93', '#FF7B00', '#FFE600'],
+  ['#00F5D4', '#00BBF9', '#7B2CBF'],
+  ['#FF007F', '#8338EC', '#3A86FF'],
+  ['#B5FF00', '#00E5A3', '#00B4D8'],
+  ['#FF4D6D', '#FF9E00', '#FFE66D'],
+  ['#C77DFF', '#F72585', '#4CC9F0'],
+  ['#38EF7D', '#00D2FF', '#6A11CB'],
+  ['#FF5400', '#FF006E', '#8338EC'],
+];
+
+export function getVibrantProjectTileColors(
+  projectId: string,
+  index = 0
+): [string, string, string] {
+  const idIndexMap: Record<string, number> = {
+    'act-coc-nhap-ngu': 0,
+    'act-trung-thu-cho-em': 1,
+    'act-on-thi-tieng-anh': 2,
+    'act-da-banh-unicorn': 3,
+    'act-the-thao-khac': 4,
+    'act-nhay-10-nam': 5,
+    'act-su-kien-fu20': 6,
+    'act-truc-orientation': 7,
+  };
+  if (projectId in idIndexMap) {
+    return VIBRANT_PROJECT_TILE_GRADIENTS[
+      (idIndexMap[projectId] + index) % VIBRANT_PROJECT_TILE_GRADIENTS.length
+    ];
+  }
+  let hash = index * 7;
+  for (let i = 0; i < projectId.length; i++) {
+    hash = (hash * 31 + projectId.charCodeAt(i)) >>> 0;
+  }
+  return VIBRANT_PROJECT_TILE_GRADIENTS[
+    hash % VIBRANT_PROJECT_TILE_GRADIENTS.length
+  ];
+}
+
 export const UNICORN_ACTIVITIES: UnicornActivityDefinition[] = [
   {
     id: 'coc-nhap-ngu',
