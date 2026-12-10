@@ -46,18 +46,28 @@ import {
   ACTIVITY_POINT_PRESETS,
   MAX_TOTAL_ACTIVITIES,
   UNICORN_ACTIVITIES,
+  UNICORN_BASE_SCORE,
   applyActivitySyncToMember,
+  calculateFromActivities,
   clampActivityPoints,
   createCustomActivityEntry,
   formatScoreNumber,
+  getActivityPoints,
+  getAllParticipatedProjects,
   getCustomActivityPalette,
   isCustomActivityId,
   normalizeActivities,
   rankAndScoreAllMembers,
 } from '../utils/unicornScoring';
 import {
+  DEFAULT_BACK_TRAITS,
+  DEFAULT_MEMBER_DAYS,
+  DEFAULT_MEMBER_MINUTES,
   MembersSyncStatus,
+  UNRANKED_TOP_PERCENT,
   createBlankMember,
+  formatMemberNumber,
+  getMemberMinutes,
   normalizeVietnameseText,
 } from '../data/members';
 import {
@@ -141,9 +151,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   syncStatus,
   alumni,
   alumniSyncStatus,
-  onUpsertMember: _onUpsertMember,
+  onUpsertMember,
   onBatchUpdateMembers,
-  onDeleteMember: _onDeleteMember,
+  onDeleteMember,
   onResetDefaults,
   onSyncAllToCloud,
   onPreviewMember,
@@ -176,7 +186,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
   const unlocked = pinUnlocked || isAuthorizedGoogleAdmin;
 
-  const [activeTab, setActiveTab] = useState<'events' | 'alumni'>('events');
+  const [activeTab, setActiveTab] = useState<'members' | 'events' | 'alumni'>('members');
+
+  const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
+  const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [hasRemoteUpdate, setHasRemoteUpdate] = useState(false);
+  const [pointInputDrafts, setPointInputDrafts] = useState<Record<string, string>>({});
+  const [uploadingActivityId, setUploadingActivityId] = useState<string | null>(null);
+  const [showCustomActivityForm, setShowCustomActivityForm] = useState(false);
+  const [customActivityTitle, setCustomActivityTitle] = useState('');
+  const [customActivityPoints, setCustomActivityPoints] = useState<number>(5000);
 
   const [selectedEventKey, setSelectedEventKey] = useState<string>('on-thi-tieng-anh');
   const [eventSearch, setEventSearch] = useState('');
@@ -210,8 +231,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const activityFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const alumniPortraitInputRef = useRef<HTMLInputElement | null>(null);
   const alumniMemoryInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const lastCloudMemberJsonRef = useRef<string>(
+    members[0] ? JSON.stringify(members[0]) : ''
+  );
 
   const isAlumniDirtyRef = useRef(isAlumniDirty);
   isAlumniDirtyRef.current = isAlumniDirty;
@@ -230,6 +259,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
     return unsubscribe;
   }, []);
+
+  // Keep Member selection valid & detect remote Firestore updates without overwriting local edits
+  useEffect(() => {
+    if (members.length === 0) return;
+    const match = members.find((m) => m.id === selectedId);
+    if (!match) {
+      const fallback = members[0];
+      setSelectedId(fallback.id);
+      setDraft(JSON.parse(JSON.stringify(fallback)) as MemberProfile);
+      lastCloudMemberJsonRef.current = JSON.stringify(fallback);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      setPointInputDrafts({});
+      return;
+    }
+
+    const matchJson = JSON.stringify(match);
+    if (matchJson === lastCloudMemberJsonRef.current) {
+      if (hasRemoteUpdate) setHasRemoteUpdate(false);
+      return;
+    }
+
+    if (!isDirtyRef.current) {
+      setDraft(JSON.parse(JSON.stringify(match)) as MemberProfile);
+      lastCloudMemberJsonRef.current = matchJson;
+      setHasRemoteUpdate(false);
+      setPointInputDrafts({});
+    } else {
+      setHasRemoteUpdate(true);
+    }
+  }, [members, selectedId, hasRemoteUpdate]);
 
   // Keep Alumni selection valid & detect true remote updates from Firestore without reacting to local keystrokes
   useEffect(() => {
@@ -259,6 +319,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setHasAlumniRemoteUpdate(true);
     }
   }, [alumni, selectedAlumniId, hasAlumniRemoteUpdate]);
+
+  const filteredList = useMemo(() => {
+    const q = normalizeVietnameseText(search);
+    const base = !q
+      ? members
+      : members.filter((m) => {
+          const nameNorm = normalizeVietnameseText(m.name);
+          const mssvNorm = normalizeVietnameseText(m.mssv || '');
+          const roleNorm = normalizeVietnameseText(m.role);
+          const rankStr = m.rank > 0 ? `#${m.rank}` : 'chua xep hang';
+          return (
+            nameNorm.includes(q) ||
+            mssvNorm.includes(q) ||
+            roleNorm.includes(q) ||
+            rankStr.includes(q)
+          );
+        });
+    return [...base].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [members, search]);
 
   const filteredAlumniList = useMemo(() => {
     const q = normalizeVietnameseText(alumniSearch);
@@ -431,6 +510,319 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setStatusTone(tone);
   };
 
+  const applyDraftChange = (nextDraft: MemberProfile) => {
+    setDraft(nextDraft);
+    if (!isDirtyRef.current) setIsDirty(true);
+  };
+
+  const selectMember = (m: MemberProfile) => {
+    setSelectedId(m.id);
+    setDraft(JSON.parse(JSON.stringify(m)) as MemberProfile);
+    lastCloudMemberJsonRef.current = JSON.stringify(m);
+    setIsDirty(false);
+    setHasRemoteUpdate(false);
+    setPointInputDrafts({});
+    setShowCustomActivityForm(false);
+    setStatusMsg('');
+  };
+
+  const handleReloadFromCloud = () => {
+    const latest = members.find((m) => m.id === selectedId);
+    if (!latest) return;
+    setDraft(JSON.parse(JSON.stringify(latest)) as MemberProfile);
+    lastCloudMemberJsonRef.current = JSON.stringify(latest);
+    setIsDirty(false);
+    setHasRemoteUpdate(false);
+    setPointInputDrafts({});
+    setFeedback('Đã tải dữ liệu thành viên mới nhất từ Firestore.');
+  };
+
+  const handleAddMember = async () => {
+    if (members.length >= MAX_MEMBERS) {
+      setFeedback(`Đã đạt giới hạn tối đa ${MAX_MEMBERS} thành viên.`, 'warn');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      const blank = createBlankMember(members.length);
+      const next = [...members, blank];
+      const res = await onUpsertMember(blank, next);
+      selectMember(blank);
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message || 'Đã thêm thành viên mới và đồng bộ lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message || 'Đã thêm thành viên mới (lưu cục bộ).',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleSaveDraft = async (): Promise<boolean> => {
+    if (!draft) return false;
+    setCloudBusy(true);
+    try {
+      const next = members.map((m) => (m.id === draft.id ? draft : m));
+      const res = await onUpsertMember(draft, next);
+      if (res.cloudSaved) {
+        lastCloudMemberJsonRef.current = JSON.stringify(draft);
+        setIsDirty(false);
+        setHasRemoteUpdate(false);
+        setFeedback(
+          res.message ||
+            'Đã lưu đúng hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
+        return true;
+      }
+      if (res.localSaved) {
+        lastCloudMemberJsonRef.current = JSON.stringify(draft);
+        setIsDirty(false);
+      }
+      setFeedback(
+        res.message ||
+          (res.localSaved
+            ? 'Đã lưu thông tin thành viên.'
+            : 'Lỗi lưu trữ: dung lượng đã đạt giới hạn.'),
+        res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
+      );
+      return res.localSaved;
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleApplyDefaultMinutesAll = async () => {
+    setCloudBusy(true);
+    try {
+      const nextList = members.map((m) => ({
+        ...m,
+        daysTogether: DEFAULT_MEMBER_DAYS,
+        minutesTogether: DEFAULT_MEMBER_MINUTES,
+      }));
+      const res = await onBatchUpdateMembers(nextList);
+      if (draft) {
+        const updatedDraft = nextList.find((m) => m.id === draft.id);
+        if (updatedDraft) {
+          setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
+          lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
+          setIsDirty(false);
+        }
+      }
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message ||
+            `Đã đặt toàn bộ ${nextList.length} thành viên về ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút và đồng bộ Firestore.`,
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message ||
+            `Đã cập nhật ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút cho ${nextList.length} thành viên.`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleDeleteMember = async () => {
+    if (!draft) return;
+    if (members.length <= 1) {
+      setFeedback('Cần giữ lại ít nhất 1 thành viên.', 'warn');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      const targetId = draft.id;
+      const next = members.filter((m) => m.id !== targetId);
+      const res = await onDeleteMember(targetId, next);
+      selectMember(next[0]);
+      if (res.cloudSaved) {
+        setFeedback('Đã xóa thành viên khỏi Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã xóa thành viên.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleUploadPortrait = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !draft) return;
+    setUploadingImg(true);
+    setStatusMsg('');
+    try {
+      const compressed = await compressPortraitFile(file, 480, 0.82);
+      const updated = { ...draft, portraitUrl: compressed };
+      setDraft(updated);
+      const next = members.map((m) => (m.id === updated.id ? updated : m));
+      const res = await onUpsertMember(updated, next);
+      lastCloudMemberJsonRef.current = JSON.stringify(updated);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      if (res.cloudSaved) {
+        setFeedback('Đã nén ảnh (<500KB) và lưu trực tiếp lên Firestore.');
+      } else if (res.localSaved) {
+        setFeedback(
+          res.message || 'Đã nén vuông 480x480 và cập nhật ảnh chân dung.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback('Ảnh đã nén nhưng vượt giới hạn lưu trữ trình duyệt.', 'warn');
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh này.',
+        'warn'
+      );
+    } finally {
+      setUploadingImg(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const updateActivityEntry = (
+    activityId: string,
+    patch: Partial<UnicornActivityEntry>
+  ) => {
+    if (!draft) return;
+    const base = normalizeActivities(draft.activities);
+    const nextActivities = base.map((entry) =>
+      entry.id === activityId ? { ...entry, ...patch } : entry
+    );
+    const synced = applyActivitySyncToMember({
+      ...draft,
+      activities: nextActivities,
+    });
+    applyDraftChange(synced);
+  };
+
+  const handleAddCustomActivity = (e?: React.FormEvent, presetTitle?: string) => {
+    if (e) e.preventDefault();
+    if (!draft) return;
+    const base = normalizeActivities(draft.activities);
+    if (base.length >= MAX_TOTAL_ACTIVITIES) {
+      setFeedback(`Mỗi thành viên tối đa ${MAX_TOTAL_ACTIVITIES} hoạt động.`, 'warn');
+      return;
+    }
+    const rawTitle = (presetTitle ?? customActivityTitle).trim().slice(0, 160);
+    if (!rawTitle) {
+      setFeedback('Vui lòng nhập tên hoạt động / sự kiện.', 'warn');
+      return;
+    }
+    const created = createCustomActivityEntry(
+      rawTitle,
+      clampActivityPoints(customActivityPoints)
+    );
+    const synced = applyActivitySyncToMember({
+      ...draft,
+      activities: [...base, created],
+    });
+    applyDraftChange(synced);
+    if (!presetTitle) {
+      setCustomActivityTitle('');
+      setCustomActivityPoints(5000);
+      setShowCustomActivityForm(false);
+    }
+    setFeedback(`Đã thêm sự kiện "${rawTitle}" cho ${draft.name}. Nhớ bấm Lưu để đồng bộ.`);
+  };
+
+  const handleRemoveCustomActivity = (activityId: string) => {
+    if (!draft) return;
+    const base = normalizeActivities(draft.activities);
+    const nextActivities = base.filter((entry) => entry.id !== activityId);
+    const synced = applyActivitySyncToMember({
+      ...draft,
+      activities: nextActivities,
+    });
+    applyDraftChange(synced);
+  };
+
+  const handleUploadActivityImage = async (
+    activityId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !draft) return;
+    setUploadingActivityId(activityId);
+    setStatusMsg('');
+    try {
+      const compressed = await compressPortraitFile(file, 200, 0.78);
+      if (compressed.length > 140_000) {
+        setFeedback('Ảnh sự kiện quá lớn, vui lòng chọn ảnh khác nhẹ hơn.', 'warn');
+        return;
+      }
+      const base = normalizeActivities(draft.activities);
+      const nextActivities = base.map((entry) =>
+        entry.id === activityId
+          ? { ...entry, participated: true, imageUrl: compressed }
+          : entry
+      );
+      const synced = applyActivitySyncToMember({
+        ...draft,
+        activities: nextActivities,
+      });
+      setDraft(synced);
+      const next = members.map((m) => (m.id === synced.id ? synced : m));
+      const res = await onUpsertMember(synced, next);
+      lastCloudMemberJsonRef.current = JSON.stringify(synced);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      if (res.cloudSaved) {
+        setFeedback('Đã lưu ảnh kỷ niệm Slide 4 và đồng bộ lên Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã cập nhật ảnh kỷ niệm Slide 4.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh sự kiện.',
+        'warn'
+      );
+    } finally {
+      setUploadingActivityId(null);
+      const inputEl = activityFileInputRefs.current[activityId];
+      if (inputEl) inputEl.value = '';
+    }
+  };
+
+  const handleRemoveActivityImage = (activityId: string) => {
+    if (!draft) return;
+    const base = normalizeActivities(draft.activities);
+    const nextActivities = base.map((entry) => {
+      if (entry.id !== activityId) return entry;
+      const { imageUrl: _removed, ...rest } = entry;
+      return rest;
+    });
+    const synced = applyActivitySyncToMember({
+      ...draft,
+      activities: nextActivities,
+    });
+    applyDraftChange(synced);
+  };
+
+  const handleCopyShareLink = () => {
+    if (!draft) return;
+    const url = `${window.location.origin}/?member=${encodeURIComponent(draft.id)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
   const applyAlumniDraftChange = (nextDraft: AlumniProfile) => {
     setAlumniDraft(nextDraft);
     if (!isAlumniDirtyRef.current) setIsAlumniDirty(true);
@@ -508,11 +900,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAutoScoreAndRank = async () => {
     setCloudBusy(true);
     try {
-      const built = isEventDirty ? buildNextMembersForEventSave() : null;
-      const baseList = built ? built.nextList : members;
+      const built = activeTab === 'events' && isEventDirty ? buildNextMembersForEventSave() : null;
+      let baseList = built ? built.nextList : members;
+      if (activeTab === 'members' && draft && isDirty) {
+        baseList = baseList.map((m) => (m.id === draft.id ? draft : m));
+      }
       const ranked = rankAndScoreAllMembers(baseList);
       const res = await onBatchUpdateMembers(ranked);
       setEventPendingMap({});
+      if (draft) {
+        const updatedDraft = ranked.find((m) => m.id === draft.id);
+        if (updatedDraft) {
+          setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
+          lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
+          setIsDirty(false);
+          setHasRemoteUpdate(false);
+        }
+      }
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
@@ -1279,6 +1683,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
 
       setEventPendingMap({});
+      if (draft && !isDirtyRef.current) {
+        const updatedDraft = rankedList.find((m) => m.id === draft.id);
+        if (updatedDraft) {
+          setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
+          lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
+          setHasRemoteUpdate(false);
+        }
+      }
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
@@ -1426,7 +1838,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activeTab === 'events' && (
+            {(activeTab === 'members' || activeTab === 'events') && (
               <button
                 type="button"
                 onClick={handleAutoScoreAndRank}
@@ -1450,7 +1862,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </span>
             </button>
 
-            {activeTab === 'alumni' ? (
+            {activeTab === 'members' ? (
+              <button
+                type="button"
+                onClick={handleAddMember}
+                disabled={members.length >= MAX_MEMBERS || cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm thành viên</span>
+              </button>
+            ) : activeTab === 'events' ? (
+              <button
+                type="button"
+                onClick={() => setShowNewEventForm((v) => !v)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm sự kiện</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={handleAddAlumni}
@@ -1459,15 +1890,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <Plus className="h-4 w-4" />
                 <span>Thêm cựu thành viên</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowNewEventForm((v) => !v)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Thêm sự kiện</span>
               </button>
             )}
           </div>
@@ -1560,17 +1982,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* Main Split Workspace */}
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[350px_1fr]">
-        {/* Left: Events / Alumni Tab Switcher */}
+        {/* Left: Members / Events / Alumni Tab Switcher */}
         <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-130px)]">
-          {/* Segmented 2-Tab Switcher */}
-          <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] p-1">
+          {/* Segmented 3-Tab Switcher */}
+          <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/12 bg-white/[0.04] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('members');
+                setStatusMsg('');
+              }}
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+                activeTab === 'members'
+                  ? 'bg-[#FCA5A5] text-[#141414] shadow-sm'
+                  : 'text-white/70 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Thành viên ({members.length})
+            </button>
             <button
               type="button"
               onClick={() => {
                 setActiveTab('events');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-2 text-[12.5px] font-extrabold transition-colors cursor-pointer truncate ${
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'events'
                   ? 'bg-[#67E8F9] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
@@ -1584,13 +2020,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setActiveTab('alumni');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-2 text-[12.5px] font-extrabold transition-colors cursor-pointer truncate ${
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'alumni'
                   ? 'bg-[#D9F99D] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
               }`}
             >
-              Cựu thành viên ({alumni.length})
+              Cựu TV ({alumni.length})
             </button>
           </div>
 
@@ -1598,22 +2034,74 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
             <input
               type="text"
-              value={activeTab === 'alumni' ? alumniSearch : eventSearch}
-              onChange={(e) =>
-                activeTab === 'alumni'
-                  ? setAlumniSearch(e.target.value)
-                  : setEventSearch(e.target.value)
+              value={
+                activeTab === 'members'
+                  ? search
+                  : activeTab === 'events'
+                    ? eventSearch
+                    : alumniSearch
               }
+              onChange={(e) => {
+                if (activeTab === 'members') setSearch(e.target.value);
+                else if (activeTab === 'events') setEventSearch(e.target.value);
+                else setAlumniSearch(e.target.value);
+              }}
               placeholder={
-                activeTab === 'alumni'
-                  ? 'Lọc cựu thành viên hoặc danh hiệu...'
-                  : 'Tìm sự kiện (VD: Tiếng Anh, FU20...)'
+                activeTab === 'members'
+                  ? 'Lọc theo tên hoặc #hạng...'
+                  : activeTab === 'events'
+                    ? 'Tìm sự kiện (VD: Tiếng Anh, FU20...)'
+                    : 'Lọc cựu thành viên hoặc danh hiệu...'
               }
-              className="h-10 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[13px] text-white placeholder:text-white/45 focus:border-[#67E8F9] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[13px] text-white placeholder:text-white/45 focus:border-[#FCA5A5] focus:outline-none"
             />
           </div>
 
-          {activeTab === 'events' ? (
+          {activeTab === 'members' ? (
+            <>
+              <div className="mb-2 flex items-center justify-between gap-2 px-0.5 text-[11px] text-white/55">
+                <span>{filteredList.length} thành viên</span>
+                <button
+                  type="button"
+                  disabled={cloudBusy}
+                  onClick={() => void handleApplyDefaultMinutesAll()}
+                  className="font-bold text-[#A5B4FC] hover:text-white disabled:opacity-45 cursor-pointer"
+                >
+                  Đặt tất cả ~ {formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút
+                </button>
+              </div>
+              <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
+                {filteredList.map((m) => {
+                  const active = m.id === selectedId;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => selectMember(m)}
+                      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#FCA5A5]/16 border border-[#FCA5A5]/45'
+                          : 'border border-transparent hover:bg-white/6'
+                      }`}
+                    >
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                        <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13.5px] font-bold text-white">
+                          {m.name}
+                        </div>
+                        <div className="truncate text-[11.5px] text-white/60">
+                          {m.rank > 0 ? `#${m.rank}` : 'Chưa xếp hạng'} · ~{' '}
+                          {formatMemberNumber(getMemberMinutes(m))} phút
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : activeTab === 'events' ? (
             <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
               {filteredEventList.map((ev, idx) => {
                 const active = ev.key === selectedEvent?.key;
@@ -1693,8 +2181,708 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
         </aside>
 
-        {/* Right: Event or Alumni Editor */}
-        {activeTab === 'events' && selectedEvent ? (
+        {/* Right: Member, Event, or Alumni Editor */}
+        {activeTab === 'members' && draft ? (
+          (() => {
+            const draftActivities = normalizeActivities(draft.activities);
+            const fixedDefById = new Map(UNICORN_ACTIVITIES.map((d) => [d.id, d]));
+            const participatedFixedCount = draftActivities.filter(
+              (a) => !isCustomActivityId(a.id) && a.participated
+            ).length;
+            const calcPreview = calculateFromActivities(draftActivities, draft);
+            const allSlide4Projects = getAllParticipatedProjects(draft);
+            const existingNormTitles = new Set(
+              draftActivities
+                .filter((a) => isCustomActivityId(a.id))
+                .map((a) => normalizeVietnameseText(a.title || ''))
+            );
+            const suggestedCustomEvents = eventCatalog.filter(
+              (ev) => ev.isCustom && !existingNormTitles.has(ev.normalizedTitle)
+            );
+            const currentMinutes = getMemberMinutes(draft);
+
+            return (
+              <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
+                {/* Action Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <h2 className="font-display-wrapped text-[22px] font-extrabold text-white">
+                      {draft.name}
+                    </h2>
+                    <p className="text-[12.5px] text-white/65">
+                      ID: {draft.id} ·{' '}
+                      {draft.rank > 0 ? `#${draft.rank}/${members.length}` : 'Chưa xếp hạng'}
+                      {draft.mssv ? ` · ${draft.mssv}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-bold text-white hover:bg-white/10 cursor-pointer"
+                    >
+                      {copiedLink ? <Check className="h-4 w-4 text-[#D9F99D]" /> : <Copy className="h-4 w-4" />}
+                      <span>{copiedLink ? 'Đã chép link' : 'Link chia sẻ'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={async () => {
+                        await handleSaveDraft();
+                        onPreviewMember(draft);
+                      }}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#A5B4FC] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#C7D2FE] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>Xem Wrapped</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleSaveDraft}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FCA5A5] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FECACA] disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="h-4 w-4" />
+                      <span>{cloudBusy ? 'Đang lưu...' : isDirty ? 'Lưu*' : 'Lưu'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {hasRemoteUpdate && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-4 py-2.5 text-[12.5px] font-semibold text-[#A5F3FC]">
+                    <span>
+                      Hồ sơ thành viên này vừa có cập nhật mới từ máy Admin khác trên Firestore.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleReloadFromCloud}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Tải bản mới từ Firestore</span>
+                    </button>
+                  </div>
+                )}
+
+                {statusMsg && (
+                  <div
+                    className={`rounded-lg border px-4 py-2.5 text-[13px] font-semibold ${
+                      statusTone === 'warn'
+                        ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FDE68A]'
+                        : 'border-[#D9F99D]/35 bg-[#D9F99D]/10 text-[#D9F99D]'
+                    }`}
+                  >
+                    {statusMsg}
+                  </div>
+                )}
+
+                {/* Portrait Upload */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25">
+                    <MemberPortrait member={draft} className="h-full w-full" roundedClass="rounded-full" />
+                  </div>
+
+                  <div className="flex-1 space-y-2">
+                    <div className="text-[14px] font-bold text-white">
+                      Ảnh chân dung (tự động cắt vuông &amp; nén dưới 500KB)
+                    </div>
+                    <p className="text-[12px] text-white/60">
+                      Hỗ trợ JPG/PNG/WebP. Ảnh được tự động nén gọn dưới 500KB để đồng bộ mượt mà lên Firestore cho tối đa 50 thành viên.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUploadPortrait}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingImg || cloudBusy}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white text-[12.5px] font-bold text-[#141414] px-3.5 hover:bg-white/90 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>{uploadingImg ? 'Đang nén ảnh...' : 'Tải ảnh lên'}</span>
+                      </button>
+
+                      {draft.portraitUrl && (
+                        <button
+                          type="button"
+                          onClick={() => applyDraftChange({ ...draft, portraitUrl: '' })}
+                          className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
+                        >
+                          Dùng ảnh mặc định
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Core Identity & Metrics */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FieldInput
+                    label="Họ và tên"
+                    value={draft.name}
+                    onChange={(v) => applyDraftChange({ ...draft, name: v })}
+                  />
+                  <FieldInput
+                    label="MSSV / Mã định danh (tránh trùng tên)"
+                    value={draft.mssv || ''}
+                    onChange={(v) => applyDraftChange({ ...draft, mssv: v })}
+                  />
+                  <FieldInput
+                    label="Danh hiệu tại Unicorn"
+                    value={draft.role}
+                    onChange={(v) => applyDraftChange({ ...draft, role: v })}
+                  />
+                  <FieldInput
+                    label="Nhóm / Dấu ấn"
+                    value={draft.department}
+                    onChange={(v) => applyDraftChange({ ...draft, department: v })}
+                  />
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <FieldInput
+                      label="Hạng (1–50)"
+                      type="number"
+                      value={draft.rank > 0 ? String(draft.rank) : ''}
+                      placeholder="Chưa xếp"
+                      onChange={(v) => {
+                        const trimmed = v.trim();
+                        if (!trimmed) {
+                          applyDraftChange({
+                            ...draft,
+                            rank: 0,
+                            topPercent: UNRANKED_TOP_PERCENT,
+                          });
+                          return;
+                        }
+                        const num = Math.min(MAX_MEMBERS, Math.max(0, Math.round(Number(trimmed) || 0)));
+                        applyDraftChange({
+                          ...draft,
+                          rank: num,
+                          topPercent:
+                            num === 0
+                              ? UNRANKED_TOP_PERCENT
+                              : draft.topPercent === UNRANKED_TOP_PERCENT
+                                ? '10%'
+                                : draft.topPercent,
+                        });
+                      }}
+                    />
+                    <FieldInput
+                      label={`Phút (~ ${formatMemberNumber(currentMinutes)} phút)`}
+                      type="number"
+                      value={String(currentMinutes)}
+                      onChange={(v) => {
+                        const mins = Math.max(0, Math.round(Number(v) || 0));
+                        applyDraftChange({
+                          ...draft,
+                          minutesTogether: mins,
+                          daysTogether: Math.max(1, Math.round(mins / 1440)),
+                        });
+                      }}
+                    />
+                    <FieldInput
+                      label="Top %"
+                      value={draft.topPercent}
+                      onChange={(v) => applyDraftChange({ ...draft, topPercent: v })}
+                    />
+                  </div>
+
+                  <FieldInput
+                    label="Tiêu đề mở đầu (Slide 1)"
+                    value={draft.introHeadline}
+                    onChange={(v) => applyDraftChange({ ...draft, introHeadline: v })}
+                  />
+
+                  <FieldInput
+                    label="Điểm tổng kết (Slide 5)"
+                    value={draft.rankScore}
+                    onChange={(v) =>
+                      applyDraftChange({
+                        ...draft,
+                        rankScore: v,
+                        personality: { ...draft.personality, energyScoreValue: v },
+                      })
+                    }
+                  />
+                </div>
+
+                {/* Slide 3: 3D Personality Card */}
+                <div className="space-y-4 border-t border-white/10 pt-5">
+                  <h3 className="text-[14px] font-extrabold text-[#A5B4FC]">
+                    Thẻ tính cách 3D (Slide 3)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FieldInput
+                      label="Hình mẫu tính cách"
+                      value={draft.personality.archetype}
+                      onChange={(v) =>
+                        applyDraftChange({
+                          ...draft,
+                          personality: { ...draft.personality, archetype: v },
+                        })
+                      }
+                    />
+                    <FieldInput
+                      label="Mã thẻ (VD: UNI-03)"
+                      value={draft.personality.code}
+                      onChange={(v) =>
+                        applyDraftChange({
+                          ...draft,
+                          personality: { ...draft.personality, code: v },
+                        })
+                      }
+                    />
+                    <FieldInput
+                      label="Mô tả ngắn trên thẻ"
+                      value={draft.personality.tagline}
+                      onChange={(v) =>
+                        applyDraftChange({
+                          ...draft,
+                          personality: { ...draft.personality, tagline: v },
+                        })
+                      }
+                    />
+                    <FieldInput
+                      label="Câu nói dấu ấn 2026 (Mặt sau thẻ)"
+                      value={draft.personality.quote}
+                      onChange={(v) =>
+                        applyDraftChange({
+                          ...draft,
+                          personality: { ...draft.personality, quote: v },
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[13px] font-extrabold text-white">
+                          3 thanh chỉ số mặt sau thẻ (1–100)
+                        </div>
+                        <div className="text-[11.5px] text-white/55">
+                          Tùy chỉnh tên chỉ số và điểm số riêng cho từng thành viên Unicorn.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyDraftChange({
+                            ...draft,
+                            personality: {
+                              ...draft.personality,
+                              backTraits: DEFAULT_BACK_TRAITS.map((t, idx) => ({
+                                label: t.label,
+                                score: draft.personality.backTraits[idx]?.score ?? t.score,
+                              })),
+                            },
+                          })
+                        }
+                        className="h-8 rounded-lg border border-white/15 bg-white/8 px-3 text-[11.5px] font-bold text-white/85 hover:bg-white/14 cursor-pointer"
+                      >
+                        Đặt nhãn Unicorn mẫu
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {draft.personality.backTraits.slice(0, 3).map((trait, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-[34px_1fr_92px] items-center gap-2 rounded-lg border border-white/10 bg-black/35 px-3 py-2"
+                        >
+                          <span className="text-[12px] font-extrabold text-[#A5B4FC]">
+                            #{idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={trait.label}
+                            onChange={(e) => {
+                              const nextTraits = draft.personality.backTraits.map((t, i) =>
+                                i === idx ? { ...t, label: e.target.value } : t
+                              );
+                              applyDraftChange({
+                                ...draft,
+                                personality: { ...draft.personality, backTraits: nextTraits },
+                              });
+                            }}
+                            className="h-8 bg-transparent text-[13px] font-semibold text-white focus:outline-none"
+                          />
+                          <div className="flex items-center justify-end gap-1">
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={trait.score}
+                              onChange={(e) => {
+                                const score = Math.min(
+                                  100,
+                                  Math.max(1, Math.round(Number(e.target.value) || 1))
+                                );
+                                const nextTraits = draft.personality.backTraits.map((t, i) =>
+                                  i === idx ? { ...t, score } : t
+                                );
+                                applyDraftChange({
+                                  ...draft,
+                                  personality: { ...draft.personality, backTraits: nextTraits },
+                                });
+                              }}
+                              className="h-8 w-14 rounded bg-white/8 px-2 text-right text-[13px] font-extrabold tabular-nums text-white focus:outline-none"
+                            />
+                            <span className="text-[11.5px] font-bold text-white/45">/100</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Activity Log (8 Fixed + Custom Activities) */}
+                <div className="space-y-4 border-t border-white/10 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[15px] font-extrabold text-[#D9F99D]">
+                        Nhật ký Dự án &amp; Hoạt động 2026
+                      </h3>
+                      <p className="mt-0.5 text-[12px] text-white/60">
+                        Giữ nguyên 8 hoạt động cố định và bấm <strong className="text-white">+ Thêm hoạt động</strong> để bổ sung các sự kiện khác. Tổng điểm Slide 5 = {formatScoreNumber(UNICORN_BASE_SCORE)}đ (nền đồng hành) + Tổng điểm các hoạt động đã bật.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg border border-white/15 bg-white/6 px-2.5 py-1.5 text-[12px] font-bold text-white/80">
+                        Tham gia: {participatedFixedCount}/{UNICORN_ACTIVITIES.length}
+                      </span>
+                      <span className="rounded-lg border border-[#D9F99D]/35 bg-[#D9F99D]/10 px-2.5 py-1.5 text-[12px] font-extrabold text-[#D9F99D]">
+                        Điểm dự kiến: {calcPreview.formattedScore}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomActivityForm((v) => !v)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Thêm hoạt động</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {showCustomActivityForm && (
+                    <form
+                      onSubmit={(e) => handleAddCustomActivity(e)}
+                      className="space-y-2.5 rounded-xl border border-[#D9F99D]/40 bg-[#D9F99D]/8 p-3.5"
+                    >
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_130px_auto]">
+                        <input
+                          type="text"
+                          value={customActivityTitle}
+                          onChange={(e) => setCustomActivityTitle(e.target.value)}
+                          placeholder="Tên sự kiện / hoạt động mới (VD: Workshop AI, Teambuilding...)"
+                          autoFocus
+                          className="h-9 rounded-lg border border-white/15 bg-black/50 px-3 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type="number"
+                            min={0}
+                            max={1000000}
+                            value={customActivityPoints}
+                            onChange={(e) =>
+                              setCustomActivityPoints(clampActivityPoints(e.target.value))
+                            }
+                            className="h-9 w-full rounded-lg border border-white/15 bg-black/50 pr-7 pl-2.5 text-[12.5px] font-extrabold text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
+                          />
+                          <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                            đ
+                          </span>
+                        </div>
+                        <button
+                          type="submit"
+                          className="h-9 rounded-lg bg-[#D9F99D] px-3.5 text-[12px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] cursor-pointer"
+                        >
+                          Thêm vào hồ sơ
+                        </button>
+                      </div>
+
+                      {suggestedCustomEvents.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="text-[11px] font-bold text-white/55">
+                            Sự kiện đã có:
+                          </span>
+                          {suggestedCustomEvents.map((ev) => (
+                            <button
+                              key={ev.key}
+                              type="button"
+                              onClick={() => handleAddCustomActivity(undefined, ev.title)}
+                              className="rounded-md border border-white/15 bg-white/8 px-2 py-0.5 text-[11px] font-semibold text-white/85 hover:bg-white/18 cursor-pointer"
+                            >
+                              + {ev.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </form>
+                  )}
+
+                  <div className="space-y-2.5">
+                    {draftActivities.map((entry, idx) => {
+                      const def = fixedDefById.get(entry.id);
+                      const isCustom = isCustomActivityId(entry.id);
+                      const pts = getActivityPoints(entry);
+                      const rawPointValue =
+                        pointInputDrafts[entry.id] ?? String(entry.points ?? def?.defaultPoints ?? 5000);
+                      const isUploadingThis = uploadingActivityId === entry.id;
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className={`rounded-xl border p-3.5 transition-colors ${
+                            entry.participated
+                              ? 'border-[#D9F99D]/35 bg-[#D9F99D]/[0.05]'
+                              : 'border-white/10 bg-white/[0.025]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[12px] font-extrabold text-[#D9F99D] tabular-nums">
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                                {isCustom ? (
+                                  <input
+                                    type="text"
+                                    value={entry.title || ''}
+                                    onChange={(e) =>
+                                      updateActivityEntry(entry.id, { title: e.target.value })
+                                    }
+                                    placeholder="Tên sự kiện..."
+                                    className="h-7 min-w-[180px] rounded border border-white/15 bg-black/45 px-2 text-[13.5px] font-bold text-white focus:border-[#D9F99D] focus:outline-none"
+                                  />
+                                ) : (
+                                  <span className="text-[14px] font-extrabold text-white">
+                                    {def?.title || entry.id}
+                                  </span>
+                                )}
+                                {def?.badge && (
+                                  <span className="rounded bg-[#FCA5A5]/18 px-2 py-0.5 text-[10.5px] font-extrabold text-[#FCA5A5]">
+                                    {def.badge}
+                                  </span>
+                                )}
+                                {isCustom && (
+                                  <span className="rounded bg-[#67E8F9]/18 px-2 py-0.5 text-[10.5px] font-extrabold text-[#67E8F9]">
+                                    Sự kiện thêm
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11.5px] text-white/55">
+                                {def?.description ||
+                                  'Sự kiện thêm ngoài 8 hoạt động cố định (hiện đầy đủ trên Wrapped Slide 4)'}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateActivityEntry(entry.id, {
+                                    participated: !entry.participated,
+                                  })
+                                }
+                                className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[11.5px] font-extrabold transition-colors cursor-pointer ${
+                                  entry.participated
+                                    ? 'border-[#D9F99D]/60 bg-[#D9F99D] text-[#141414]'
+                                    : 'border-white/15 bg-white/6 text-white/65 hover:bg-white/12'
+                                }`}
+                              >
+                                <span>{entry.participated ? 'Đã tham gia' : 'Chưa tham gia'}</span>
+                                {entry.participated && (
+                                  <span className="tabular-nums">+{formatScoreNumber(pts)}đ</span>
+                                )}
+                              </button>
+
+                              {isCustom && (
+                                <button
+                                  type="button"
+                                  title="Xóa sự kiện này khỏi hồ sơ"
+                                  onClick={() => handleRemoveCustomActivity(entry.id)}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#F87171]/35 bg-[#F87171]/10 text-[#F87171] hover:bg-[#F87171]/22 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {entry.participated && (
+                            <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3">
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_140px]">
+                                <input
+                                  type="text"
+                                  value={entry.role}
+                                  onChange={(e) =>
+                                    updateActivityEntry(entry.id, { role: e.target.value })
+                                  }
+                                  placeholder={`Vai trò (${def?.rolePlaceholder || 'Thành viên tham gia...'})`}
+                                  className="h-9 rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/35 focus:border-[#D9F99D] focus:outline-none"
+                                />
+
+                                <div className="relative flex items-center">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={1000000}
+                                    value={rawPointValue}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setPointInputDrafts((prev) => ({
+                                        ...prev,
+                                        [entry.id]: val,
+                                      }));
+                                      updateActivityEntry(entry.id, {
+                                        points: clampActivityPoints(val),
+                                      });
+                                    }}
+                                    onBlur={() =>
+                                      setPointInputDrafts((prev) => {
+                                        const next = { ...prev };
+                                        delete next[entry.id];
+                                        return next;
+                                      })
+                                    }
+                                    className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-7 pl-2.5 text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
+                                  />
+                                  <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                                    đ
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {ACTIVITY_POINT_PRESETS.map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => {
+                                        setPointInputDrafts((prev) => {
+                                          const next = { ...prev };
+                                          delete next[entry.id];
+                                          return next;
+                                        });
+                                        updateActivityEntry(entry.id, { points: preset });
+                                      }}
+                                      className={`h-7 rounded-md px-2 text-[11px] font-extrabold tabular-nums cursor-pointer ${
+                                        pts === preset
+                                          ? 'bg-[#D9F99D] text-[#141414]'
+                                          : 'border border-white/12 bg-white/6 text-white/75 hover:bg-white/14'
+                                      }`}
+                                    >
+                                      +{formatScoreNumber(preset)}đ
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  {entry.imageUrl && (
+                                    <>
+                                      <img
+                                        src={entry.imageUrl}
+                                        alt=""
+                                        className="h-7 w-7 rounded object-cover ring-1 ring-white/25"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveActivityImage(entry.id)}
+                                        className="text-[11px] font-bold text-[#F87171] hover:underline cursor-pointer"
+                                      >
+                                        Gỡ ảnh
+                                      </button>
+                                    </>
+                                  )}
+                                  <input
+                                    ref={(el) => {
+                                      activityFileInputRefs.current[entry.id] = el;
+                                    }}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => void handleUploadActivityImage(entry.id, e)}
+                                    className="hidden"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isUploadingThis || cloudBusy}
+                                    onClick={() => activityFileInputRefs.current[entry.id]?.click()}
+                                    className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/8 px-2.5 text-[11px] font-bold text-white/85 hover:bg-white/16 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <ImagePlus className="h-3 w-3 text-[#D9F99D]" />
+                                    <span>
+                                      {isUploadingThis
+                                        ? 'Đang nén...'
+                                        : entry.imageUrl
+                                          ? 'Đổi ảnh Slide 4'
+                                          : 'Gắn ảnh Slide 4'}
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Preview of ALL participated events on Wrapped Slide 4 */}
+                  <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-extrabold text-white/85">
+                        Hiển thị trên Wrapped Slide 4 ({allSlide4Projects.length} sự kiện)
+                      </span>
+                      <span className="text-white/50">
+                        Mọi sự kiện đã tham gia đều hiển thị đầy đủ
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {allSlide4Projects.map((p) => (
+                        <span
+                          key={p.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/40 px-2.5 py-1 text-[11.5px] font-semibold text-white/85"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: p.palette[0] }}
+                          />
+                          <span>{p.name}</span>
+                          <span className="text-[#D9F99D] font-bold">{p.impact}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Danger Zone */}
+                <div className="flex items-center justify-end border-t border-white/10 pt-4">
+                  <button
+                    type="button"
+                    disabled={cloudBusy}
+                    onClick={handleDeleteMember}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#F87171]/35 px-3.5 text-[12.5px] font-bold text-[#F87171] hover:bg-[#F87171]/15 disabled:opacity-45 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Xóa thành viên này</span>
+                  </button>
+                </div>
+              </section>
+            );
+          })()
+        ) : activeTab === 'events' && selectedEvent ? (
           (() => {
             const participantsWithState = members
               .map((m) => ({
@@ -2682,14 +3870,16 @@ const FieldInput: React.FC<{
   value: string;
   onChange: (v: string) => void;
   type?: 'text' | 'number';
-}> = ({ label, value, onChange, type = 'text' }) => (
+  placeholder?: string;
+}> = ({ label, value, onChange, type = 'text', placeholder }) => (
   <label className="block">
     <span className="mb-1 block text-[11.5px] font-bold text-white/70">{label}</span>
     <input
       type={type}
       value={value}
+      placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className="h-10 w-full rounded-lg border border-white/12 bg-white/6 px-3 text-[13.5px] font-semibold text-white focus:border-[#FCA5A5] focus:outline-none"
+      className="h-10 w-full rounded-lg border border-white/12 bg-white/6 px-3 text-[13.5px] font-semibold text-white placeholder:text-white/35 focus:border-[#FCA5A5] focus:outline-none"
     />
   </label>
 );
