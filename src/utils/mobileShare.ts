@@ -39,9 +39,13 @@ export function canShareImageFile(file: File): boolean {
   }
 }
 
-export function getMemberShareUrl(memberId: string): string {
+export function getMemberShareUrl(
+  memberId: string,
+  kind: 'member' | 'alumni' = 'member'
+): string {
   if (typeof window === 'undefined') return '';
-  return `${window.location.origin}/?member=${encodeURIComponent(memberId)}`;
+  const param = kind === 'alumni' ? 'alumni' : 'member';
+  return `${window.location.origin}/?${param}=${encodeURIComponent(memberId)}`;
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -73,8 +77,11 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export async function copyMemberShareUrl(memberId: string): Promise<boolean> {
-  return copyTextToClipboard(getMemberShareUrl(memberId));
+export async function copyMemberShareUrl(
+  memberId: string,
+  kind: 'member' | 'alumni' = 'member'
+): Promise<boolean> {
+  return copyTextToClipboard(getMemberShareUrl(memberId, kind));
 }
 
 export type ShareImageResult = 'shared' | 'cancelled' | 'fallback-downloaded';
@@ -122,7 +129,8 @@ export type SaveImageOutcome =
 export async function saveImageToDevice(
   blob: Blob,
   memberId: string,
-  filename = WRAPPED_IMAGE_FILENAME
+  filename = WRAPPED_IMAGE_FILENAME,
+  shareKind: 'member' | 'alumni' = 'member'
 ): Promise<SaveImageOutcome> {
   if (isIosDevice()) {
     const file = createPngShareFile(blob, filename);
@@ -132,7 +140,7 @@ export async function saveImageToDevice(
           files: [file],
           title: 'Unicorn Wrapped 2026',
         });
-        await copyMemberShareUrl(memberId);
+        await copyMemberShareUrl(memberId, shareKind);
         return {
           status: 'ios-shared',
           toastMessage: 'Đã lưu ảnh và sao chép đường dẫn',
@@ -144,7 +152,7 @@ export async function saveImageToDevice(
       }
     }
     triggerBlobDownload(blob, filename);
-    await copyMemberShareUrl(memberId);
+    await copyMemberShareUrl(memberId, shareKind);
     return {
       status: 'ios-fallback-downloaded',
       toastMessage: 'Đã lưu ảnh và sao chép đường dẫn',
@@ -152,7 +160,7 @@ export async function saveImageToDevice(
   }
 
   triggerBlobDownload(blob, filename);
-  await copyMemberShareUrl(memberId);
+  await copyMemberShareUrl(memberId, shareKind);
   return {
     status: 'downloaded',
     toastMessage: 'Đã tải xuống và đã sao chép đường dẫn',

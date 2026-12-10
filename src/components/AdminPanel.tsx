@@ -23,6 +23,10 @@ import {
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   ADMIN_PIN,
+  AlumniHonorific,
+  AlumniProfile,
+  MAX_ALUMNI,
+  MAX_ALUMNI_CUSTOM_PHOTOS,
   MAX_MEMBERS,
   MemberProfile,
   UnicornActivityEntry,
@@ -30,7 +34,10 @@ import {
 } from '../types';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
-import { compressPortraitFile } from '../utils/imageCompressor';
+import {
+  compressAlumniMemoryPhotoFile,
+  compressPortraitFile,
+} from '../utils/imageCompressor';
 import {
   ACTIVITY_POINT_PRESETS,
   MAX_TOTAL_ACTIVITIES,
@@ -51,7 +58,13 @@ import {
   DEFAULT_BACK_TRAITS,
   MembersSyncStatus,
   createBlankMember,
+  normalizeVietnameseText,
 } from '../data/members';
+import {
+  createBlankAlumni,
+  formatAlumniNumber,
+  getAlumniDisplayName,
+} from '../data/alumni';
 import {
   ADMIN_EMAILS,
   auth,
@@ -69,6 +82,8 @@ export interface CloudWriteResult {
 interface AdminPanelProps {
   members: MemberProfile[];
   syncStatus: MembersSyncStatus;
+  alumni: AlumniProfile[];
+  alumniSyncStatus: MembersSyncStatus;
   onUpsertMember: (
     member: MemberProfile,
     nextList: MemberProfile[]
@@ -81,18 +96,38 @@ interface AdminPanelProps {
   onResetDefaults: () => Promise<CloudWriteResult>;
   onSyncAllToCloud: () => Promise<CloudWriteResult>;
   onPreviewMember: (member: MemberProfile) => void;
+  onUpsertAlumni: (
+    alumniItem: AlumniProfile,
+    nextList: AlumniProfile[]
+  ) => Promise<CloudWriteResult>;
+  onDeleteAlumni: (
+    alumniId: string,
+    nextList: AlumniProfile[]
+  ) => Promise<CloudWriteResult>;
+  onResetAlumniDefaults: () => Promise<CloudWriteResult>;
+  onSyncAllAlumniToCloud: () => Promise<CloudWriteResult>;
+  onPreviewAlumni: (alumniItem: AlumniProfile) => void;
   onBackHome: () => void;
 }
+
+const MAX_ALUMNI_FIRESTORE_JSON_BYTES = 920_000;
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   members,
   syncStatus,
+  alumni,
+  alumniSyncStatus,
   onUpsertMember,
   onBatchUpdateMembers,
   onDeleteMember,
   onResetDefaults,
   onSyncAllToCloud,
   onPreviewMember,
+  onUpsertAlumni,
+  onDeleteAlumni,
+  onResetAlumniDefaults,
+  onSyncAllAlumniToCloud,
+  onPreviewAlumni,
   onBackHome,
 }) => {
   const [unlocked, setUnlocked] = useState(false);
@@ -103,11 +138,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [authBusy, setAuthBusy] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<'members' | 'alumni'>('members');
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
   const [isDirty, setIsDirty] = useState(false);
   const [hasRemoteUpdate, setHasRemoteUpdate] = useState(false);
+
+  const [selectedAlumniId, setSelectedAlumniId] = useState<string>(alumni[0]?.id || '');
+  const [alumniSearch, setAlumniSearch] = useState('');
+  const [alumniDraft, setAlumniDraft] = useState<AlumniProfile | null>(alumni[0] || null);
+  const [isAlumniDirty, setIsAlumniDirty] = useState(false);
+  const [hasAlumniRemoteUpdate, setHasAlumniRemoteUpdate] = useState(false);
+  const [uploadingAlumniPhotos, setUploadingAlumniPhotos] = useState(false);
+
   const [pointInputDrafts, setPointInputDrafts] = useState<
     Partial<Record<string, string>>
   >({});
@@ -119,6 +163,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     useState<UnicornActivityId | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const alumniPortraitInputRef = useRef<HTMLInputElement | null>(null);
+  const alumniMemoryInputRef = useRef<HTMLInputElement | null>(null);
   const activityFileInputRefs = useRef<
     Partial<Record<string, HTMLInputElement | null>>
   >({});
@@ -157,6 +203,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [members, selectedId, isDirty, draft, hasRemoteUpdate]);
 
+  // Keep Alumni selection valid & sync real-time updates from Firestore onSnapshot
+  useEffect(() => {
+    if (alumni.length === 0) return;
+    const match = alumni.find((a) => a.id === selectedAlumniId);
+    if (!match) {
+      setSelectedAlumniId(alumni[0].id);
+      setAlumniDraft(JSON.parse(JSON.stringify(alumni[0])) as AlumniProfile);
+      setIsAlumniDirty(false);
+      setHasAlumniRemoteUpdate(false);
+      return;
+    }
+
+    if (alumniDraft && JSON.stringify(match) !== JSON.stringify(alumniDraft)) {
+      if (!isAlumniDirty) {
+        setAlumniDraft(JSON.parse(JSON.stringify(match)) as AlumniProfile);
+        setHasAlumniRemoteUpdate(false);
+      } else {
+        setHasAlumniRemoteUpdate(true);
+      }
+    } else if (hasAlumniRemoteUpdate) {
+      setHasAlumniRemoteUpdate(false);
+    }
+  }, [alumni, selectedAlumniId, isAlumniDirty, alumniDraft, hasAlumniRemoteUpdate]);
+
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
     const sorted = [...members].sort((a, b) => a.rank - b.rank);
@@ -169,6 +239,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     );
   }, [members, search]);
 
+  const filteredAlumniList = useMemo(() => {
+    const q = normalizeVietnameseText(alumniSearch);
+    if (!q) return alumni;
+    return alumni.filter((a) => {
+      const displayNorm = normalizeVietnameseText(getAlumniDisplayName(a));
+      const titleNorm = normalizeVietnameseText(a.cardTitle);
+      const idNorm = normalizeVietnameseText(a.id);
+      return (
+        displayNorm.includes(q) ||
+        titleNorm.includes(q) ||
+        idNorm.includes(q)
+      );
+    });
+  }, [alumni, alumniSearch]);
+
   const setFeedback = (msg: string, tone: 'ok' | 'warn' = 'ok') => {
     setStatusMsg(msg);
     setStatusTone(tone);
@@ -180,12 +265,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setHasRemoteUpdate(false);
   };
 
+  const applyAlumniDraftChange = (nextDraft: AlumniProfile) => {
+    setAlumniDraft(nextDraft);
+    setIsAlumniDirty(true);
+    setHasAlumniRemoteUpdate(false);
+  };
+
   const selectMember = (m: MemberProfile) => {
     setSelectedId(m.id);
     setDraft(JSON.parse(JSON.stringify(m)) as MemberProfile);
     setIsDirty(false);
     setHasRemoteUpdate(false);
     setPointInputDrafts({});
+    setStatusMsg('');
+  };
+
+  const selectAlumni = (a: AlumniProfile) => {
+    setSelectedAlumniId(a.id);
+    setAlumniDraft(JSON.parse(JSON.stringify(a)) as AlumniProfile);
+    setIsAlumniDirty(false);
+    setHasAlumniRemoteUpdate(false);
     setStatusMsg('');
   };
 
@@ -197,6 +296,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setHasRemoteUpdate(false);
     setPointInputDrafts({});
     setFeedback('Đã tải dữ liệu mới nhất từ Firestore.');
+  };
+
+  const handleReloadAlumniFromCloud = () => {
+    const latest = alumni.find((a) => a.id === selectedAlumniId);
+    if (!latest) return;
+    setAlumniDraft(JSON.parse(JSON.stringify(latest)) as AlumniProfile);
+    setIsAlumniDirty(false);
+    setHasAlumniRemoteUpdate(false);
+    setFeedback('Đã tải dữ liệu Cựu thành viên mới nhất từ Firestore.');
   };
 
   const handlePinSubmit = (e: React.FormEvent) => {
@@ -356,15 +464,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleResetAll = async () => {
     setCloudBusy(true);
     try {
-      const res = await onResetDefaults();
+      const res =
+        activeTab === 'alumni'
+          ? await onResetAlumniDefaults()
+          : await onResetDefaults();
       if (res.cloudSaved) {
         setFeedback(
-          res.message || 'Đã khôi phục dữ liệu mẫu lên Firestore.',
+          res.message ||
+            (activeTab === 'alumni'
+              ? 'Đã khôi phục 6 cựu thành viên mẫu lên Firestore.'
+              : 'Đã khôi phục dữ liệu mẫu lên Firestore.'),
           res.message ? 'warn' : 'ok'
         );
       } else {
         setFeedback(
-          res.message || 'Đã khôi phục dữ liệu mẫu ban đầu.',
+          res.message ||
+            (activeTab === 'alumni'
+              ? 'Đã khôi phục 6 cựu thành viên mẫu ban đầu.'
+              : 'Đã khôi phục dữ liệu mẫu ban đầu.'),
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
@@ -376,10 +493,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSyncSeedToCloud = async () => {
     setCloudBusy(true);
     try {
-      const res = await onSyncAllToCloud();
+      const res =
+        activeTab === 'alumni'
+          ? await onSyncAllAlumniToCloud()
+          : await onSyncAllToCloud();
       if (res.cloudSaved) {
         setFeedback(
-          res.message || 'Đã đẩy toàn bộ danh sách thành viên lên Firestore.',
+          res.message ||
+            (activeTab === 'alumni'
+              ? 'Đã đẩy danh sách Cựu thành viên lên Firestore.'
+              : 'Đã đẩy toàn bộ danh sách thành viên lên Firestore.'),
           res.message ? 'warn' : 'ok'
         );
       } else {
@@ -388,6 +511,237 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     } finally {
       setCloudBusy(false);
     }
+  };
+
+  const handleAddAlumni = async () => {
+    if (alumni.length >= MAX_ALUMNI) {
+      setFeedback(`Đã đạt giới hạn tối đa ${MAX_ALUMNI} cựu thành viên.`, 'warn');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      const blank = createBlankAlumni(alumni.length);
+      const next = [...alumni, blank];
+      const res = await onUpsertAlumni(blank, next);
+      selectAlumni(blank);
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message || 'Đã thêm cựu thành viên mới và đồng bộ lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message || 'Đã thêm cựu thành viên mới (lưu cục bộ).',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleSaveAlumniDraft = async (): Promise<boolean> => {
+    if (!alumniDraft) return false;
+    if (JSON.stringify(alumniDraft).length > MAX_ALUMNI_FIRESTORE_JSON_BYTES) {
+      setFeedback(
+        'Tổng dung lượng ảnh chân dung và ảnh kỷ niệm vượt ngưỡng an toàn (~920KB). Hãy xóa bớt ảnh trước khi lưu.',
+        'warn'
+      );
+      return false;
+    }
+    setCloudBusy(true);
+    try {
+      const next = alumni.map((a) => (a.id === alumniDraft.id ? alumniDraft : a));
+      const res = await onUpsertAlumni(alumniDraft, next);
+      if (res.cloudSaved) {
+        setIsAlumniDirty(false);
+        setHasAlumniRemoteUpdate(false);
+        setFeedback(
+          res.message ||
+            'Đã lưu hồ sơ Cựu thành viên và đồng bộ thời gian thực lên Firestore.',
+          res.message ? 'warn' : 'ok'
+        );
+        return true;
+      }
+      if (res.localSaved) {
+        setIsAlumniDirty(false);
+      }
+      setFeedback(
+        res.message ||
+          (res.localSaved
+            ? 'Đã lưu thông tin Cựu thành viên.'
+            : 'Lỗi lưu trữ: dung lượng localStorage đã đạt giới hạn.'),
+        res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
+      );
+      return res.localSaved;
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleDeleteAlumni = async () => {
+    if (!alumniDraft) return;
+    if (alumni.length <= 1) {
+      setFeedback('Cần giữ lại ít nhất 1 cựu thành viên.', 'warn');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      const targetId = alumniDraft.id;
+      const next = alumni.filter((a) => a.id !== targetId);
+      const res = await onDeleteAlumni(targetId, next);
+      selectAlumni(next[0]);
+      if (res.cloudSaved) {
+        setFeedback('Đã xóa cựu thành viên khỏi Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã xóa cựu thành viên.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleUploadAlumniPortrait = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !alumniDraft) return;
+    setUploadingImg(true);
+    setStatusMsg('');
+    try {
+      const compressed = await compressPortraitFile(file, 480, 0.82);
+      const updated = { ...alumniDraft, portraitUrl: compressed };
+      if (JSON.stringify(updated).length > MAX_ALUMNI_FIRESTORE_JSON_BYTES) {
+        setFeedback(
+          'Tổng dung lượng hồ sơ (chân dung + bộ ảnh) vượt giới hạn 1MB của Firestore. Vui lòng xóa bớt ảnh kỷ niệm trước.',
+          'warn'
+        );
+        return;
+      }
+      setAlumniDraft(updated);
+      const next = alumni.map((a) => (a.id === updated.id ? updated : a));
+      const res = await onUpsertAlumni(updated, next);
+      setIsAlumniDirty(false);
+      setHasAlumniRemoteUpdate(false);
+      if (res.cloudSaved) {
+        setFeedback('Đã nén ảnh (<500KB) và lưu trực tiếp lên Firestore.');
+      } else if (res.localSaved) {
+        setFeedback(
+          res.message || 'Đã nén vuông 480x480 và cập nhật ảnh chân dung.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback('Ảnh đã nén nhưng vượt giới hạn lưu trữ trình duyệt.', 'warn');
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh này.',
+        'warn'
+      );
+    } finally {
+      setUploadingImg(false);
+      if (alumniPortraitInputRef.current) alumniPortraitInputRef.current.value = '';
+    }
+  };
+
+  const handleUploadAlumniMemoryPhotos = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0 || !alumniDraft) return;
+
+    const remainingSlots = MAX_ALUMNI_CUSTOM_PHOTOS - alumniDraft.customPhotos.length;
+    if (remainingSlots <= 0) {
+      setFeedback(
+        `Đã đạt tối đa ${MAX_ALUMNI_CUSTOM_PHOTOS} ảnh kỷ niệm riêng cho mỗi cựu thành viên.`,
+        'warn'
+      );
+      if (alumniMemoryInputRef.current) alumniMemoryInputRef.current.value = '';
+      return;
+    }
+
+    const filesToProcess = Array.from(fileList).slice(0, remainingSlots);
+    setUploadingAlumniPhotos(true);
+    setStatusMsg('');
+
+    try {
+      const accumulated = [...alumniDraft.customPhotos];
+      let skippedForSize = false;
+
+      for (const file of filesToProcess) {
+        const compressed = await compressAlumniMemoryPhotoFile(file);
+        const candidate: AlumniProfile = {
+          ...alumniDraft,
+          customPhotos: [...accumulated, compressed],
+        };
+        if (JSON.stringify(candidate).length > MAX_ALUMNI_FIRESTORE_JSON_BYTES) {
+          skippedForSize = true;
+          break;
+        }
+        accumulated.push(compressed);
+      }
+
+      if (accumulated.length === alumniDraft.customPhotos.length) {
+        setFeedback(
+          'Bộ ảnh đã đạt giới hạn dung lượng Firestore (~920KB/hồ sơ). Hãy xóa bớt ảnh cũ nếu muốn thêm mới.',
+          'warn'
+        );
+        return;
+      }
+
+      const updated: AlumniProfile = {
+        ...alumniDraft,
+        customPhotos: accumulated,
+      };
+      setAlumniDraft(updated);
+      const next = alumni.map((a) => (a.id === updated.id ? updated : a));
+      const res = await onUpsertAlumni(updated, next);
+      setIsAlumniDirty(false);
+      setHasAlumniRemoteUpdate(false);
+
+      if (res.cloudSaved) {
+        setFeedback(
+          skippedForSize
+            ? `Đã lưu ${accumulated.length}/${MAX_ALUMNI_CUSTOM_PHOTOS} ảnh lên Firestore (một số ảnh sau vượt giới hạn ~920KB nên được bỏ qua).`
+            : `Đã nén và đồng bộ ${accumulated.length}/${MAX_ALUMNI_CUSTOM_PHOTOS} ảnh kỷ niệm riêng lên Firestore.`,
+          skippedForSize ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message ||
+            `Đã nén và thêm ảnh kỷ niệm (${accumulated.length}/${MAX_ALUMNI_CUSTOM_PHOTOS}).`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể nén ảnh kỷ niệm đã chọn.',
+        'warn'
+      );
+    } finally {
+      setUploadingAlumniPhotos(false);
+      if (alumniMemoryInputRef.current) alumniMemoryInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAlumniMemoryPhoto = (index: number) => {
+    if (!alumniDraft) return;
+    const nextPhotos = alumniDraft.customPhotos.filter((_, idx) => idx !== index);
+    applyAlumniDraftChange({
+      ...alumniDraft,
+      customPhotos: nextPhotos,
+    });
+  };
+
+  const handleCopyAlumniShareLink = () => {
+    if (!alumniDraft) return;
+    const url = `${window.location.origin}/?alumni=${encodeURIComponent(alumniDraft.id)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   };
 
   const handleUploadPortrait = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -641,20 +995,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span>Trang Wrapped</span>
             </button>
             <span className="hidden sm:inline font-syne-wrapped text-[15px] font-extrabold text-white">
-              ADMIN · {members.length}/{MAX_MEMBERS} THÀNH VIÊN
+              {activeTab === 'alumni'
+                ? `ADMIN · ${alumni.length} CỰU THÀNH VIÊN`
+                : `ADMIN · ${members.length}/${MAX_MEMBERS} THÀNH VIÊN`}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleAutoScoreAndRank}
-              disabled={cloudBusy}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FDE68A] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FEF08A] disabled:opacity-45 cursor-pointer"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>Tính điểm &amp; Xếp hạng tự động</span>
-            </button>
+            {activeTab === 'members' && (
+              <button
+                type="button"
+                onClick={handleAutoScoreAndRank}
+                disabled={cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#FDE68A] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#FEF08A] disabled:opacity-45 cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>Tính điểm &amp; Xếp hạng tự động</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -663,18 +1021,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-bold text-white/80 hover:bg-white/10 disabled:opacity-45 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Khôi phục mẫu</span>
+              <span className="hidden sm:inline">
+                {activeTab === 'alumni' ? 'Khôi phục 6 mẫu' : 'Khôi phục mẫu'}
+              </span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleAddMember}
-              disabled={members.length >= MAX_MEMBERS || cloudBusy}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Thêm thành viên</span>
-            </button>
+            {activeTab === 'members' ? (
+              <button
+                type="button"
+                onClick={handleAddMember}
+                disabled={members.length >= MAX_MEMBERS || cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm thành viên</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAddAlumni}
+                disabled={alumni.length >= MAX_ALUMNI || cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm cựu thành viên</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -708,7 +1080,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Email chưa có trong danh sách ADMIN_EMAILS
                     </span>
                   )}
-                  {syncStatus === 'cloud-empty' && ' · Firestore hiện đang trống'}
+                  {(activeTab === 'alumni' ? alumniSyncStatus : syncStatus) === 'cloud-empty' &&
+                    ' · Firestore hiện đang trống'}
                 </span>
               ) : (
                 <span className="text-white/70">
@@ -718,17 +1091,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              {authUser && syncStatus === 'cloud-empty' && (
-                <button
-                  type="button"
-                  onClick={handleSyncSeedToCloud}
-                  disabled={cloudBusy}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] disabled:opacity-45 cursor-pointer"
-                >
-                  <CloudUpload className="h-3.5 w-3.5" />
-                  <span>Đẩy dữ liệu lên Firestore</span>
-                </button>
-              )}
+              {authUser &&
+                (activeTab === 'alumni' ? alumniSyncStatus : syncStatus) ===
+                  'cloud-empty' && (
+                  <button
+                    type="button"
+                    onClick={handleSyncSeedToCloud}
+                    disabled={cloudBusy}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] disabled:opacity-45 cursor-pointer"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" />
+                    <span>
+                      {activeTab === 'alumni'
+                        ? 'Đẩy Cựu thành viên lên Firestore'
+                        : 'Đẩy dữ liệu lên Firestore'}
+                    </span>
+                  </button>
+                )}
 
               {authUser ? (
                 <button
@@ -758,52 +1137,124 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* Main Split Workspace */}
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[320px_1fr]">
-        {/* Left: Roster List */}
+        {/* Left: Roster List with Members / Alumni Tab Switcher */}
         <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-130px)]">
+          {/* Segmented Tab Switcher */}
+          <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('members');
+                setStatusMsg('');
+              }}
+              className={`h-9 rounded-lg px-2 text-[12px] font-extrabold transition-colors cursor-pointer ${
+                activeTab === 'members'
+                  ? 'bg-[#FCA5A5] text-[#141414] shadow-sm'
+                  : 'text-white/70 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              50 Thành viên
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('alumni');
+                setStatusMsg('');
+              }}
+              className={`h-9 rounded-lg px-2 text-[12px] font-extrabold transition-colors cursor-pointer ${
+                activeTab === 'alumni'
+                  ? 'bg-[#D9F99D] text-[#141414] shadow-sm'
+                  : 'text-white/70 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Cựu thành viên ({alumni.length})
+            </button>
+          </div>
+
           <div className="relative mb-3">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Lọc theo tên hoặc #hạng..."
+              value={activeTab === 'alumni' ? alumniSearch : search}
+              onChange={(e) =>
+                activeTab === 'alumni'
+                  ? setAlumniSearch(e.target.value)
+                  : setSearch(e.target.value)
+              }
+              placeholder={
+                activeTab === 'alumni'
+                  ? 'Lọc cựu thành viên hoặc danh hiệu...'
+                  : 'Lọc theo tên hoặc #hạng...'
+              }
               className="h-10 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[13px] text-white placeholder:text-white/45 focus:border-[#FCA5A5] focus:outline-none"
             />
           </div>
 
-          <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
-            {filteredList.map((m) => {
-              const active = m.id === selectedId;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => selectMember(m)}
-                  className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#FCA5A5]/18 border border-[#FCA5A5]/45'
-                      : 'border border-transparent hover:bg-white/6'
-                  }`}
-                >
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
-                    <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-bold text-white">
-                      {m.name}
+          {activeTab === 'members' ? (
+            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
+              {filteredList.map((m) => {
+                const active = m.id === selectedId;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => selectMember(m)}
+                    className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#FCA5A5]/18 border border-[#FCA5A5]/45'
+                        : 'border border-transparent hover:bg-white/6'
+                    }`}
+                  >
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                      <MemberPortrait member={m} className="h-full w-full" roundedClass="rounded-full" />
                     </div>
-                    <div className="truncate text-[11.5px] text-white/60">
-                      #{m.rank}/50 · {m.daysTogether} ngày
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13.5px] font-bold text-white">
+                        {m.name}
+                      </div>
+                      <div className="truncate text-[11.5px] text-white/60">
+                        #{m.rank}/50 · {m.daysTogether} ngày
+                      </div>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
+              {filteredAlumniList.map((a) => {
+                const active = a.id === selectedAlumniId;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => selectAlumni(a)}
+                    className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#D9F99D]/16 border border-[#D9F99D]/45'
+                        : 'border border-transparent hover:bg-white/6'
+                    }`}
+                  >
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                      <MemberPortrait member={a} className="h-full w-full" roundedClass="rounded-full" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13.5px] font-bold text-white">
+                        {getAlumniDisplayName(a)}
+                      </div>
+                      <div className="truncate text-[11.5px] text-white/60">
+                        {a.cardTitle} · {formatAlumniNumber(a.daysTogether)} ngày
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </aside>
 
-        {/* Right: Member Editor */}
-        {draft ? (
+        {/* Right: Member or Alumni Editor */}
+        {activeTab === 'members' && draft ? (
           <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
             {/* Action Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -1817,6 +2268,317 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Xóa thành viên này</span>
+              </button>
+            </div>
+          </section>
+        ) : activeTab === 'alumni' && alumniDraft ? (
+          <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
+            {/* Action Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <h2 className="font-display-wrapped text-[22px] font-extrabold text-white">
+                  {getAlumniDisplayName(alumniDraft)}
+                </h2>
+                <p className="text-[12.5px] text-white/65">
+                  ID: {alumniDraft.id} · {alumniDraft.cardTitle}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyAlumniShareLink}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-bold text-white hover:bg-white/10 cursor-pointer"
+                >
+                  {copiedLink ? <Check className="h-4 w-4 text-[#D9F99D]" /> : <Copy className="h-4 w-4" />}
+                  <span>{copiedLink ? 'Đã chép link' : 'Link chia sẻ'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={cloudBusy}
+                  onClick={async () => {
+                    await handleSaveAlumniDraft();
+                    onPreviewAlumni(alumniDraft);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#A5B4FC] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#C7D2FE] disabled:opacity-50 cursor-pointer"
+                >
+                  <Eye className="h-4 w-4" />
+                  <span>Xem Wrapped</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={cloudBusy}
+                  onClick={handleSaveAlumniDraft}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-4 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-50 cursor-pointer"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{cloudBusy ? 'Đang lưu...' : 'Lưu'}</span>
+                </button>
+              </div>
+            </div>
+
+            {hasAlumniRemoteUpdate && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-4 py-2.5 text-[12.5px] font-semibold text-[#A5F3FC]">
+                <span>
+                  Hồ sơ Cựu thành viên này vừa có cập nhật mới từ máy Admin khác trên Firestore.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleReloadAlumniFromCloud}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Tải bản mới từ Firestore</span>
+                </button>
+              </div>
+            )}
+
+            {statusMsg && (
+              <div
+                className={`rounded-lg border px-4 py-2.5 text-[13px] font-semibold ${
+                  statusTone === 'warn'
+                    ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FDE68A]'
+                    : 'border-[#D9F99D]/35 bg-[#D9F99D]/10 text-[#D9F99D]'
+                }`}
+              >
+                {statusMsg}
+              </div>
+            )}
+
+            {/* Portrait Upload */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25">
+                <MemberPortrait member={alumniDraft} className="h-full w-full" roundedClass="rounded-full" />
+              </div>
+
+              <div className="flex-1 space-y-2">
+                <div className="text-[14px] font-bold text-white">
+                  Ảnh chân dung Cựu thành viên (nén gọn &lt; 500KB)
+                </div>
+                <p className="text-[12px] text-white/60">
+                  Hiển thị trên Trang 1 (Chào mừng trở về) và Thẻ Tên Vinh Danh 3D ở Trang 5.
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <input
+                    ref={alumniPortraitInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadAlumniPortrait}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => alumniPortraitInputRef.current?.click()}
+                    disabled={uploadingImg || cloudBusy}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white text-[12.5px] font-bold text-[#141414] px-3.5 hover:bg-white/90 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{uploadingImg ? 'Đang nén ảnh...' : 'Tải ảnh chân dung'}</span>
+                  </button>
+
+                  {alumniDraft.portraitUrl && (
+                    <button
+                      type="button"
+                      onClick={() => applyAlumniDraftChange({ ...alumniDraft, portraitUrl: '' })}
+                      className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
+                    >
+                      Dùng ảnh mặc định
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Alumni Core Identity & Time Together */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <span className="mb-1 block text-[11.5px] font-bold text-white/70">
+                  Danh xưng
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['Anh', 'Chị'] as AlumniHonorific[]).map((h) => {
+                    const selected = alumniDraft.honorific === h;
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() =>
+                          applyAlumniDraftChange({ ...alumniDraft, honorific: h })
+                        }
+                        className={`h-10 rounded-lg border text-[13.5px] font-extrabold transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[#D9F99D] bg-[#D9F99D]/18 text-[#D9F99D]'
+                            : 'border-white/12 bg-white/6 text-white/75 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {h}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <FieldInput
+                label="Họ và tên (không cần lặp lại Anh/Chị)"
+                value={alumniDraft.name}
+                onChange={(v) => applyAlumniDraftChange({ ...alumniDraft, name: v })}
+              />
+
+              <div className="sm:col-span-2">
+                <FieldInput
+                  label="Danh hiệu Thẻ Tên Vinh Danh (Trang 5)"
+                  value={alumniDraft.cardTitle}
+                  onChange={(v) =>
+                    applyAlumniDraftChange({ ...alumniDraft, cardTitle: v })
+                  }
+                />
+              </div>
+
+              <div>
+                <FieldInput
+                  label="Số ngày đồng hành"
+                  type="number"
+                  value={String(alumniDraft.daysTogether)}
+                  onChange={(v) => {
+                    const nextDays = Math.max(0, Math.round(Number(v) || 0));
+                    applyAlumniDraftChange({
+                      ...alumniDraft,
+                      daysTogether: nextDays,
+                      minutesTogether: nextDays * 1440,
+                    });
+                  }}
+                />
+              </div>
+
+              <div>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <FieldInput
+                      label={`Số phút đồng hành (~ ${formatAlumniNumber(alumniDraft.minutesTogether)} phút)`}
+                      type="number"
+                      value={String(alumniDraft.minutesTogether)}
+                      onChange={(v) =>
+                        applyAlumniDraftChange({
+                          ...alumniDraft,
+                          minutesTogether: Math.max(0, Math.round(Number(v) || 0)),
+                        })
+                      }
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyAlumniDraftChange({
+                        ...alumniDraft,
+                        minutesTogether: alumniDraft.daysTogether * 1440,
+                      })
+                    }
+                    className="h-10 shrink-0 rounded-lg border border-white/15 bg-white/8 px-3 text-[11.5px] font-bold text-white/85 hover:bg-white/14 cursor-pointer"
+                  >
+                    = Ngày × 1.440
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Memory Photos for Page 3 */}
+            <div className="space-y-4 border-t border-white/10 pt-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[15px] font-extrabold text-white">
+                    Bộ ảnh kỷ niệm riêng (Trang 3 · {alumniDraft.customPhotos.length}/{MAX_ALUMNI_CUSTOM_PHOTOS} ảnh)
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-white/60">
+                    Nếu chưa tải ảnh riêng, Trang 3 sẽ tự động hiển thị bộ 22 ảnh kỷ niệm chung của nhà Unicorn.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={alumniMemoryInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleUploadAlumniMemoryPhotos}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => alumniMemoryInputRef.current?.click()}
+                    disabled={
+                      uploadingAlumniPhotos ||
+                      cloudBusy ||
+                      alumniDraft.customPhotos.length >= MAX_ALUMNI_CUSTOM_PHOTOS
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-45 cursor-pointer"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingAlumniPhotos
+                        ? 'Đang nén ảnh...'
+                        : 'Tải thêm ảnh kỷ niệm'}
+                    </span>
+                  </button>
+
+                  {alumniDraft.customPhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyAlumniDraftChange({ ...alumniDraft, customPhotos: [] })
+                      }
+                      className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
+                    >
+                      Xóa hết ảnh riêng
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {alumniDraft.customPhotos.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {alumniDraft.customPhotos.map((photoSrc, idx) => (
+                    <div
+                      key={idx}
+                      className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/15 bg-black/50"
+                    >
+                      <img
+                        src={photoSrc}
+                        alt={`Kỷ niệm ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAlumniMemoryPhoto(idx)}
+                        aria-label={`Xóa ảnh kỷ niệm ${idx + 1}`}
+                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/25 transition-colors hover:bg-[#EF4444] cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="absolute bottom-1.5 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-extrabold text-white/85">
+                        #{idx + 1}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-6 text-center text-[12.5px] text-white/55">
+                  Chưa có ảnh kỷ niệm riêng — đang dùng bộ 22 ảnh chung của nhà Unicorn.
+                </div>
+              )}
+            </div>
+
+            {/* Danger Zone */}
+            <div className="flex items-center justify-end border-t border-white/10 pt-4">
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={handleDeleteAlumni}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#F87171]/35 px-3.5 text-[12.5px] font-bold text-[#F87171] hover:bg-[#F87171]/15 disabled:opacity-45 cursor-pointer"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Xóa cựu thành viên này</span>
               </button>
             </div>
           </section>

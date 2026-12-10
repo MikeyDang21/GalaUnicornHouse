@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Play } from 'lucide-react';
-import { MemberProfile } from '../types';
-import { lookupMemberForEntry } from '../data/members';
+import { AlumniProfile, MemberProfile } from '../types';
+import { lookupWrappedEntry } from '../data/alumni';
 import { UnicornMark } from './UnicornMark';
 
 interface HomeEntryProps {
   members: MemberProfile[];
+  alumni: AlumniProfile[];
   onSelectMember: (member: MemberProfile) => void;
+  onSelectAlumni: (alumni: AlumniProfile) => void;
   onPlayDemo: () => void;
 }
 
 export const HomeEntry: React.FC<HomeEntryProps> = ({
   members,
+  alumni,
   onSelectMember,
+  onSelectAlumni,
   onPlayDemo,
 }) => {
   const [fullName, setFullName] = useState('');
@@ -30,14 +34,19 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
       return;
     }
 
-    const result = lookupMemberForEntry(
+    const result = lookupWrappedEntry(
       members,
+      alumni,
       fullName,
       needsMssv ? mssv : undefined
     );
 
     if (result.status === 'matched') {
-      onSelectMember(result.member);
+      if (result.kind === 'alumni') {
+        onSelectAlumni(result.alumni);
+      } else {
+        onSelectMember(result.member);
+      }
       return;
     }
 
@@ -95,7 +104,7 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
         </h1>
 
         <p className="mt-3 text-[14.5px] font-medium leading-[1.55] text-[#F4F4F5]/85">
-          Nhập họ và tên để khám phá hành trình, thẻ tính cách 3D và thứ hạng Top 50 dành riêng cho bạn.
+          Nhập họ và tên để khám phá hành trình, thẻ vinh danh 3D và dấu ấn Unicorn dành riêng cho bạn.
         </p>
 
         {/* Minimal Frosted Input Form directly over canvas */}

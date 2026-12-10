@@ -119,9 +119,78 @@
         "updatedAt"
       ]
     },
+    "Alumni": {
+      "title": "Alumni",
+      "description": "Public 2026 Wrapped showcase profile for Unicorn House alumni or honored guests (non-PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "honorific": {
+          "type": "string",
+          "enum": ["Anh", "Chị"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "daysTogether": {
+          "type": "number"
+        },
+        "minutesTogether": {
+          "type": "number"
+        },
+        "cardTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "portraitUrl": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "avatarSeed": {
+          "type": "number"
+        },
+        "avatarPalette": {
+          "type": "array"
+        },
+        "customPhotos": {
+          "type": "array",
+          "description": "Up to 8 compressed custom memory photos (each <= 100KB) for Alumni Wrapped Page 3."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "honorific",
+        "name",
+        "daysTogether",
+        "minutesTogether",
+        "cardTitle",
+        "portraitUrl",
+        "avatarSeed",
+        "avatarPalette",
+        "customPhotos",
+        "visibility",
+        "updatedAt"
+      ]
+    },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Authorized admin record granting write access to Unicorn Wrapped members.",
+      "description": "Authorized admin record granting write access to Unicorn Wrapped members and alumni.",
       "type": "object",
       "properties": {
         "uid": {
@@ -147,9 +216,13 @@
       "schema": { "$ref": "#/entities/Member" },
       "description": "Collection of up to 50 Unicorn Wrapped 2026 member showcase profiles."
     },
+    "/alumni/{alumniId}": {
+      "schema": { "$ref": "#/entities/Alumni" },
+      "description": "Collection of up to 30 Unicorn Wrapped 2026 alumni and guest profiles."
+    },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Trusted allowlist of admin UIDs permitted to manage wrapped member records."
+      "description": "Trusted allowlist of admin UIDs permitted to manage wrapped member and alumni records."
     }
   }
 }

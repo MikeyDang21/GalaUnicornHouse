@@ -129,6 +129,38 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidAlumni(data, alumniId) {
+      return data.keys().hasAll([
+          'id', 'honorific', 'name', 'daysTogether', 'minutesTogether',
+          'cardTitle', 'portraitUrl', 'avatarSeed', 'avatarPalette',
+          'customPhotos', 'visibility', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'honorific', 'name', 'daysTogether', 'minutesTogether',
+          'cardTitle', 'portraitUrl', 'avatarSeed', 'avatarPalette',
+          'customPhotos', 'visibility', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == alumniId
+        && data.honorific in ['Anh', 'Chị']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.daysTogether is number && data.daysTogether >= 0 && data.daysTogether <= 36600
+        && data.minutesTogether is number && data.minutesTogether >= 0 && data.minutesTogether <= 52704000
+        && data.cardTitle is string && data.cardTitle.size() >= 1 && data.cardTitle.size() <= 140
+        && data.portraitUrl is string && data.portraitUrl.size() <= 500000
+        && data.avatarSeed is number
+        && data.avatarPalette is list && data.avatarPalette.size() == 3
+        && data.avatarPalette[0] is string && data.avatarPalette[0].size() <= 24
+        && data.avatarPalette[1] is string && data.avatarPalette[1].size() <= 24
+        && data.avatarPalette[2] is string && data.avatarPalette[2].size() <= 24
+        && data.customPhotos is list && data.customPhotos.size() <= 8
+        && (data.customPhotos.size() == 0 || (
+          data.customPhotos[0] is string && data.customPhotos[0].size() <= 100000
+        ))
+        && data.visibility == 'public'
+        && data.updatedAt == request.time;
+    }
+
     function isValidAdminUser(data, adminId) {
       return data.keys().hasAll(['uid', 'email', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'createdAt'])
@@ -156,6 +188,25 @@ service cloud.firestore {
           'activities', 'rank', 'rankScore', 'topPercent', 'visibility', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Public Wrapped Alumni Showcase Profiles (non-PII)
+    match /alumni/{alumniId} {
+      allow get: if isValidId(alumniId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(alumniId)
+        && isValidAlumni(incoming(), alumniId);
+      allow update: if isValidAlumni(incoming(), alumniId)
+        && isAdmin()
+        && isValidId(alumniId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'honorific', 'name', 'daysTogether', 'minutesTogether',
+          'cardTitle', 'portraitUrl', 'avatarSeed', 'avatarPalette',
+          'customPhotos', 'visibility', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(alumniId);
     }
 
     // Trusted Admin Allowlist

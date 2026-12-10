@@ -1,8 +1,13 @@
 import React from 'react';
 import { MemberProfile } from '../types';
 
+export type PortraitSubject = Pick<
+  MemberProfile,
+  'id' | 'name' | 'portraitUrl' | 'avatarSeed' | 'avatarPalette'
+>;
+
 interface MemberPortraitProps {
-  member: MemberProfile;
+  member: PortraitSubject;
   className?: string;
   roundedClass?: string;
   alt?: string;

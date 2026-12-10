@@ -8,8 +8,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { MemberProfile } from '../types';
-import { renderSlidePngBlob, SlideExportOptions } from '../utils/slideExporter';
+import { AlumniProfile, MemberProfile } from '../types';
+import {
+  renderAlumniSlidePngBlob,
+  renderSlidePngBlob,
+  SlideExportOptions,
+} from '../utils/slideExporter';
+import { getAlumniDisplayName } from '../data/alumni';
 import { SpotifyToast } from './SpotifyToast';
 import {
   copyMemberShareUrl,
@@ -29,9 +34,11 @@ export interface ShareInitialPayload {
 interface ShareSlideModalProps {
   isOpen: boolean;
   onClose: () => void;
-  member: MemberProfile;
+  member?: MemberProfile;
+  alumni?: AlumniProfile;
   slideIndex: number;
   slideLabel: string;
+  totalSlides?: number;
   exportOptions?: SlideExportOptions;
   initialPayload?: ShareInitialPayload | null;
 }
@@ -40,8 +47,10 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
   isOpen,
   onClose,
   member,
+  alumni,
   slideIndex,
   slideLabel,
+  totalSlides,
   exportOptions,
   initialPayload,
 }) => {
@@ -56,11 +65,21 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
 
   const isIos = useMemo(() => isIosDevice(), []);
 
-  const shareUrl = useMemo(() => getMemberShareUrl(member.id), [member.id]);
+  const entityKind: 'member' | 'alumni' = alumni ? 'alumni' : 'member';
+  const entityId = alumni ? alumni.id : member?.id ?? '';
+  const entityDisplayName = alumni
+    ? getAlumniDisplayName(alumni)
+    : member?.name ?? 'Unicorn';
+  const resolvedTotalSlides = totalSlides ?? (alumni ? 5 : 6);
+
+  const shareUrl = useMemo(
+    () => getMemberShareUrl(entityId, entityKind),
+    [entityId, entityKind]
+  );
 
   const filename = useMemo(
-    () => createSlidePngFilename(member.id, slideIndex),
-    [member.id, slideIndex]
+    () => createSlidePngFilename(entityId, slideIndex),
+    [entityId, slideIndex]
   );
 
   const showToast = useCallback((msg: string) => {
@@ -81,6 +100,16 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
       }
     };
   }, []);
+
+  const renderTargetBlob = useCallback(async (): Promise<Blob> => {
+    if (alumni) {
+      return renderAlumniSlidePngBlob(alumni, slideIndex, exportOptions);
+    }
+    if (member) {
+      return renderSlidePngBlob(member, slideIndex, exportOptions);
+    }
+    throw new Error('Missing profile');
+  }, [alumni, member, slideIndex, exportOptions]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -113,7 +142,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
     setPreviewUrl('');
     setFeedback(null);
 
-    renderSlidePngBlob(member, slideIndex, exportOptions)
+    renderTargetBlob()
       .then((rendered) => {
         if (cancelled) return;
         createdUrl = URL.createObjectURL(rendered);
@@ -135,16 +164,17 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
     };
   }, [
     isOpen,
-    member,
+    renderTargetBlob,
     slideIndex,
     exportOptions?.slide3Flipped,
     exportOptions?.slide5Flipped,
+    exportOptions?.alumniPhotoIndex,
     initialPayload,
   ]);
 
   const ensureBlob = async (): Promise<Blob> => {
     if (blob) return blob;
-    const rendered = await renderSlidePngBlob(member, slideIndex, exportOptions);
+    const rendered = await renderTargetBlob();
     setBlob(rendered);
     return rendered;
   };
@@ -156,7 +186,12 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
       const activeBlob = await ensureBlob();
 
       if (intent === 'save') {
-        const outcome = await saveImageToDevice(activeBlob, member.id, filename);
+        const outcome = await saveImageToDevice(
+          activeBlob,
+          entityId,
+          filename,
+          entityKind
+        );
         if (outcome.status !== 'cancelled') {
           showToast(outcome.toastMessage);
           setFeedback(outcome.toastMessage);
@@ -184,7 +219,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
   };
 
   const handleCopyLink = async () => {
-    const ok = await copyMemberShareUrl(member.id);
+    const ok = await copyMemberShareUrl(entityId, entityKind);
     if (ok) {
       setCopiedLink(true);
       setFeedback('Đã sao chép link trang Unicorn Wrapped!');
@@ -230,11 +265,11 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#D9F99D]">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>
-                    Trang {slideIndex + 1}/6 · {slideLabel}
+                    Trang {slideIndex + 1}/{resolvedTotalSlides} · {slideLabel}
                   </span>
                 </div>
                 <h3 className="mt-1 font-display-wrapped text-[20px] font-extrabold text-white">
-                  Chia sẻ & Lưu ảnh 9:16
+                  Chia sẻ &amp; Lưu ảnh 9:16
                 </h3>
               </div>
               <button
@@ -260,7 +295,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
                 ) : (
                   <img
                     src={previewUrl}
-                    alt={`Unicorn Wrapped 2026 - ${member.name}`}
+                    alt={`Unicorn Wrapped 2026 - ${entityDisplayName}`}
                     className="h-full w-full object-contain select-auto"
                     style={{ WebkitTouchCallout: 'default' }}
                   />
@@ -270,7 +305,7 @@ export const ShareSlideModal: React.FC<ShareSlideModalProps> = ({
               <p className="mt-2.5 text-center text-[11.5px] font-medium text-white/60">
                 {isIos
                   ? 'Ảnh chuẩn 9:16 · Có thể nhấn giữ vào ảnh để Lưu vào Ảnh (Photos)'
-                  : `Ảnh 1080×1920 sắc nét của ${member.name}`}
+                  : `Ảnh 1080×1920 sắc nét của ${entityDisplayName}`}
               </p>
             </div>
 

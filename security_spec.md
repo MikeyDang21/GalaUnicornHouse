@@ -1,16 +1,18 @@
 # Security Specification: Unicorn Wrapped 2026
 
 ## 1. Data Invariants
-1. **Non-PII Public Showcase (`members/{memberId}`):**
+1. **Non-PII Public Showcase (`members/{memberId}` & `alumni/{alumniId}`):**
    - `members` documents contain only public Wrapped showcase fields (`id`, `name`, `mssv`, `role`, `department`, `portraitUrl`, `avatarSeed`, `avatarPalette`, `introHeadline`, `introSubline`, `daysTogether`, `daysSubline`, `personality`, `projects`, `rank`, `rankScore`, `topPercent`, `visibility`, `updatedAt`) and contain zero PII (`email`, `phone`, `address`).
-   - `visibility` MUST equal `'public'` on every member document, and public `list` queries MUST explicitly filter `where('visibility', '==', 'public')`.
+   - `alumni` documents contain only public Alumni Wrapped fields (`id`, `honorific`, `name`, `daysTogether`, `minutesTogether`, `cardTitle`, `portraitUrl`, `avatarSeed`, `avatarPalette`, `customPhotos`, `visibility`, `updatedAt`) and contain zero PII.
+   - `visibility` MUST equal `'public'` on every member and alumni document, and public `list` queries MUST explicitly filter `where('visibility', '==', 'public')`.
 2. **Strict Admin Write Gate (`isAdmin()`):**
-   - Public visitors on `/` can never create, update, or delete `members` or `admins` documents.
-   - Only verified Google-authenticated admins (`request.auth.token.email_verified == true` AND either `/admins/{uid}` exists or `request.auth.token.email in ['locdanghuynhtan1@gmail.com', 'mikeydang735@gmail.com', 'phuongnhdse182276@fpt.edu.vn', 'suongltkse180233@fpt.edu.vn']`) can mutate `members` or `admins`.
+   - Public visitors on `/` can never create, update, or delete `members`, `alumni`, or `admins` documents.
+   - Only verified Google-authenticated admins (`request.auth.token.email_verified == true` AND either `/admins/{uid}` exists or `request.auth.token.email in ['locdanghuynhtan1@gmail.com', 'mikeydang735@gmail.com', 'phuongnhdse182276@fpt.edu.vn', 'suongltkse180233@fpt.edu.vn']`) can mutate `members`, `alumni`, or `admins`.
 3. **Document & Portrait Boundaries:**
-   - Document IDs MUST match `^[a-zA-Z0-9_-]+$` and `1 <= size <= 128`, and `data.id == memberId`.
+   - Document IDs MUST match `^[a-zA-Z0-9_-]+$` and `1 <= size <= 128`, and `data.id == memberId` / `data.id == alumniId`.
    - `portraitUrl` MUST be a string `<= 500000` characters (`< 500KB` compressed base64).
    - `projects` MUST contain between `1` and `5` items; `avatarPalette` MUST contain exactly `3` color strings; `rank` MUST be `1..50`; `activities` MUST contain `<= 30` entries and allow `title` (`<= 160` chars) and `points` (`0..1000000`).
+   - `alumni.customPhotos` MUST contain `<= 8` compressed image strings (`<= 100000` chars each), `alumni.honorific` MUST be `'Anh' | 'Chị'`.
    - `updatedAt` MUST equal `request.time` on every create and update.
 4. **Strict Key Allowlisting & Immutability:**
    - Every create and update validates exact allowed keys (`hasAll` / `hasOnly`) and `affectedKeys().hasOnly(...)` to block shadow/ghost fields, while `id` remains immutable after creation.

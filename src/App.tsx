@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_MEMBERS, MemberProfile } from './types';
+import { AlumniProfile, MAX_ALUMNI, MAX_MEMBERS, MemberProfile } from './types';
 import {
   MembersSyncStatus,
   deleteMemberFromFirestore,
@@ -12,6 +12,17 @@ import {
   subscribeMembersFromFirestore,
   syncMembersBatchToFirestore,
 } from './data/members';
+import {
+  deleteAlumniFromFirestore,
+  loadAlumni,
+  normalizeAlumniProfile,
+  resetAlumniInFirestore,
+  resetAlumniToDefault,
+  saveAlumni,
+  saveAlumniToFirestore,
+  subscribeAlumniFromFirestore,
+  syncAlumniBatchToFirestore,
+} from './data/alumni';
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import {
   ShaderInteraction,
@@ -22,6 +33,7 @@ import { FilmGrainOverlay } from './components/FilmGrainOverlay';
 import { StardustOverlay } from './components/StardustOverlay';
 import { HomeEntry } from './components/HomeEntry';
 import { StoryStage } from './components/StoryStage';
+import { AlumniStoryStage } from './components/AlumniStoryStage';
 import { AdminPanel, CloudWriteResult } from './components/AdminPanel';
 import {
   BackgroundMusicPlayer,
@@ -31,7 +43,7 @@ import { IntroStep, MomentPackPhase, UnicornIntroSting } from './components/Unic
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WrappedMusicTrack } from './data/projectTracks';
 
-type AppRoute = 'home' | 'story' | 'admin';
+type AppRoute = 'home' | 'story' | 'alumni-story' | 'admin';
 
 function formatCloudErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -57,6 +69,8 @@ function isAdminLocation(): boolean {
 export default function App() {
   const [members, setMembers] = useState<MemberProfile[]>(() => loadMembers());
   const [syncStatus, setSyncStatus] = useState<MembersSyncStatus>('fallback');
+  const [alumni, setAlumni] = useState<AlumniProfile[]>(() => loadAlumni());
+  const [alumniSyncStatus, setAlumniSyncStatus] = useState<MembersSyncStatus>('fallback');
   const [route, setRoute] = useState<AppRoute>(() => {
     if (isAdminLocation()) {
       return 'admin';
@@ -68,6 +82,14 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       const qMember = params.get('member');
       if (qMember) return qMember;
+    }
+    return '';
+  });
+  const [activeAlumniId, setActiveAlumniId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const qAlumni = params.get('alumni');
+      if (qAlumni) return qAlumni;
     }
     return '';
   });
@@ -100,15 +122,36 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Auto-enter story if ?member=id query param matches a member
+  // Real-time Firestore listener for Alumni collection
   useEffect(() => {
+    const unsubscribe = subscribeAlumniFromFirestore(
+      (cloudAlumni) => {
+        setAlumni(cloudAlumni);
+      },
+      (status) => {
+        setAlumniSyncStatus(status);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
+  // Auto-enter story if ?member=id or ?alumni=id query param matches
+  useEffect(() => {
+    if (route === 'home' && activeAlumniId) {
+      const foundAlumni = alumni.find((a) => a.id === activeAlumniId);
+      if (foundAlumni) {
+        setThermalVariant('intro');
+        setRoute('alumni-story');
+        return;
+      }
+    }
     if (route === 'home' && activeMemberId) {
       const found = members.find((m) => m.id === activeMemberId);
       if (found) {
         setRoute('story');
       }
     }
-  }, [activeMemberId, members, route]);
+  }, [activeAlumniId, activeMemberId, alumni, members, route]);
 
   // Sync browser back/forward button & hash navigation
   useEffect(() => {
@@ -119,13 +162,22 @@ export default function App() {
         setRoute('admin');
       } else {
         const params = new URLSearchParams(window.location.search);
+        const qAlumni = params.get('alumni');
         const qMember = params.get('member');
-        if (qMember && members.some((m) => m.id === qMember)) {
+        if (qAlumni && alumni.some((a) => a.id === qAlumni)) {
+          setActiveAlumniId(qAlumni);
+          setActiveMemberId('');
+          setThermalVariant('intro');
+          setRoute('alumni-story');
+        } else if (qMember && members.some((m) => m.id === qMember)) {
           setActiveMemberId(qMember);
+          setActiveAlumniId('');
           setRoute('story');
         } else {
           musicRef.current?.stop();
           setActiveProjectTrack(null);
+          setActiveMemberId('');
+          setActiveAlumniId('');
           setRoute('home');
           setThermalVariant('selector');
         }
@@ -137,15 +189,19 @@ export default function App() {
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('hashchange', syncFromLocation);
     };
-  }, [members]);
+  }, [alumni, members]);
 
   const activeMember =
     members.find((m) => m.id === activeMemberId) || members[0];
+
+  const activeAlumni =
+    alumni.find((a) => a.id === activeAlumniId) || alumni[0];
 
   const handleSelectMember = useCallback((m: MemberProfile) => {
     setActiveProjectTrack(null);
     musicRef.current?.playWithFadeIn();
     setSoundEnabled(true);
+    setActiveAlumniId('');
     setActiveMemberId(m.id);
     setThermalVariant('globe');
     setIntroInitialStep('logo');
@@ -154,6 +210,18 @@ export default function App() {
     setShowIntroSting(true);
     setRoute('story');
     window.history.pushState({}, '', `/?member=${encodeURIComponent(m.id)}`);
+  }, []);
+
+  const handleSelectAlumni = useCallback((a: AlumniProfile) => {
+    setActiveProjectTrack(null);
+    musicRef.current?.playWithFadeIn();
+    setSoundEnabled(true);
+    setActiveMemberId('');
+    setActiveAlumniId(a.id);
+    setShowIntroSting(false);
+    setThermalVariant('intro');
+    setRoute('alumni-story');
+    window.history.pushState({}, '', `/?alumni=${encodeURIComponent(a.id)}`);
   }, []);
 
   const handleExitStory = useCallback(() => {
@@ -166,6 +234,7 @@ export default function App() {
     setIntroPackPhase('sealed');
     setIntroThermalVariant('days');
     setActiveMemberId('');
+    setActiveAlumniId('');
     setRoute('home');
     setThermalVariant('selector');
     window.history.pushState({}, '', '/');
@@ -418,13 +487,144 @@ export default function App() {
     }
   }, [members]);
 
+  const handleUpsertAlumni = useCallback(
+    async (
+      alumniItem: AlumniProfile,
+      nextList: AlumniProfile[]
+    ): Promise<CloudWriteResult> => {
+      const cleanAlumni = normalizeAlumniProfile(alumniItem);
+      const cleanList = nextList
+        .slice(0, MAX_ALUMNI)
+        .map((a) => (a.id === cleanAlumni.id ? cleanAlumni : normalizeAlumniProfile(a)));
+      const localOk = saveAlumni(cleanList);
+      setAlumni(cleanList);
+
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã lưu tạm trên trình duyệt. Hãy đăng nhập Google Admin để đồng bộ lên Firestore.',
+        };
+      }
+
+      try {
+        await saveAlumniToFirestore(cleanAlumni);
+        return {
+          localSaved: localOk,
+          cloudSaved: true,
+        };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
+  const handleDeleteAlumni = useCallback(
+    async (
+      alumniId: string,
+      nextList: AlumniProfile[]
+    ): Promise<CloudWriteResult> => {
+      const cleanList = nextList.slice(0, MAX_ALUMNI);
+      const localOk = saveAlumni(cleanList);
+      setAlumni(cleanList);
+
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã xóa tạm trên trình duyệt. Đăng nhập Google Admin để xóa trên Firestore.',
+        };
+      }
+
+      try {
+        await deleteAlumniFromFirestore(alumniId);
+        return { localSaved: localOk, cloudSaved: true };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
+  const handleResetAlumniDefaults = useCallback(async (): Promise<CloudWriteResult> => {
+    const defaults = resetAlumniToDefault();
+    setAlumni(defaults);
+
+    if (!isFirebaseConfigured) {
+      return { localSaved: true, cloudSaved: false };
+    }
+    if (!auth?.currentUser) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message:
+          'Đã khôi phục 6 cựu thành viên mẫu cục bộ. Đăng nhập Google Admin để đồng bộ lên Firestore.',
+      };
+    }
+
+    try {
+      const synced = await resetAlumniInFirestore(alumni);
+      setAlumni(synced);
+      return {
+        localSaved: true,
+        cloudSaved: true,
+      };
+    } catch (err) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: formatCloudErrorMessage(err),
+      };
+    }
+  }, [alumni]);
+
+  const handleSyncAllAlumniToCloud = useCallback(async (): Promise<CloudWriteResult> => {
+    if (!isFirebaseConfigured || !auth?.currentUser) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: 'Vui lòng đăng nhập Google Admin trước khi đồng bộ lên Firestore.',
+      };
+    }
+    try {
+      await syncAlumniBatchToFirestore(alumni);
+      return {
+        localSaved: true,
+        cloudSaved: true,
+      };
+    } catch (err) {
+      return {
+        localSaved: true,
+        cloudSaved: false,
+        message: formatCloudErrorMessage(err),
+      };
+    }
+  }, [alumni]);
+
   return (
     <ErrorBoundary>
       <div className="relative min-h-[100dvh] w-full bg-[#141414] text-white overflow-x-hidden">
         {/* Persistent Hidden 2x2 YouTube Background Music Player (2026 Spotify Wrapped Theme) */}
         <BackgroundMusicPlayer
           ref={musicRef}
-          isStoryActive={route === 'story'}
+          isStoryActive={route === 'story' || route === 'alumni-story'}
           soundEnabled={soundEnabled}
           onPlaybackStateChange={setIsMusicPlaying}
         />
@@ -436,10 +636,12 @@ export default function App() {
               ? showIntroSting
                 ? introThermalVariant
                 : thermalVariant
-              : 'selector'
+              : route === 'alumni-story'
+                ? thermalVariant
+                : 'selector'
           }
           interaction={shaderInteraction}
-          paused={route === 'story' && isShareModalOpen}
+          paused={(route === 'story' || route === 'alumni-story') && isShareModalOpen}
           className="fixed inset-0 h-full w-full z-0"
         />
 
@@ -453,7 +655,9 @@ export default function App() {
         {route === 'home' && (
           <HomeEntry
             members={members}
+            alumni={alumni}
             onSelectMember={handleSelectMember}
+            onSelectAlumni={handleSelectAlumni}
             onPlayDemo={handlePlayDemo}
           />
         )}
@@ -497,16 +701,36 @@ export default function App() {
           />
         )}
 
+        {route === 'alumni-story' && activeAlumni && (
+          <AlumniStoryStage
+            alumni={activeAlumni}
+            soundEnabled={soundEnabled}
+            isMusicPlaying={soundEnabled && isMusicPlaying}
+            onToggleSound={handleToggleSound}
+            onExit={handleExitStory}
+            onVariantChange={setThermalVariant}
+            onShaderInteraction={setShaderInteraction}
+            onShareOpenChange={setIsShareModalOpen}
+          />
+        )}
+
         {route === 'admin' && (
           <AdminPanel
             members={members}
             syncStatus={syncStatus}
+            alumni={alumni}
+            alumniSyncStatus={alumniSyncStatus}
             onUpsertMember={handleUpsertMember}
             onBatchUpdateMembers={handleBatchUpdateMembers}
             onDeleteMember={handleDeleteMember}
             onResetDefaults={handleResetDefaults}
             onSyncAllToCloud={handleSyncAllToCloud}
             onPreviewMember={handleSelectMember}
+            onUpsertAlumni={handleUpsertAlumni}
+            onDeleteAlumni={handleDeleteAlumni}
+            onResetAlumniDefaults={handleResetAlumniDefaults}
+            onSyncAllAlumniToCloud={handleSyncAllAlumniToCloud}
+            onPreviewAlumni={handleSelectAlumni}
             onBackHome={handleExitStory}
           />
         )}

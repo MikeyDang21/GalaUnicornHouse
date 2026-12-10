@@ -69,5 +69,22 @@ export interface MemberProfile {
   topPercent: string;
 }
 
+export type AlumniHonorific = 'Anh' | 'Chị';
+
+export interface AlumniProfile {
+  id: string;
+  honorific: AlumniHonorific;
+  name: string;
+  daysTogether: number;
+  minutesTogether: number;
+  cardTitle: string;
+  portraitUrl: string;
+  avatarSeed: number;
+  avatarPalette: [string, string, string];
+  customPhotos: string[];
+}
+
 export const ADMIN_PIN = 'UNICORN2026';
 export const MAX_MEMBERS = 50;
+export const MAX_ALUMNI = 30;
+export const MAX_ALUMNI_CUSTOM_PHOTOS = 8;
