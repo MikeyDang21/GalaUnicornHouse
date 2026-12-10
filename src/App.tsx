@@ -343,7 +343,10 @@ export default function App() {
   );
 
   const handleBatchUpdateMembers = useCallback(
-    async (nextList: MemberProfile[]): Promise<CloudWriteResult> => {
+    async (
+      nextList: MemberProfile[],
+      changedIds?: string[]
+    ): Promise<CloudWriteResult> => {
       const cleanList = nextList
         .slice(0, MAX_MEMBERS)
         .map((m) => normalizeMemberProfile(m));
@@ -358,12 +361,15 @@ export default function App() {
           localSaved: localOk,
           cloudSaved: false,
           message:
-            'Đã tính điểm & xếp hạng tự động trên trình duyệt. Hãy đăng nhập Google Admin để đồng bộ lên Firestore.',
+            'Đã lưu thay đổi cục bộ trên trình duyệt. Hãy đăng nhập Google Admin để đồng bộ lên Firestore.',
         };
       }
 
       try {
-        const { activitiesSynced } = await syncMembersBatchToFirestore(cleanList);
+        const { activitiesSynced } = await syncMembersBatchToFirestore(
+          cleanList,
+          changedIds
+        );
         return {
           localSaved: localOk,
           cloudSaved: true,

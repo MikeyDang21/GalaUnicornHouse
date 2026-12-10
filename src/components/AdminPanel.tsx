@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   Cloud,
   CloudUpload,
@@ -19,6 +20,8 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
@@ -50,6 +53,7 @@ import {
   createCustomActivityEntry,
   formatScoreNumber,
   getActivityPoints,
+  getAllParticipatedProjects,
   getCustomActivityPalette,
   isCustomActivityId,
   normalizeActivities,
@@ -94,7 +98,10 @@ interface AdminPanelProps {
     member: MemberProfile,
     nextList: MemberProfile[]
   ) => Promise<CloudWriteResult>;
-  onBatchUpdateMembers: (nextList: MemberProfile[]) => Promise<CloudWriteResult>;
+  onBatchUpdateMembers: (
+    nextList: MemberProfile[],
+    changedIds?: string[]
+  ) => Promise<CloudWriteResult>;
   onDeleteMember: (
     memberId: string,
     nextList: MemberProfile[]
@@ -114,6 +121,27 @@ interface AdminPanelProps {
   onSyncAllAlumniToCloud: () => Promise<CloudWriteResult>;
   onPreviewAlumni: (alumniItem: AlumniProfile) => void;
   onBackHome: () => void;
+}
+
+interface EventCatalogEntry {
+  key: string;
+  isCustom: boolean;
+  fixedId?: UnicornActivityId;
+  title: string;
+  description: string;
+  rolePlaceholder: string;
+  defaultRole: string;
+  defaultPoints: number;
+  palette: [string, string];
+  badge?: string;
+  normalizedTitle: string;
+}
+
+interface EventMemberDraft {
+  participated: boolean;
+  role: string;
+  points: number;
+  imageUrl?: string;
 }
 
 const MAX_ALUMNI_FIRESTORE_JSON_BYTES = 920_000;
@@ -158,12 +186,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
   const unlocked = pinUnlocked || isAuthorizedGoogleAdmin;
 
-  const [activeTab, setActiveTab] = useState<'members' | 'alumni'>('members');
+  const [activeTab, setActiveTab] = useState<'members' | 'events' | 'alumni'>('members');
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<MemberProfile | null>(members[0] || null);
   const [isDirty, setIsDirty] = useState(false);
   const [hasRemoteUpdate, setHasRemoteUpdate] = useState(false);
+
+  const [selectedEventKey, setSelectedEventKey] = useState<string>('on-thi-tieng-anh');
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventParticipantSearch, setEventParticipantSearch] = useState('');
+  const [eventAddSearch, setEventAddSearch] = useState('');
+  const [extraCustomEvents, setExtraCustomEvents] = useState<EventCatalogEntry[]>([]);
+  const [showNewEventForm, setShowNewEventForm] = useState(false);
+  const [newEventTitle, setNewEventTitle] = useState('');
+  const [newEventPoints, setNewEventPoints] = useState<number>(6500);
+  const [eventPendingMap, setEventPendingMap] = useState<Record<string, EventMemberDraft>>({});
+  const [eventSelectedToAdd, setEventSelectedToAdd] = useState<string[]>([]);
+  const [eventDefaultRoleDraft, setEventDefaultRoleDraft] = useState<string>('');
+  const [eventDefaultPointsDraft, setEventDefaultPointsDraft] = useState<number>(6500);
+  const [eventCustomTitleDraft, setEventCustomTitleDraft] = useState<string>('');
+  const [uploadingEventImage, setUploadingEventImage] = useState(false);
+  const eventImageInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedAlumniId, setSelectedAlumniId] = useState<string>(alumni[0]?.id || '');
   const [alumniSearch, setAlumniSearch] = useState('');
@@ -304,6 +348,157 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       );
     });
   }, [alumni, alumniSearch]);
+
+  const eventCatalog = useMemo<EventCatalogEntry[]>(() => {
+    const fixed: EventCatalogEntry[] = UNICORN_ACTIVITIES.map((def) => ({
+      key: def.id,
+      isCustom: false,
+      fixedId: def.id,
+      title: def.title,
+      description: def.description,
+      rolePlaceholder: def.rolePlaceholder,
+      defaultRole: def.defaultRole,
+      defaultPoints: def.defaultPoints,
+      palette: def.palette,
+      badge: def.badge,
+      normalizedTitle: normalizeVietnameseText(def.title),
+    }));
+
+    const customByNorm = new Map<string, EventCatalogEntry>();
+    for (const extra of extraCustomEvents) {
+      customByNorm.set(extra.normalizedTitle, extra);
+    }
+
+    for (const m of members) {
+      const acts = normalizeActivities(m.activities);
+      for (const act of acts) {
+        if (!isCustomActivityId(act.id)) continue;
+        const cleanTitle = (act.title || '').trim();
+        if (!cleanTitle) continue;
+        const norm = normalizeVietnameseText(cleanTitle);
+        if (!norm || customByNorm.has(norm)) continue;
+        customByNorm.set(norm, {
+          key: `custom:${norm}`,
+          isCustom: true,
+          title: cleanTitle,
+          description: 'Sự kiện thêm ngoài 8 hoạt động cố định',
+          rolePlaceholder: 'Trưởng ban, Hậu cần, Media, Thành viên tham gia...',
+          defaultRole: 'Thành viên tham gia',
+          defaultPoints:
+            typeof act.points === 'number' && Number.isFinite(act.points)
+              ? clampActivityPoints(act.points)
+              : 5_000,
+          palette: getCustomActivityPalette(act.id),
+          normalizedTitle: norm,
+        });
+      }
+    }
+
+    return [...fixed, ...Array.from(customByNorm.values())];
+  }, [members, extraCustomEvents]);
+
+  const selectedEvent = useMemo(
+    () =>
+      eventCatalog.find((e) => e.key === selectedEventKey) ?? eventCatalog[0] ?? null,
+    [eventCatalog, selectedEventKey]
+  );
+
+  const countParticipantsForEvent = (ev: EventCatalogEntry): number => {
+    let count = 0;
+    for (const m of members) {
+      const acts = normalizeActivities(m.activities);
+      if (ev.isCustom) {
+        if (
+          acts.some(
+            (a) =>
+              isCustomActivityId(a.id) &&
+              a.participated &&
+              normalizeVietnameseText(a.title || '') === ev.normalizedTitle
+          )
+        ) {
+          count += 1;
+        }
+      } else {
+        if (acts.some((a) => a.id === ev.fixedId && a.participated)) {
+          count += 1;
+        }
+      }
+    }
+    return count;
+  };
+
+  const filteredEventList = useMemo(() => {
+    const q = normalizeVietnameseText(eventSearch);
+    if (!q) return eventCatalog;
+    return eventCatalog.filter(
+      (ev) =>
+        ev.normalizedTitle.includes(q) ||
+        normalizeVietnameseText(ev.description).includes(q)
+    );
+  }, [eventCatalog, eventSearch]);
+
+  const getBaseEventEntry = (
+    m: MemberProfile,
+    ev: EventCatalogEntry
+  ): UnicornActivityEntry | null => {
+    const acts = normalizeActivities(m.activities);
+    if (ev.isCustom) {
+      return (
+        acts.find(
+          (a) =>
+            isCustomActivityId(a.id) &&
+            normalizeVietnameseText(a.title || '') === ev.normalizedTitle
+        ) ?? null
+      );
+    }
+    return acts.find((a) => a.id === ev.fixedId) ?? null;
+  };
+
+  const getEffectiveMemberEventState = (
+    m: MemberProfile,
+    ev: EventCatalogEntry
+  ): EventMemberDraft => {
+    const pending = eventPendingMap[m.id];
+    if (pending) return pending;
+    const base = getBaseEventEntry(m, ev);
+    return {
+      participated: Boolean(base?.participated),
+      role: base?.role || '',
+      points:
+        typeof base?.points === 'number' && Number.isFinite(base.points)
+          ? clampActivityPoints(base.points)
+          : ev.defaultPoints,
+      ...(base?.imageUrl ? { imageUrl: base.imageUrl } : {}),
+    };
+  };
+
+  const selectEvent = (ev: EventCatalogEntry) => {
+    setSelectedEventKey(ev.key);
+    setEventPendingMap({});
+    setEventSelectedToAdd([]);
+    setEventParticipantSearch('');
+    setEventAddSearch('');
+    setEventDefaultRoleDraft(ev.defaultRole);
+    setEventDefaultPointsDraft(ev.defaultPoints);
+    setEventCustomTitleDraft(ev.title);
+    setStatusMsg('');
+  };
+
+  useEffect(() => {
+    if (!selectedEvent) return;
+    setEventDefaultRoleDraft(selectedEvent.defaultRole);
+    setEventDefaultPointsDraft(selectedEvent.defaultPoints);
+    setEventCustomTitleDraft(selectedEvent.title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEvent?.key]);
+
+  const isEventDirty = Boolean(
+    selectedEvent &&
+      (Object.keys(eventPendingMap).length > 0 ||
+        (selectedEvent.isCustom &&
+          eventCustomTitleDraft.trim().length > 0 &&
+          eventCustomTitleDraft.trim() !== selectedEvent.title))
+  );
 
   const setFeedback = (msg: string, tone: 'ok' | 'warn' = 'ok') => {
     setStatusMsg(msg);
@@ -1062,6 +1257,351 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  const handleCreateCustomEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = newEventTitle.trim().slice(0, 160);
+    if (!cleanTitle) {
+      setFeedback('Vui lòng nhập tên sự kiện mới.', 'warn');
+      return;
+    }
+    const norm = normalizeVietnameseText(cleanTitle);
+    const existing = eventCatalog.find((ev) => ev.normalizedTitle === norm);
+    if (existing) {
+      selectEvent(existing);
+      setShowNewEventForm(false);
+      setNewEventTitle('');
+      setFeedback(`Sự kiện "${existing.title}" đã tồn tại — đã mở danh sách tham gia.`);
+      return;
+    }
+    const key = `custom:${norm}`;
+    const safePoints = clampActivityPoints(newEventPoints);
+    const created: EventCatalogEntry = {
+      key,
+      isCustom: true,
+      title: cleanTitle,
+      description: 'Sự kiện thêm ngoài 8 hoạt động cố định',
+      rolePlaceholder: 'Trưởng ban, Hậu cần, Media, Thành viên tham gia...',
+      defaultRole: 'Thành viên tham gia',
+      defaultPoints: safePoints,
+      palette: getCustomActivityPalette(key),
+      normalizedTitle: norm,
+    };
+    setExtraCustomEvents((prev) => [...prev, created]);
+    selectEvent(created);
+    setShowNewEventForm(false);
+    setNewEventTitle('');
+    setNewEventPoints(6500);
+    setFeedback(
+      `Đã tạo sự kiện "${cleanTitle}". Hãy chọn thành viên tham gia và bấm Lưu sự kiện.`
+    );
+  };
+
+  const updateMemberEventDraft = (
+    m: MemberProfile,
+    patch: Partial<EventMemberDraft>
+  ) => {
+    if (!selectedEvent) return;
+    const current = getEffectiveMemberEventState(m, selectedEvent);
+    setEventPendingMap((prev) => ({
+      ...prev,
+      [m.id]: {
+        ...current,
+        ...patch,
+      },
+    }));
+  };
+
+  const handleAddSelectedToEvent = (targetIds: string[]) => {
+    if (!selectedEvent || targetIds.length === 0) return;
+    const defaultRole = eventDefaultRoleDraft.trim();
+    const defaultPts = clampActivityPoints(eventDefaultPointsDraft);
+
+    setEventPendingMap((prev) => {
+      const next = { ...prev };
+      for (const mId of targetIds) {
+        const m = members.find((item) => item.id === mId);
+        if (!m) continue;
+        const base = getBaseEventEntry(m, selectedEvent);
+        const existingState = prev[mId];
+        next[mId] = {
+          participated: true,
+          role: existingState?.role || base?.role || defaultRole,
+          points:
+            existingState?.points !== undefined
+              ? existingState.points
+              : typeof base?.points === 'number'
+                ? clampActivityPoints(base.points)
+                : defaultPts,
+          ...(existingState?.imageUrl || base?.imageUrl
+            ? { imageUrl: existingState?.imageUrl || base?.imageUrl }
+            : {}),
+        };
+      }
+      return next;
+    });
+
+    setEventSelectedToAdd((prev) => prev.filter((id) => !targetIds.includes(id)));
+  };
+
+  const handleApplyDefaultPointsToAllParticipants = () => {
+    if (!selectedEvent) return;
+    const pts = clampActivityPoints(eventDefaultPointsDraft);
+    const roleFill = eventDefaultRoleDraft.trim();
+    setEventPendingMap((prev) => {
+      const next = { ...prev };
+      for (const m of members) {
+        const curr = next[m.id] ?? (() => {
+          const base = getBaseEventEntry(m, selectedEvent);
+          return {
+            participated: Boolean(base?.participated),
+            role: base?.role || '',
+            points:
+              typeof base?.points === 'number'
+                ? clampActivityPoints(base.points)
+                : selectedEvent.defaultPoints,
+            ...(base?.imageUrl ? { imageUrl: base.imageUrl } : {}),
+          };
+        })();
+        if (!curr.participated) continue;
+        next[m.id] = {
+          ...curr,
+          points: pts,
+          role: curr.role.trim() ? curr.role : roleFill,
+        };
+      }
+      return next;
+    });
+    setFeedback(
+      `Đã đặt ${formatScoreNumber(pts)}đ cho các thành viên trong danh sách (bấm Lưu sự kiện để đồng bộ).`
+    );
+  };
+
+  const handleUploadSharedEventImage = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedEvent) return;
+    setUploadingEventImage(true);
+    setStatusMsg('');
+    try {
+      const compressed = await compressPortraitFile(file, 200, 0.78);
+      if (compressed.length > 140_000) {
+        setFeedback('Ảnh sự kiện quá lớn, vui lòng chọn ảnh khác nhẹ hơn.', 'warn');
+        return;
+      }
+      let updatedCount = 0;
+      setEventPendingMap((prev) => {
+        const next = { ...prev };
+        for (const m of members) {
+          const base = getBaseEventEntry(m, selectedEvent);
+          const curr = prev[m.id] ?? {
+            participated: Boolean(base?.participated),
+            role: base?.role || '',
+            points:
+              typeof base?.points === 'number'
+                ? clampActivityPoints(base.points)
+                : selectedEvent.defaultPoints,
+            ...(base?.imageUrl ? { imageUrl: base.imageUrl } : {}),
+          };
+          if (!curr.participated) continue;
+          next[m.id] = { ...curr, imageUrl: compressed };
+          updatedCount += 1;
+        }
+        return next;
+      });
+      if (updatedCount === 0) {
+        setFeedback(
+          'Chưa có thành viên nào tham gia sự kiện này để gắn ảnh. Hãy thêm thành viên trước rồi tải ảnh.',
+          'warn'
+        );
+      } else {
+        setFeedback(
+          `Đã gắn ảnh Slide 4 cho ${updatedCount} thành viên tham gia. Bấm "Lưu sự kiện" để đồng bộ.`
+        );
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh sự kiện.',
+        'warn'
+      );
+    } finally {
+      setUploadingEventImage(false);
+      if (eventImageInputRef.current) eventImageInputRef.current.value = '';
+    }
+  };
+
+  const buildNextMembersForEventSave = (): {
+    nextList: MemberProfile[];
+    changedIds: string[];
+    participantCount: number;
+    renamedTitle?: string;
+  } | null => {
+    if (!selectedEvent) return null;
+    const targetTitle = selectedEvent.isCustom
+      ? eventCustomTitleDraft.trim().slice(0, 160) || selectedEvent.title
+      : selectedEvent.title;
+    const isRenamingCustom =
+      selectedEvent.isCustom && targetTitle !== selectedEvent.title;
+
+    const changedIds: string[] = [];
+    let participantCount = 0;
+
+    const nextList = members.map((m) => {
+      const pending = eventPendingMap[m.id];
+      const baseActs = normalizeActivities(m.activities);
+      const existingMatch = getBaseEventEntry(m, selectedEvent);
+
+      if (!pending && !(isRenamingCustom && existingMatch)) {
+        if (existingMatch?.participated) participantCount += 1;
+        return m;
+      }
+
+      const effective = pending ?? {
+        participated: Boolean(existingMatch?.participated),
+        role: existingMatch?.role || '',
+        points:
+          typeof existingMatch?.points === 'number'
+            ? clampActivityPoints(existingMatch.points)
+            : selectedEvent.defaultPoints,
+        ...(existingMatch?.imageUrl ? { imageUrl: existingMatch.imageUrl } : {}),
+      };
+
+      if (effective.participated) participantCount += 1;
+
+      let nextActs: UnicornActivityEntry[];
+      if (!selectedEvent.isCustom) {
+        nextActs = baseActs.map((act) =>
+          act.id === selectedEvent.fixedId
+            ? {
+                ...act,
+                participated: effective.participated,
+                role: effective.role.slice(0, 120),
+                points: clampActivityPoints(effective.points),
+                ...(effective.imageUrl ? { imageUrl: effective.imageUrl } : {}),
+              }
+            : act
+        );
+        if (!effective.imageUrl) {
+          nextActs = nextActs.map((act) => {
+            if (act.id !== selectedEvent.fixedId) return act;
+            const { imageUrl: _removed, ...rest } = act;
+            return rest;
+          });
+        }
+      } else {
+        const matchIdx = baseActs.findIndex(
+          (a) =>
+            isCustomActivityId(a.id) &&
+            normalizeVietnameseText(a.title || '') === selectedEvent.normalizedTitle
+        );
+        if (!effective.participated) {
+          nextActs =
+            matchIdx >= 0
+              ? baseActs.filter((_, idx) => idx !== matchIdx)
+              : baseActs;
+        } else if (matchIdx >= 0) {
+          nextActs = baseActs.map((act, idx) => {
+            if (idx !== matchIdx) return act;
+            const { imageUrl: _oldImg, ...rest } = act;
+            return {
+              ...rest,
+              title: targetTitle,
+              participated: true,
+              role: effective.role.slice(0, 120),
+              points: clampActivityPoints(effective.points),
+              ...(effective.imageUrl ? { imageUrl: effective.imageUrl } : {}),
+            };
+          });
+        } else {
+          if (baseActs.length >= MAX_TOTAL_ACTIVITIES) {
+            return m;
+          }
+          const created = createCustomActivityEntry(
+            targetTitle,
+            clampActivityPoints(effective.points)
+          );
+          created.role = effective.role.slice(0, 120);
+          if (effective.imageUrl) created.imageUrl = effective.imageUrl;
+          nextActs = [...baseActs, created];
+        }
+      }
+
+      changedIds.push(m.id);
+      return applyActivitySyncToMember({
+        ...m,
+        activities: nextActs,
+      });
+    });
+
+    return {
+      nextList,
+      changedIds,
+      participantCount,
+      ...(isRenamingCustom ? { renamedTitle: targetTitle } : {}),
+    };
+  };
+
+  const handleSaveEventChanges = async (): Promise<MemberProfile[] | null> => {
+    if (!selectedEvent) return null;
+    const built = buildNextMembersForEventSave();
+    if (!built) return null;
+
+    if (built.changedIds.length === 0) {
+      setFeedback(`Sự kiện "${selectedEvent.title}" hiện chưa có thay đổi nào cần lưu.`);
+      return built.nextList;
+    }
+
+    setCloudBusy(true);
+    try {
+      const res = await onBatchUpdateMembers(built.nextList, built.changedIds);
+
+      if (draft && built.changedIds.includes(draft.id)) {
+        const updatedCurrentDraft = built.nextList.find((m) => m.id === draft.id);
+        if (updatedCurrentDraft) {
+          setDraft(JSON.parse(JSON.stringify(updatedCurrentDraft)) as MemberProfile);
+          lastCloudMemberJsonRef.current = JSON.stringify(updatedCurrentDraft);
+          setIsDirty(false);
+        }
+      }
+
+      if (built.renamedTitle) {
+        const nextNorm = normalizeVietnameseText(built.renamedTitle);
+        const nextKey = `custom:${nextNorm}`;
+        setExtraCustomEvents((prev) =>
+          prev.map((ev) =>
+            ev.key === selectedEvent.key
+              ? {
+                  ...ev,
+                  key: nextKey,
+                  title: built.renamedTitle!,
+                  normalizedTitle: nextNorm,
+                }
+              : ev
+          )
+        );
+        setSelectedEventKey(nextKey);
+      }
+
+      setEventPendingMap({});
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message ||
+            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" (${built.participantCount} thành viên tham gia) và đồng bộ Firestore.`,
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message ||
+            `Đã lưu sự kiện "${built.renamedTitle || selectedEvent.title}" cho ${built.changedIds.length} thành viên.`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+      return built.nextList;
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
   if (!unlocked) {
     if (authChecking) {
       return (
@@ -1190,7 +1730,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activeTab === 'members' && (
+            {(activeTab === 'members' || activeTab === 'events') && (
               <button
                 type="button"
                 onClick={handleAutoScoreAndRank}
@@ -1214,17 +1754,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </span>
             </button>
 
-            {activeTab === 'members' ? (
-              <button
-                type="button"
-                onClick={handleAddMember}
-                disabled={members.length >= MAX_MEMBERS || cloudBusy}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Thêm thành viên</span>
-              </button>
-            ) : (
+            {activeTab === 'alumni' ? (
               <button
                 type="button"
                 onClick={handleAddAlumni}
@@ -1233,6 +1763,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <Plus className="h-4 w-4" />
                 <span>Thêm cựu thành viên</span>
+              </button>
+            ) : activeTab === 'events' ? (
+              <button
+                type="button"
+                onClick={() => setShowNewEventForm((v) => !v)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm sự kiện</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAddMember}
+                disabled={members.length >= MAX_MEMBERS || cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm thành viên</span>
               </button>
             )}
           </div>
@@ -1324,24 +1873,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       )}
 
       {/* Main Split Workspace */}
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[320px_1fr]">
-        {/* Left: Roster List with Members / Alumni Tab Switcher */}
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[350px_1fr]">
+        {/* Left: Roster List with Members / Events / Alumni Tab Switcher */}
         <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-130px)]">
-          {/* Segmented Tab Switcher */}
-          <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] p-1">
+          {/* Segmented 3-Tab Switcher */}
+          <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/12 bg-white/[0.04] p-1">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('members');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-2 text-[12px] font-extrabold transition-colors cursor-pointer ${
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'members'
                   ? 'bg-[#FCA5A5] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
               }`}
             >
-              50 Thành viên
+              Thành viên ({members.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('events');
+                setStatusMsg('');
+              }}
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+                activeTab === 'events'
+                  ? 'bg-[#67E8F9] text-[#141414] shadow-sm'
+                  : 'text-white/70 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Sự kiện ({eventCatalog.length})
             </button>
             <button
               type="button"
@@ -1349,13 +1912,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setActiveTab('alumni');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-2 text-[12px] font-extrabold transition-colors cursor-pointer ${
+              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'alumni'
                   ? 'bg-[#D9F99D] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
               }`}
             >
-              Cựu thành viên ({alumni.length})
+              Cựu TV ({alumni.length})
             </button>
           </div>
 
@@ -1363,20 +1926,73 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
             <input
               type="text"
-              value={activeTab === 'alumni' ? alumniSearch : search}
+              value={
+                activeTab === 'alumni'
+                  ? alumniSearch
+                  : activeTab === 'events'
+                    ? eventSearch
+                    : search
+              }
               onChange={(e) =>
                 activeTab === 'alumni'
                   ? setAlumniSearch(e.target.value)
-                  : setSearch(e.target.value)
+                  : activeTab === 'events'
+                    ? setEventSearch(e.target.value)
+                    : setSearch(e.target.value)
               }
               placeholder={
                 activeTab === 'alumni'
                   ? 'Lọc cựu thành viên hoặc danh hiệu...'
-                  : 'Lọc theo tên hoặc #hạng...'
+                  : activeTab === 'events'
+                    ? 'Tìm sự kiện (VD: Tiếng Anh, FU20...)'
+                    : 'Lọc theo tên hoặc #hạng...'
               }
               className="h-10 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[13px] text-white placeholder:text-white/45 focus:border-[#FCA5A5] focus:outline-none"
             />
           </div>
+
+          {activeTab === 'events' && showNewEventForm && (
+            <form
+              onSubmit={handleCreateCustomEvent}
+              className="mb-3 space-y-2 rounded-xl border border-[#67E8F9]/35 bg-[#67E8F9]/8 p-3"
+            >
+              <div className="text-[11.5px] font-extrabold text-[#67E8F9]">
+                Tạo sự kiện mới
+              </div>
+              <input
+                type="text"
+                value={newEventTitle}
+                onChange={(e) => setNewEventTitle(e.target.value)}
+                placeholder="VD: Workshop Media, Teambuilding..."
+                autoFocus
+                className="h-9 w-full rounded-lg border border-white/15 bg-black/50 px-2.5 text-[12.5px] font-semibold text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
+              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  value={newEventPoints}
+                  onChange={(e) => setNewEventPoints(clampActivityPoints(e.target.value))}
+                  aria-label="Điểm mặc định sự kiện mới"
+                  className="h-8 w-24 rounded-lg border border-white/15 bg-black/50 px-2.5 text-[12px] font-bold text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="h-8 flex-1 rounded-lg bg-[#67E8F9] text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                >
+                  Tạo &amp; Chọn TV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNewEventForm(false)}
+                  className="h-8 rounded-lg border border-white/15 px-2 text-[11.5px] font-semibold text-white/70 hover:bg-white/10 cursor-pointer"
+                >
+                  Hủy
+                </button>
+              </div>
+            </form>
+          )}
 
           {activeTab === 'members' &&
             members.some(
@@ -1421,6 +2037,53 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {m.rank > 0
                           ? `#${m.rank}/50 · ~ ${formatMemberNumber(getMemberMinutes(m))} phút`
                           : `Chưa xếp hạng · ~ ${formatMemberNumber(getMemberMinutes(m))} phút`}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : activeTab === 'events' ? (
+            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
+              {filteredEventList.map((ev, idx) => {
+                const active = ev.key === selectedEvent?.key;
+                const count = countParticipantsForEvent(ev);
+                const [c1, c2] = ev.palette;
+                return (
+                  <button
+                    key={ev.key}
+                    type="button"
+                    onClick={() => selectEvent(ev)}
+                    className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#67E8F9]/16 border border-[#67E8F9]/50'
+                        : 'border border-transparent hover:bg-white/6'
+                    }`}
+                  >
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[12px] font-extrabold text-[#141414] shadow-sm"
+                      style={{
+                        background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                      }}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-bold text-white">
+                        {ev.title}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                        <span
+                          className={`font-extrabold ${
+                            count > 0 ? 'text-[#D9F99D]' : 'text-white/50'
+                          }`}
+                        >
+                          {count} thành viên tham gia
+                        </span>
+                        <span className="text-white/40">·</span>
+                        <span className="text-white/60 tabular-nums">
+                          +{formatScoreNumber(ev.defaultPoints)}đ
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -2502,52 +3165,57 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                   </div>
 
-                  {/* Auto-synced Slide 4 Preview */}
-                  <div className="rounded-xl border border-white/10 bg-black/35 p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-extrabold text-white/85">
-                        Xem trước Slide 4 ({draft.projects.length} cột mốc hiển thị tự động)
-                      </span>
-                      <span className="text-[11px] text-white/50">
-                        Tự lấp đầy tối thiểu 3 cột mốc tích cực
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {draft.projects.slice(0, 5).map((proj, i) => (
-                        <div
-                          key={proj.id || i}
-                          className="flex items-center gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2"
-                        >
-                          <div
-                            className="h-8 w-8 shrink-0 overflow-hidden rounded-md"
-                            style={{
-                              background: `linear-gradient(135deg, ${proj.palette[0]} 0%, ${proj.palette[1]} 100%)`,
-                            }}
-                          >
-                            {proj.imageUrl ? (
-                              <img
-                                src={proj.imageUrl}
-                                alt={proj.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <span className="flex h-full w-full items-center justify-center text-[10px] font-extrabold text-white">
-                                #{i + 1}
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[12px] font-bold text-white">
-                              {proj.name}
-                            </div>
-                            <div className="truncate text-[11px] text-white/60">
-                              {proj.role} · {proj.impact}
-                            </div>
-                          </div>
+                  {/* Auto-synced Slide 4 Preview (all participated events) */}
+                  {(() => {
+                    const previewProjects = getAllParticipatedProjects(draft);
+                    return (
+                      <div className="rounded-xl border border-white/10 bg-black/35 p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12px] font-extrabold text-white/85">
+                            Xem trước Slide 4 ({previewProjects.length} sự kiện hiển thị đầy đủ trên Wrapped)
+                          </span>
+                          <span className="text-[11px] text-white/50">
+                            Hiện đủ mọi sự kiện đã tham gia
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {previewProjects.map((proj, i) => (
+                            <div
+                              key={proj.id || i}
+                              className="flex items-center gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2"
+                            >
+                              <div
+                                className="h-8 w-8 shrink-0 overflow-hidden rounded-md"
+                                style={{
+                                  background: `linear-gradient(135deg, ${proj.palette[0]} 0%, ${proj.palette[1]} 100%)`,
+                                }}
+                              >
+                                {proj.imageUrl ? (
+                                  <img
+                                    src={proj.imageUrl}
+                                    alt={proj.name}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="flex h-full w-full items-center justify-center text-[10px] font-extrabold text-white">
+                                    #{i + 1}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[12px] font-bold text-white">
+                                  {proj.name}
+                                </div>
+                                <div className="truncate text-[11px] text-white/60">
+                                  {proj.role} · {proj.impact}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })()}
@@ -2565,6 +3233,490 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </button>
             </div>
           </section>
+        ) : activeTab === 'events' && selectedEvent ? (
+          (() => {
+            const participantsWithState = members
+              .map((m) => ({
+                member: m,
+                state: getEffectiveMemberEventState(m, selectedEvent),
+              }))
+              .filter((item) => item.state.participated)
+              .sort((a, b) => a.member.name.localeCompare(b.member.name, 'vi'));
+
+            const nonParticipants = members
+              .filter((m) => !getEffectiveMemberEventState(m, selectedEvent).participated)
+              .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+
+            const pQuery = normalizeVietnameseText(eventParticipantSearch);
+            const filteredParticipants = pQuery
+              ? participantsWithState.filter(
+                  ({ member: m, state }) =>
+                    normalizeVietnameseText(m.name).includes(pQuery) ||
+                    normalizeVietnameseText(m.mssv || '').includes(pQuery) ||
+                    normalizeVietnameseText(state.role).includes(pQuery)
+                )
+              : participantsWithState;
+
+            const addQuery = normalizeVietnameseText(eventAddSearch);
+            const filteredNonParticipants = addQuery
+              ? nonParticipants.filter(
+                  (m) =>
+                    normalizeVietnameseText(m.name).includes(addQuery) ||
+                    normalizeVietnameseText(m.mssv || '').includes(addQuery)
+                )
+              : nonParticipants;
+
+            const filteredCandidateIds = filteredNonParticipants.map((m) => m.id);
+            const allFilteredSelected =
+              filteredCandidateIds.length > 0 &&
+              filteredCandidateIds.every((id) => eventSelectedToAdd.includes(id));
+
+            return (
+              <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
+                {/* Event Action Header */}
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Calendar className="h-5 w-5 text-[#67E8F9] shrink-0" />
+                      {selectedEvent.isCustom ? (
+                        <input
+                          type="text"
+                          value={eventCustomTitleDraft}
+                          onChange={(e) => setEventCustomTitleDraft(e.target.value)}
+                          aria-label="Tên sự kiện"
+                          className="font-display-wrapped min-w-[220px] flex-1 rounded-lg border border-white/15 bg-white/6 px-3 py-1 text-[20px] font-extrabold text-white focus:border-[#67E8F9] focus:outline-none"
+                        />
+                      ) : (
+                        <h2 className="font-display-wrapped text-[22px] font-extrabold text-white">
+                          {selectedEvent.title}
+                        </h2>
+                      )}
+                      {selectedEvent.badge && (
+                        <span className="rounded-md bg-[#FCA5A5]/18 px-2 py-0.5 text-[11px] font-extrabold text-[#FCA5A5]">
+                          {selectedEvent.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[12.5px] text-white/65">
+                      {selectedEvent.description} ·{' '}
+                      <strong className="text-[#D9F99D]">
+                        {participantsWithState.length}/{members.length} thành viên đã tham gia
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isEventDirty && (
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => {
+                          setEventPendingMap({});
+                          setEventCustomTitleDraft(selectedEvent.title);
+                          setStatusMsg('');
+                        }}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12px] font-bold text-white/75 hover:bg-white/10 cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                        <span>Hủy thay đổi</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={() => void handleSaveEventChanges()}
+                      className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-[12.5px] font-extrabold transition-colors disabled:opacity-50 cursor-pointer ${
+                        isEventDirty
+                          ? 'bg-[#D9F99D] text-[#141414] hover:bg-[#ECFCCB]'
+                          : 'bg-[#67E8F9] text-[#141414] hover:bg-[#A5F3FC]'
+                      }`}
+                    >
+                      <Save className="h-4 w-4" />
+                      <span>
+                        {cloudBusy
+                          ? 'Đang lưu...'
+                          : isEventDirty
+                            ? 'Lưu sự kiện'
+                            : 'Đã đồng bộ'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {statusMsg && (
+                  <div
+                    className={`rounded-lg border px-4 py-2.5 text-[13px] font-semibold ${
+                      statusTone === 'warn'
+                        ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FDE68A]'
+                        : 'border-[#D9F99D]/35 bg-[#D9F99D]/10 text-[#D9F99D]'
+                    }`}
+                  >
+                    {statusMsg}
+                  </div>
+                )}
+
+                {/* Event Defaults & Shared Slide 4 Image Bar */}
+                <div className="rounded-xl border border-white/12 bg-white/[0.03] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[13px] font-extrabold text-[#67E8F9]">
+                      Thiết lập nhanh khi thêm thành viên vào sự kiện
+                    </div>
+                    <span className="text-[11px] text-white/55">
+                      Khi xem Wrapped của từng bạn, mọi sự kiện bạn đó tham gia vẫn hiện đầy đủ
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-white/65">
+                        Vai trò mặc định cho người mới thêm
+                      </label>
+                      <input
+                        type="text"
+                        value={eventDefaultRoleDraft}
+                        onChange={(e) => setEventDefaultRoleDraft(e.target.value)}
+                        placeholder={`VD: ${selectedEvent.rolePlaceholder}`}
+                        className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-3 text-[12.5px] font-medium text-white placeholder:text-white/40 focus:border-[#67E8F9] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-white/65">
+                        Điểm sự kiện mặc định
+                      </label>
+                      <div className="relative flex items-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={1000000}
+                          step={1}
+                          value={eventDefaultPointsDraft}
+                          onChange={(e) =>
+                            setEventDefaultPointsDraft(clampActivityPoints(e.target.value))
+                          }
+                          className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-8 pl-3 text-[13px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#67E8F9] focus:outline-none"
+                        />
+                        <span className="pointer-events-none absolute right-2.5 text-[11px] font-bold text-white/45">
+                          đ
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {ACTIVITY_POINT_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setEventDefaultPointsDraft(preset)}
+                          className={`h-7 rounded-md px-2.5 text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
+                            eventDefaultPointsDraft === preset
+                              ? 'bg-[#D9F99D] text-[#141414]'
+                              : 'border border-white/12 bg-white/6 text-white/75 hover:bg-white/14'
+                          }`}
+                        >
+                          +{formatScoreNumber(preset)}đ
+                        </button>
+                      ))}
+                      {participantsWithState.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleApplyDefaultPointsToAllParticipants}
+                          className="h-7 rounded-md border border-[#67E8F9]/35 bg-[#67E8F9]/10 px-2.5 text-[11px] font-bold text-[#67E8F9] hover:bg-[#67E8F9]/20 cursor-pointer"
+                        >
+                          Áp dụng {formatScoreNumber(eventDefaultPointsDraft)}đ cho cả danh sách
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={eventImageInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleUploadSharedEventImage(e)}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingEventImage || cloudBusy}
+                        onClick={() => eventImageInputRef.current?.click()}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-2.5 text-[11px] font-bold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5 text-[#D9F99D]" />
+                        <span>
+                          {uploadingEventImage
+                            ? 'Đang nén...'
+                            : 'Gắn ảnh Slide 4 chung cho sự kiện'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 1: Danh sách thành viên đã tham gia sự kiện */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-[#D9F99D]" />
+                      <h3 className="text-[14.5px] font-extrabold text-[#D9F99D]">
+                        Thành viên đã tham gia ({participantsWithState.length})
+                      </h3>
+                    </div>
+                    {participantsWithState.length > 4 && (
+                      <div className="relative w-full sm:w-64">
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
+                        <input
+                          type="text"
+                          value={eventParticipantSearch}
+                          onChange={(e) => setEventParticipantSearch(e.target.value)}
+                          placeholder="Lọc trong danh sách đã tham gia..."
+                          className="h-8 w-full rounded-lg border border-white/12 bg-white/6 pl-8 pr-3 text-[12px] text-white placeholder:text-white/40 focus:border-[#D9F99D] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {filteredParticipants.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-6 text-center text-[13px] text-white/60">
+                      {participantsWithState.length === 0
+                        ? `Chưa có thành viên nào tham gia "${selectedEvent.title}". Hãy chọn thành viên ở khung bên dưới để thêm vào.`
+                        : 'Không tìm thấy thành viên phù hợp với từ khóa lọc.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                      {filteredParticipants.map(({ member: m, state }) => {
+                        const isModified = Boolean(eventPendingMap[m.id]);
+                        return (
+                          <div
+                            key={m.id}
+                            className={`grid grid-cols-1 gap-2.5 rounded-xl border p-3 sm:grid-cols-[minmax(180px,1.2fr)_1fr_130px_auto] sm:items-center ${
+                              isModified
+                                ? 'border-[#67E8F9]/45 bg-[#67E8F9]/[0.06]'
+                                : 'border-[#D9F99D]/25 bg-[#D9F99D]/[0.04]'
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                                <MemberPortrait
+                                  member={m}
+                                  className="h-full w-full"
+                                  roundedClass="rounded-full"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate text-[13px] font-bold text-white">
+                                    {m.name}
+                                  </span>
+                                  {isModified && (
+                                    <span className="shrink-0 rounded bg-[#67E8F9]/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#67E8F9]">
+                                      Mới sửa
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="truncate text-[11px] text-white/55">
+                                  {m.mssv ? `${m.mssv} · ` : ''}
+                                  {m.rank > 0 ? `#${m.rank}/50` : 'Chưa xếp hạng'}
+                                </div>
+                              </div>
+                            </div>
+
+                            <input
+                              type="text"
+                              value={state.role}
+                              onChange={(e) =>
+                                updateMemberEventDraft(m, { role: e.target.value })
+                              }
+                              placeholder={selectedEvent.defaultRole}
+                              aria-label={`Vai trò của ${m.name} trong ${selectedEvent.title}`}
+                              className="h-9 w-full rounded-lg border border-white/12 bg-black/45 px-2.5 text-[12.5px] font-medium text-white placeholder:text-white/35 focus:border-[#D9F99D] focus:outline-none"
+                            />
+
+                            <div className="relative flex items-center">
+                              <input
+                                type="number"
+                                min={0}
+                                max={1000000}
+                                value={state.points}
+                                onChange={(e) =>
+                                  updateMemberEventDraft(m, {
+                                    points: clampActivityPoints(e.target.value),
+                                  })
+                                }
+                                aria-label={`Điểm của ${m.name} trong ${selectedEvent.title}`}
+                                className="h-9 w-full rounded-lg border border-white/12 bg-black/45 pr-7 pl-2.5 text-[12.5px] font-extrabold tabular-nums text-[#D9F99D] focus:border-[#D9F99D] focus:outline-none"
+                              />
+                              <span className="pointer-events-none absolute right-2 text-[11px] font-bold text-white/45">
+                                đ
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                title="Xem Wrapped của thành viên này"
+                                disabled={cloudBusy}
+                                onClick={async () => {
+                                  const savedList = isEventDirty
+                                    ? await handleSaveEventChanges()
+                                    : members;
+                                  const target =
+                                    savedList?.find((item) => item.id === m.id) || m;
+                                  onPreviewMember(target);
+                                }}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#A5B4FC]/18 px-2.5 text-[11.5px] font-bold text-[#C7D2FE] hover:bg-[#A5B4FC]/30 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span className="hidden md:inline">Wrapped</span>
+                              </button>
+                              <button
+                                type="button"
+                                title="Gỡ khỏi sự kiện này"
+                                onClick={() =>
+                                  updateMemberEventDraft(m, { participated: false })
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#F87171]/35 bg-[#F87171]/10 text-[#F87171] hover:bg-[#F87171]/22 cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 2: Thêm thành viên vào sự kiện */}
+                <div className="space-y-3 border-t border-white/10 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <UserPlus className="h-4 w-4 text-[#67E8F9]" />
+                      <h3 className="text-[14.5px] font-extrabold text-white">
+                        Thêm thành viên vào sự kiện ({nonParticipants.length} chưa tham gia)
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {filteredNonParticipants.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (allFilteredSelected) {
+                              setEventSelectedToAdd((prev) =>
+                                prev.filter((id) => !filteredCandidateIds.includes(id))
+                              );
+                            } else {
+                              setEventSelectedToAdd((prev) =>
+                                Array.from(new Set([...prev, ...filteredCandidateIds]))
+                              );
+                            }
+                          }}
+                          className="h-8 rounded-lg border border-white/15 bg-white/6 px-2.5 text-[11.5px] font-bold text-white/85 hover:bg-white/12 cursor-pointer"
+                        >
+                          {allFilteredSelected
+                            ? 'Bỏ chọn tất cả'
+                            : `Chọn tất cả (${filteredNonParticipants.length})`}
+                        </button>
+                      )}
+
+                      {eventSelectedToAdd.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleAddSelectedToEvent(eventSelectedToAdd)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Thêm {eventSelectedToAdd.length} thành viên đã chọn</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {nonParticipants.length > 0 && (
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/45" />
+                      <input
+                        type="text"
+                        value={eventAddSearch}
+                        onChange={(e) => setEventAddSearch(e.target.value)}
+                        placeholder="Tìm tên hoặc MSSV để thêm vào sự kiện..."
+                        className="h-9 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[12.5px] text-white placeholder:text-white/45 focus:border-[#67E8F9] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {filteredNonParticipants.length === 0 ? (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-4 text-center text-[12.5px] text-white/55">
+                      {nonParticipants.length === 0
+                        ? 'Tất cả thành viên đã có mặt trong sự kiện này!'
+                        : 'Không tìm thấy thành viên chưa tham gia nào khớp từ khóa.'}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-[320px] overflow-y-auto pr-1">
+                      {filteredNonParticipants.map((m) => {
+                        const checked = eventSelectedToAdd.includes(m.id);
+                        return (
+                          <div
+                            key={m.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
+                              checked
+                                ? 'border-[#67E8F9]/55 bg-[#67E8F9]/12'
+                                : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            <label className="flex min-w-0 flex-1 items-center gap-2.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setEventSelectedToAdd((prev) => [...prev, m.id]);
+                                  } else {
+                                    setEventSelectedToAdd((prev) =>
+                                      prev.filter((id) => id !== m.id)
+                                    );
+                                  }
+                                }}
+                                className="h-4 w-4 rounded border-white/30 accent-[#67E8F9] cursor-pointer"
+                              />
+                              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
+                                <MemberPortrait
+                                  member={m}
+                                  className="h-full w-full"
+                                  roundedClass="rounded-full"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[12.5px] font-bold text-white">
+                                  {m.name}
+                                </div>
+                                <div className="truncate text-[10.5px] text-white/55">
+                                  {m.mssv || (m.rank > 0 ? `#${m.rank}/50` : 'Chưa xếp hạng')}
+                                </div>
+                              </div>
+                            </label>
+
+                            <button
+                              type="button"
+                              onClick={() => handleAddSelectedToEvent([m.id])}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-2 text-[11px] font-extrabold text-[#67E8F9] hover:bg-[#67E8F9] hover:text-[#141414] cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Thêm</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })()
         ) : activeTab === 'alumni' && alumniDraft ? (
           <section className="rounded-2xl border border-white/12 bg-black/45 p-5 sm:p-6 space-y-6">
             {/* Action Header */}

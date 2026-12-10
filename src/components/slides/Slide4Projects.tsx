@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Play } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { WrappedMusicTrack } from '../../data/projectTracks';
+import { getAllParticipatedProjects } from '../../utils/unicornScoring';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 
 interface Slide4ProjectsProps {
@@ -22,7 +23,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
   hasDynamicIsland = false,
   onPlayTrack,
 }) => {
-  const projects = member.projects.slice(0, 5);
+  const projects = getAllParticipatedProjects(member);
+  const isCompact = projects.length > 5;
+  const isScrollable = projects.length > 7;
 
   return (
     <div
@@ -47,17 +50,41 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
       <PrismSparklesLayer layer="background" className="!z-[2]" />
       <PrismSparklesLayer layer="foreground" variant="list" className="!z-[5]" />
 
-      <motion.h2
+      <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-20 font-display-wrapped glow-lime mb-2.5 text-center text-[20px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:mb-3 sm:text-[22px]"
+        className={`relative z-20 text-center ${isCompact ? 'mb-2 sm:mb-2.5' : 'mb-2.5 sm:mb-3'}`}
       >
-        Dự án bạn đã <span className="text-[#D9F99D]">góp sức nhiều nhất</span>
-      </motion.h2>
+        <h2 className="font-display-wrapped glow-lime text-[20px] leading-[1.2] text-white drop-shadow-[0_2px_12px_rgba(12,12,16,0.92)] text-balance sm:text-[22px]">
+          Dự án bạn đã <span className="text-[#D9F99D]">góp sức nhiều nhất</span>
+        </h2>
+        {isCompact && (
+          <p className="mt-1 text-[11px] font-bold tracking-[0.02em] text-[#FBCFE8]/85 drop-shadow-[0_1px_6px_rgba(18,6,16,0.9)]">
+            Đầy đủ {projects.length} sự kiện &amp; hoạt động đã tham gia
+          </p>
+        )}
+      </motion.div>
 
-      {/* Editorial 1..5 list with crisp 1px horizontal dividers */}
-      <div className="relative z-20 w-full border-t border-[#FBCFE8]/25">
+      {/* Editorial list with crisp 1px horizontal dividers */}
+      <div
+        onWheel={(e) => {
+          if (isScrollable && e.currentTarget.scrollHeight > e.currentTarget.clientHeight) {
+            e.stopPropagation();
+          }
+        }}
+        onTouchStart={(e) => {
+          if (isScrollable) e.stopPropagation();
+        }}
+        onTouchEnd={(e) => {
+          if (isScrollable) e.stopPropagation();
+        }}
+        className={`relative z-20 w-full border-t border-[#FBCFE8]/25 ${
+          isScrollable
+            ? 'max-h-[58dvh] overflow-y-auto no-scrollbar touch-pan-y overscroll-contain pr-0.5'
+            : ''
+        }`}
+      >
         {projects.map((proj, index) => {
           const track = assignedTracks[index];
           const isSelected = Boolean(track && activeTrack?.videoId === track.videoId);
@@ -80,7 +107,7 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
               whileTap={{ scale: 0.985 }}
               transition={{
                 duration: 0.45,
-                delay: 0.1 + index * 0.085,
+                delay: Math.min(0.45, 0.1 + index * 0.06),
                 ease: [0.16, 1, 0.3, 1],
               }}
               aria-label={
@@ -88,7 +115,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                   ? `Phát nhạc dự án ${proj.name}: ${track.title}`
                   : proj.name
               }
-              className={`group relative flex w-full items-center gap-2.5 sm:gap-3 overflow-hidden border-b border-[#FBCFE8]/25 py-2 sm:py-2.5 text-left transition-colors focus:outline-none focus-visible:bg-[#FF6EC7]/10 cursor-pointer ${
+              className={`group relative flex w-full items-center gap-2.5 sm:gap-3 overflow-hidden border-b border-[#FBCFE8]/25 ${
+                isCompact ? 'py-1.5 sm:py-2' : 'py-2 sm:py-2.5'
+              } text-left transition-colors focus:outline-none focus-visible:bg-[#FF6EC7]/10 cursor-pointer ${
                 isSelected
                   ? 'bg-gradient-to-r from-[#FF6EC7]/16 via-[#F472B6]/10 to-transparent'
                   : 'hover:bg-gradient-to-r hover:from-[#FF6EC7]/10 hover:to-transparent'
@@ -104,9 +133,11 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
                 />
               )}
 
-              {/* Index 1..5 */}
+              {/* Index 1..N */}
               <span
-                className={`w-4 shrink-0 tabular-nums text-[15px] font-extrabold transition-all sm:text-[16px] ${
+                className={`w-4 shrink-0 tabular-nums font-extrabold transition-all ${
+                  isCompact ? 'text-[13.5px] sm:text-[14.5px]' : 'text-[15px] sm:text-[16px]'
+                } ${
                   isSelected
                     ? 'text-[#FF85CF] drop-shadow-[0_0_12px_rgba(255,110,199,0.9)]'
                     : 'text-[#F9A8D4]/90 drop-shadow-[0_1px_6px_rgba(18,6,16,0.85)]'
@@ -117,7 +148,9 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
 
               {/* Project thumbnail (uploaded image or geometric fallback) */}
               <div
-                className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-[6px] shadow-md transition-all sm:h-11 sm:w-11 ${
+                className={`relative shrink-0 overflow-hidden rounded-[6px] shadow-md transition-all ${
+                  isCompact ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-10 w-10 sm:h-11 sm:w-11'
+                } ${
                   isSelected
                     ? 'ring-2 ring-[#FF85CF]/85 shadow-[0_0_16px_rgba(255,110,199,0.55)]'
                     : 'ring-1 ring-[#FBCFE8]/25 group-hover:ring-[#FF85CF]/55'
@@ -163,14 +196,18 @@ export const Slide4Projects: React.FC<Slide4ProjectsProps> = ({
               <div className="min-w-0 flex-1">
                 <div
                   style={{ animationDelay: `${index * 0.42}s` }}
-                  className={`font-display-wrapped break-words text-[15px] leading-[1.24] tracking-[-0.02em] transition-all sm:text-[16px] ${
+                  className={`font-display-wrapped break-words leading-[1.22] tracking-[-0.02em] transition-all ${
+                    isCompact ? 'text-[13.5px] sm:text-[14.5px]' : 'text-[15px] sm:text-[16px]'
+                  } ${
                     isSelected ? 'project-pink-shimmer-active' : 'project-pink-shimmer'
                   }`}
                 >
                   {proj.name}
                 </div>
                 <div
-                  className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 break-words text-[11.5px] leading-[1.3] font-semibold transition-colors sm:text-[12px] ${
+                  className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 break-words leading-[1.28] font-semibold transition-colors ${
+                    isCompact ? 'text-[10.5px] sm:text-[11px]' : 'text-[11.5px] sm:text-[12px]'
+                  } ${
                     isSelected
                       ? 'text-[#FCE7F3] drop-shadow-[0_1px_10px_rgba(244,114,182,0.75)]'
                       : 'text-[#FBCFE8]/90 drop-shadow-[0_1px_6px_rgba(18,6,16,0.9)]'

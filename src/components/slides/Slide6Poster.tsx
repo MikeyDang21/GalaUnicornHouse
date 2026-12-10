@@ -9,6 +9,7 @@ import {
   saveImageToDevice,
 } from '../../utils/mobileShare';
 import { formatMemberNumber, getMemberMinutes } from '../../data/members';
+import { getAllParticipatedProjects } from '../../utils/unicornScoring';
 
 interface Slide6PosterProps {
   member: MemberProfile;
@@ -24,7 +25,9 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
   onSavedToast,
 }) => {
   const [exportState, setExportState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const projects = member.projects.slice(0, 5);
+  const allParticipatedProjects = getAllParticipatedProjects(member);
+  const projects = allParticipatedProjects.slice(0, 5);
+  const extraEventCount = Math.max(0, allParticipatedProjects.length - 5);
 
   const handleSave = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -124,6 +127,11 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
                 </li>
               ))}
             </ol>
+            {extraEventCount > 0 && (
+              <div className="mt-1 text-[10.5px] font-bold text-[#FCA5A5]/80">
+                + {extraEventCount} sự kiện khác đã tham gia
+              </div>
+            )}
           </div>
 
           {/* Right: Tính Cách & Chỉ Số */}

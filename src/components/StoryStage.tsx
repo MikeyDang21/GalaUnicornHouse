@@ -21,6 +21,7 @@ import { Slide4Projects } from './slides/Slide4Projects';
 import { SlideTop20Teaser } from './slides/SlideTop20Teaser';
 import { Slide5FoilPack } from './slides/Slide5FoilPack';
 import { Slide6Poster } from './slides/Slide6Poster';
+import { getAllParticipatedProjects } from '../utils/unicornScoring';
 
 interface StoryStageProps {
   member: MemberProfile;
@@ -56,7 +57,7 @@ const SLIDE_LABELS = [
   'Khởi đầu',
   'Số phút đồng hành',
   'Thẻ tính cách',
-  'Top 5 dự án',
+  'Sự kiện đã tham gia',
   'Dự đoán Top 20',
   'Túi thẻ Top 50',
   'Poster 9:16',
@@ -93,7 +94,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
   onShareOpenChange,
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
-  const projectCount = Math.min(5, member.projects.length);
+  const projectCount = useMemo(
+    () => getAllParticipatedProjects(member).length,
+    [member]
+  );
   const projectTracks = useMemo(
     () => pickRandomTracksForProjects(projectCount),
     // eslint-disable-next-line react-hooks/exhaustive-deps

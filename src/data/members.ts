@@ -923,13 +923,21 @@ export async function deleteMemberFromFirestore(memberId: string): Promise<void>
 }
 
 export async function syncMembersBatchToFirestore(
-  members: MemberProfile[]
+  members: MemberProfile[],
+  onlyIds?: string[]
 ): Promise<{ activitiesSynced: boolean }> {
   if (!db) {
     throw new Error('Firebase chưa được cấu hình.');
   }
   const firestoreDb = db;
-  const bounded = members.slice(0, MAX_MEMBERS);
+  const idFilter =
+    Array.isArray(onlyIds) && onlyIds.length > 0 ? new Set(onlyIds) : null;
+  const bounded = members
+    .slice(0, MAX_MEMBERS)
+    .filter((m) => !idFilter || idFilter.has(m.id));
+  if (bounded.length === 0) {
+    return { activitiesSynced: true };
+  }
 
   const commitBatch = async (
     includeActivities: boolean,

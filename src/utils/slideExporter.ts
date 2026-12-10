@@ -4,6 +4,7 @@ import { drawLiveThermalBackdrop } from '../components/ThermalShaderCanvas';
 import { MOMENT_GALLERY_PHOTOS } from '../data/moments';
 import { formatMemberNumber, getMemberMinutes } from '../data/members';
 import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
+import { getAllParticipatedProjects } from './unicornScoring';
 import {
   applyFilmGrainToCanvas,
   canvasToBlob,
@@ -960,15 +961,16 @@ async function renderSlide4Projects(
   ctx.font = '800 52px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const titleLines = wrapLines(ctx, 'Dự án bạn đã góp sức nhiều nhất', 880, 2);
 
-  const projects = member.projects;
+  const projects = getAllParticipatedProjects(member);
   const listX = 88;
   const listW = W - 176;
   const count = Math.max(1, projects.length);
   const compactMode = count > 5;
+  const ultraCompact = count > 8;
   const rowH = Math.min(220, Math.floor(1140 / count));
   const titleBlockH = titleLines.length * 66 + 40;
   const totalContentH = titleBlockH + rowH * count;
-  const blockTopY = Math.max(350, Math.floor((1710 - 240 - totalContentH) / 2) + 240);
+  const blockTopY = Math.max(320, Math.floor((1710 - 240 - totalContentH) / 2) + 240);
 
   ctx.save();
   ctx.shadowColor = 'rgba(10, 10, 14, 0.92)';
@@ -1024,10 +1026,10 @@ async function renderSlide4Projects(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = idx === 0 ? '#FF85CF' : 'rgba(249, 168, 212, 0.92)';
-    ctx.font = `800 ${compactMode ? 32 : 40}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+    ctx.font = `800 ${ultraCompact ? 26 : compactMode ? 32 : 40}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     ctx.fillText(`${idx + 1}`, listX, rowMidY);
 
-    const thumbSize = compactMode ? 88 : 112;
+    const thumbSize = ultraCompact ? 64 : compactMode ? 88 : 112;
     const tx = listX + 58;
     const ty = rowMidY - thumbSize / 2;
     ctx.save();
@@ -1056,7 +1058,7 @@ async function renderSlide4Projects(
       ctx.fillRect(tx, ty, thumbSize, thumbSize);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `800 ${compactMode ? 28 : 36}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+      ctx.font = `800 ${ultraCompact ? 22 : compactMode ? 28 : 36}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
@@ -1078,15 +1080,15 @@ async function renderSlide4Projects(
     const textX = tx + thumbSize + 32;
     const textMaxW = listX + listW - textX - 12;
 
-    const nameSize = compactMode ? 30 : 36;
-    const roleSize = compactMode ? 23 : 27;
+    const nameSize = ultraCompact ? 25 : compactMode ? 30 : 36;
+    const roleSize = ultraCompact ? 19 : compactMode ? 23 : 27;
     ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-    const nameLines = wrapLines(ctx, proj.name, textMaxW, 2);
+    const nameLines = wrapLines(ctx, proj.name, textMaxW, ultraCompact ? 1 : 2);
 
     ctx.font = `600 ${roleSize}px "Be Vietnam Pro", sans-serif`;
     const cleanImpact = proj.impact ? proj.impact.replace(/\s*·\s*/g, ' ') : '';
     const roleText = cleanImpact ? `${proj.role}  ${cleanImpact}` : proj.role;
-    const roleLines = wrapLines(ctx, roleText, textMaxW, 2);
+    const roleLines = wrapLines(ctx, roleText, textMaxW, ultraCompact ? 1 : 2);
 
     const nameLineH = nameSize * 1.18;
     const roleLineH = roleSize * 1.24;

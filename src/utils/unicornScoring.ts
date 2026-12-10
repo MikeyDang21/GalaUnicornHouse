@@ -572,6 +572,54 @@ export function calculateFromActivities(
   };
 }
 
+/**
+ * Returns ALL participated events/activities for Wrapped Slide 4 & export,
+ * while member.projects stays capped at 5 for Firestore rule compatibility and the Top 1-5 poster.
+ */
+export function getAllParticipatedProjects(member: MemberProfile): ProjectItem[] {
+  const activities = normalizeActivities(member.activities);
+  const defById = new Map(UNICORN_ACTIVITIES.map((d) => [d.id, d]));
+  const participatedItems = activities
+    .filter((a) => a.participated)
+    .map((a) => ({
+      entry: a,
+      def: defById.get(a.id),
+      points: getActivityPoints(a),
+    }))
+    .sort((a, b) => b.points - a.points);
+
+  if (participatedItems.length === 0) {
+    return member.projects;
+  }
+
+  const projectImageById = new Map(
+    member.projects
+      .filter((p) => Boolean(p.imageUrl))
+      .map((p) => [p.id, p.imageUrl!])
+  );
+
+  return participatedItems.map(({ entry, def, points }) => {
+    const slideTitle =
+      def?.slideTitle ??
+      (entry.title?.trim() || 'Hoạt động Nhà Unicorn 2026');
+    const displayRole =
+      entry.role.trim() || def?.defaultRole || 'Thành viên tham gia';
+    const palette = def?.palette ?? getCustomActivityPalette(entry.id);
+    const impact = `+${formatScoreNumber(points)}đ`;
+    const projId = `act-${entry.id}`;
+    const resolvedImage = entry.imageUrl || projectImageById.get(projId);
+
+    return {
+      id: projId,
+      name: slideTitle,
+      role: displayRole,
+      impact,
+      palette,
+      ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
+    };
+  });
+}
+
 export function applyActivitySyncToMember(member: MemberProfile): MemberProfile {
   const activities = normalizeActivities(member.activities);
   const calc = calculateFromActivities(activities, member);
