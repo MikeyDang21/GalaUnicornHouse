@@ -1490,10 +1490,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       <div className="relative z-10 flex h-full flex-col items-center justify-between pr-[56px] pl-5 pt-6 pb-5 text-center text-white">
                         <div className="relative h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
-                            member={{ ...alumni, name: fullName }}
+                            member={alumni}
                             className="h-full w-full"
                             roundedClass="rounded-full"
-                            alt={fullName}
+                            alt={alumni.name}
                           />
                         </div>
 
@@ -1506,7 +1506,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             className="font-condensed-wrapped font-extrabold text-white leading-[1.15] break-words drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
                             style={{ fontSize: 'clamp(1.28rem, 5vw, 1.66rem)' }}
                           >
-                            {fullName}
+                            {alumni.name}
                           </h3>
 
                           <div className="mx-auto w-full rounded-xl border border-[#FDE68A]/45 bg-[#0F172A]/55 px-3 py-2.5 backdrop-blur-md">

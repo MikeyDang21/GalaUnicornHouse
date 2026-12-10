@@ -2159,7 +2159,7 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
   await drawMemberPortrait(
     ctx,
-    { ...alumni, name: fullName },
+    alumni,
     px,
     py,
     pSize,
@@ -2184,16 +2184,17 @@ async function renderAlumniPage5HonorCard(
   ctx.fillStyle = '#FDE68A';
   ctx.fillText(pillText, contentCenterX, cy + 471);
 
-  // Full Alumni Name (Honorific + Name)
+  // Alumni Name (without Anh/Chị prefix on Honor Card)
+  const cardName = alumni.name;
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
   let nameFontSize = 58;
   ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  while (nameFontSize > 40 && ctx.measureText(fullName).width > contentMaxW) {
+  while (nameFontSize > 40 && ctx.measureText(cardName).width > contentMaxW) {
     nameFontSize -= 3;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
-  const nameLines = wrapLines(ctx, fullName, contentMaxW, 2);
+  const nameLines = wrapLines(ctx, cardName, contentMaxW, 2);
   const nameStartY = cy + 564;
   nameLines.forEach((line, idx) => {
     ctx.fillText(line, contentCenterX, nameStartY + idx * (nameFontSize * 1.14));
@@ -2252,7 +2253,7 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
 
   drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
-  await drawBrandFooter(ctx, '#67E8F9', `${fullName.toUpperCase()} · ${alumni.cardTitle.toUpperCase()}`);
+  await drawBrandFooter(ctx, '#67E8F9', `${cardName.toUpperCase()} · ${alumni.cardTitle.toUpperCase()}`);
 }
 
 export async function renderAlumniSlidePngBlob(
