@@ -60,11 +60,11 @@ export async function compressPortraitFile(
   });
 }
 
-const MAX_ALUMNI_MEMORY_DATA_URL_CHARS = 90_000;
+const MAX_ALUMNI_MEMORY_DATA_URL_CHARS = 70_000;
 
 /**
  * Compresses an uploaded alumni memory photo preserving original aspect ratio
- * and staying under ~90KB so multiple photos fit comfortably in a single Firestore document.
+ * and staying under ~70KB so up to 12 photos fit comfortably in a single Firestore document.
  */
 export async function compressAlumniMemoryPhotoFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -94,11 +94,11 @@ export async function compressAlumniMemoryPhotoFile(file: File): Promise<string>
 
         try {
           const attempts: Array<[number, number]> = [
-            [720, 0.76],
-            [640, 0.68],
-            [560, 0.62],
-            [480, 0.56],
-            [400, 0.5],
+            [720, 0.72],
+            [640, 0.66],
+            [560, 0.6],
+            [480, 0.54],
+            [400, 0.48],
           ];
           let result = '';
           for (const [edge, q] of attempts) {

@@ -162,7 +162,7 @@
         },
         "customPhotos": {
           "type": "array",
-          "description": "Up to 8 compressed custom memory photos (each <= 100KB) for Alumni Wrapped Page 3."
+          "description": "Up to 12 compressed custom memory photos (each <= 100KB) for Alumni Wrapped Page 3."
         },
         "visibility": {
           "type": "string",

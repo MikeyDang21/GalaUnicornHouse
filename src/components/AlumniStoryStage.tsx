@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { AlumniProfile } from '../types';
 import { formatAlumniNumber, getAlumniDisplayName } from '../data/alumni';
-import { MOMENT_GALLERY_PHOTOS } from '../data/moments';
 import { MemberPortrait } from './MemberPortrait';
 import { UnicornMark } from './UnicornMark';
 import { FoilPouchShader } from './FoilPouchShader';
@@ -92,10 +91,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   );
 
   const galleryPhotos = useMemo(() => {
-    if (alumni.customPhotos && alumni.customPhotos.length > 0) {
-      return alumni.customPhotos.map((src, idx) => ({ order: idx + 1, src }));
-    }
-    return MOMENT_GALLERY_PHOTOS;
+    return (alumni.customPhotos || []).map((src, idx) => ({ order: idx + 1, src }));
   }, [alumni.customPhotos]);
 
   const [{ index: pageIndex, dir }, setPageState] = useState({ index: 0, dir: 1 });
@@ -298,6 +294,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   }, [onShaderInteraction, packPhase, soundEnabled]);
 
   const goNextPhoto = useCallback(() => {
+    if (galleryPhotos.length === 0) return;
     if (soundEnabled) unlockAudioContext();
     playCardFlip(soundEnabled);
     setPhotoDir(1);
@@ -305,6 +302,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   }, [galleryPhotos.length, soundEnabled]);
 
   const goPrevPhoto = useCallback(() => {
+    if (galleryPhotos.length === 0) return;
     if (soundEnabled) unlockAudioContext();
     playCardFlip(soundEnabled);
     setPhotoDir(-1);
@@ -551,7 +549,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     });
   };
 
-  const activePhoto = galleryPhotos[photoIdx] ?? galleryPhotos[0];
+  const activePhoto =
+    galleryPhotos.length > 0
+      ? galleryPhotos[photoIdx] ?? galleryPhotos[0]
+      : null;
 
   return (
     <div className="relative z-20 flex h-[100dvh] w-full items-center justify-center overflow-hidden">
@@ -702,10 +703,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     </span>{' '}
                     trở về với nhà Unicorn
                   </h1>
-
-                  <p className="mt-4 text-[14.5px] font-semibold text-[#FBCFE8] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
-                    {alumni.cardTitle}
-                  </p>
                 </motion.div>
               </div>
             )}
@@ -963,7 +960,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                   className="font-condensed-wrapped tabular-nums text-[18px] leading-none tracking-[-0.025em]"
                                   style={{ fontWeight: 800 }}
                                 >
-                                  {galleryPhotos.length} ẢNH
+                                  {galleryPhotos.length > 0
+                                    ? `${galleryPhotos.length} ẢNH`
+                                    : 'RIÊNG BIỆT'}
                                 </span>
                               </div>
                             </div>
@@ -1107,75 +1106,99 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                               className="text-[12px] font-extrabold tabular-nums"
                               style={{ writingMode: 'vertical-rl' }}
                             >
-                              {String(photoIdx + 1).padStart(2, '0')} / {galleryPhotos.length}
+                              {galleryPhotos.length > 0
+                                ? `${String(photoIdx + 1).padStart(2, '0')} / ${galleryPhotos.length}`
+                                : '00 / 00'}
                             </div>
                           </div>
 
-                          <div className="relative z-10 flex h-full flex-col justify-between pr-[56px] pl-4.5 pt-5 pb-4 text-white">
-                            <div className="relative flex w-full flex-1 min-h-0 items-center justify-center">
-                              <AnimatePresence mode="wait" initial={false}>
-                                <motion.div
-                                  key={activePhoto.src}
-                                  initial={{ opacity: 0, x: photoDir > 0 ? 18 : -18 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  exit={{ opacity: 0, x: photoDir > 0 ? -18 : 18 }}
-                                  transition={{ duration: 0.22, ease: 'easeOut' }}
-                                  className="flex h-full w-full items-center justify-center"
-                                >
-                                  <img
-                                    src={activePhoto.src}
-                                    alt={`Khoảnh khắc Unicorn số ${activePhoto.order}`}
-                                    draggable={false}
-                                    className="h-auto w-auto max-h-full max-w-full rounded-2xl object-contain shadow-[0_12px_28px_rgba(15,23,42,0.38)] select-none"
-                                  />
-                                </motion.div>
-                              </AnimatePresence>
+                          {activePhoto ? (
+                            <div className="relative z-10 flex h-full flex-col justify-between pr-[56px] pl-4.5 pt-5 pb-4 text-white">
+                              <div className="relative flex w-full flex-1 min-h-0 items-center justify-center">
+                                <AnimatePresence mode="wait" initial={false}>
+                                  <motion.div
+                                    key={activePhoto.src}
+                                    initial={{ opacity: 0, x: photoDir > 0 ? 18 : -18 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: photoDir > 0 ? -18 : 18 }}
+                                    transition={{ duration: 0.22, ease: 'easeOut' }}
+                                    className="flex h-full w-full items-center justify-center"
+                                  >
+                                    <img
+                                      src={activePhoto.src}
+                                      alt={`Khoảnh khắc cùng ${fullName} số ${activePhoto.order}`}
+                                      draggable={false}
+                                      className="h-auto w-auto max-h-full max-w-full rounded-2xl object-contain shadow-[0_12px_28px_rgba(15,23,42,0.38)] select-none"
+                                    />
+                                  </motion.div>
+                                </AnimatePresence>
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  goPrevPhoto();
-                                }}
-                                aria-label="Ảnh trước"
-                                className="absolute inset-y-0 left-0 z-20 w-1/3 cursor-pointer focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  goNextPhoto();
-                                }}
-                                aria-label="Ảnh tiếp theo"
-                                className="absolute inset-y-0 right-0 z-20 w-2/3 cursor-pointer focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="pt-2.5">
-                              <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
-                                ẢNH {String(photoIdx + 1).padStart(2, '0')} /{' '}
-                                {galleryPhotos.length}
-                              </div>
-                              <h3
-                                className="font-condensed-wrapped font-extrabold text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                                style={{ fontSize: 'clamp(1.3rem, 5.2vw, 1.72rem)' }}
-                              >
-                                Ký ức Nhà{' '}
-                                <span
-                                  className="text-[#FF79C6]"
-                                  style={{
-                                    textShadow:
-                                      '0 2px 14px rgba(244, 114, 182, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    goPrevPhoto();
                                   }}
+                                  aria-label="Ảnh trước"
+                                  className="absolute inset-y-0 left-0 z-20 w-1/3 cursor-pointer focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    goNextPhoto();
+                                  }}
+                                  aria-label="Ảnh tiếp theo"
+                                  className="absolute inset-y-0 right-0 z-20 w-2/3 cursor-pointer focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="pt-2.5">
+                                <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                                  ẢNH {String(photoIdx + 1).padStart(2, '0')} /{' '}
+                                  {galleryPhotos.length}
+                                </div>
+                                <h3
+                                  className="font-condensed-wrapped font-extrabold text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                                  style={{ fontSize: 'clamp(1.3rem, 5.2vw, 1.72rem)' }}
                                 >
-                                  Unicorn
-                                </span>
+                                  Ký ức Nhà{' '}
+                                  <span
+                                    className="text-[#FF79C6]"
+                                    style={{
+                                      textShadow:
+                                        '0 2px 14px rgba(244, 114, 182, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
+                                    }}
+                                  >
+                                    Unicorn
+                                  </span>
+                                </h3>
+                                <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-white/90">
+                                  Cùng {fullName} · Chạm ảnh để xem tiếp
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="relative z-10 flex h-full flex-col items-center justify-center pr-[56px] pl-5 py-6 text-center text-white">
+                              <div className="mb-4 h-24 w-24 rounded-full ring-2 ring-[#CFFAFE] shadow-[0_12px_28px_rgba(15,23,42,0.45)] overflow-hidden">
+                                <MemberPortrait
+                                  member={{ ...alumni, name: fullName }}
+                                  className="h-full w-full"
+                                  roundedClass="rounded-full"
+                                  alt={fullName}
+                                />
+                              </div>
+                              <div className="mb-2 inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.06em] text-[#FDE68A] ring-1 ring-white/20">
+                                Bộ ảnh kỷ niệm riêng
+                              </div>
+                              <h3 className="font-display-wrapped text-[19px] leading-[1.24] font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+                                Ký ức riêng của {fullName}
                               </h3>
-                              <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-white/90">
-                                Cùng {fullName} · Chạm ảnh để xem tiếp
+                              <p className="mt-2 max-w-[230px] text-[12.5px] leading-[1.48] font-medium text-white/88">
+                                Bộ ảnh kỷ niệm riêng đang được Admin cập nhật cho hồ sơ của bạn.
                               </p>
                             </div>
-                          </div>
+                          )}
                         </motion.div>
                       </div>
 
@@ -1185,25 +1208,29 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         onTouchEnd={(e) => e.stopPropagation()}
                         className="mt-2.5 flex items-center gap-2.5"
                       >
-                        <button
-                          type="button"
-                          onClick={goPrevPhoto}
-                          aria-label="Xem ảnh trước"
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                        </button>
-                        <span className="min-w-[68px] text-center text-[12px] font-bold tabular-nums text-white/90">
-                          {photoIdx + 1} / {galleryPhotos.length}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={goNextPhoto}
-                          aria-label="Xem ảnh tiếp theo"
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
+                        {galleryPhotos.length > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={goPrevPhoto}
+                              aria-label="Xem ảnh trước"
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </button>
+                            <span className="min-w-[68px] text-center text-[12px] font-bold tabular-nums text-white/90">
+                              {photoIdx + 1} / {galleryPhotos.length}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={goNextPhoto}
+                              aria-label="Xem ảnh tiếp theo"
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={handleResetPack}

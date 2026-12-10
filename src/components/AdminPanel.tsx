@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Cloud,
   CloudUpload,
@@ -151,6 +152,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [isAlumniDirty, setIsAlumniDirty] = useState(false);
   const [hasAlumniRemoteUpdate, setHasAlumniRemoteUpdate] = useState(false);
   const [uploadingAlumniPhotos, setUploadingAlumniPhotos] = useState(false);
+  const [dragOverMemoryDrop, setDragOverMemoryDrop] = useState(false);
 
   const [pointInputDrafts, setPointInputDrafts] = useState<
     Partial<Record<string, string>>
@@ -647,11 +649,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleUploadAlumniMemoryPhotos = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0 || !alumniDraft) return;
+  const processAlumniMemoryFiles = async (rawFiles: File[]) => {
+    if (!alumniDraft) return;
+    const imageFiles = rawFiles.filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
+      setFeedback('Vui lòng chọn các tệp hình ảnh (JPG, PNG, WebP...).', 'warn');
+      return;
+    }
 
     const remainingSlots = MAX_ALUMNI_CUSTOM_PHOTOS - alumniDraft.customPhotos.length;
     if (remainingSlots <= 0) {
@@ -659,11 +663,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         `Đã đạt tối đa ${MAX_ALUMNI_CUSTOM_PHOTOS} ảnh kỷ niệm riêng cho mỗi cựu thành viên.`,
         'warn'
       );
-      if (alumniMemoryInputRef.current) alumniMemoryInputRef.current.value = '';
       return;
     }
 
-    const filesToProcess = Array.from(fileList).slice(0, remainingSlots);
+    const filesToProcess = imageFiles.slice(0, remainingSlots);
     setUploadingAlumniPhotos(true);
     setStatusMsg('');
 
@@ -723,8 +726,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       );
     } finally {
       setUploadingAlumniPhotos(false);
-      if (alumniMemoryInputRef.current) alumniMemoryInputRef.current.value = '';
     }
+  };
+
+  const handleUploadAlumniMemoryPhotos = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const fileList = e.target.files;
+    if (fileList && fileList.length > 0) {
+      await processAlumniMemoryFiles(Array.from(fileList));
+    }
+    if (alumniMemoryInputRef.current) alumniMemoryInputRef.current.value = '';
+  };
+
+  const handleDropAlumniMemoryPhotos = async (
+    e: React.DragEvent<HTMLDivElement>
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverMemoryDrop(false);
+    if (uploadingAlumniPhotos || cloudBusy) return;
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length > 0) {
+      await processAlumniMemoryFiles(files);
+    }
+  };
+
+  const handleMoveAlumniMemoryPhoto = (index: number, delta: -1 | 1) => {
+    if (!alumniDraft) return;
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= alumniDraft.customPhotos.length) return;
+    const nextPhotos = [...alumniDraft.customPhotos];
+    const [moved] = nextPhotos.splice(index, 1);
+    nextPhotos.splice(targetIdx, 0, moved);
+    applyAlumniDraftChange({
+      ...alumniDraft,
+      customPhotos: nextPhotos,
+    });
   };
 
   const handleRemoveAlumniMemoryPhoto = (index: number) => {
@@ -1243,7 +1281,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {getAlumniDisplayName(a)}
                       </div>
                       <div className="truncate text-[11.5px] text-white/60">
-                        {a.cardTitle} · {formatAlumniNumber(a.daysTogether)} ngày
+                        {a.cardTitle} · {formatAlumniNumber(a.daysTogether)} ngày · {a.customPhotos.length} ảnh
                       </div>
                     </div>
                   </button>
@@ -2391,6 +2429,147 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            {/* Custom Memory Photos for Page 3 (Prominent Album Uploader) */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverMemoryDrop(true);
+              }}
+              onDragLeave={() => setDragOverMemoryDrop(false)}
+              onDrop={handleDropAlumniMemoryPhotos}
+              className={`space-y-4 rounded-xl border p-4 transition-colors ${
+                dragOverMemoryDrop
+                  ? 'border-[#D9F99D] bg-[#D9F99D]/12'
+                  : 'border-[#D9F99D]/28 bg-[#D9F99D]/[0.04]'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[15px] font-extrabold text-white">
+                      Bộ ảnh kỷ niệm riêng (Trang 3 · {alumniDraft.customPhotos.length}/{MAX_ALUMNI_CUSTOM_PHOTOS} ảnh)
+                    </h3>
+                    {isAlumniDirty && (
+                      <span className="rounded-md bg-[#FBBF24]/20 px-2 py-0.5 text-[11px] font-bold text-[#FDE68A]">
+                        Chưa lưu thay đổi
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[12px] text-white/70">
+                    Mỗi cựu thành viên có bộ ảnh kỷ niệm riêng biệt (không dùng chung bộ ảnh 50 thành viên 2026). Kéo thả hoặc bấm nút bên phải để thêm nhiều ảnh cùng lúc.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={alumniMemoryInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleUploadAlumniMemoryPhotos}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => alumniMemoryInputRef.current?.click()}
+                    disabled={
+                      uploadingAlumniPhotos ||
+                      cloudBusy ||
+                      alumniDraft.customPhotos.length >= MAX_ALUMNI_CUSTOM_PHOTOS
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-45 cursor-pointer"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingAlumniPhotos
+                        ? 'Đang nén & tải ảnh...'
+                        : '+ Thêm bộ ảnh kỷ niệm'}
+                    </span>
+                  </button>
+
+                  {alumniDraft.customPhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyAlumniDraftChange({ ...alumniDraft, customPhotos: [] })
+                      }
+                      className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
+                    >
+                      Xóa hết ảnh
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {alumniDraft.customPhotos.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {alumniDraft.customPhotos.map((photoSrc, idx) => (
+                    <div
+                      key={idx}
+                      className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/15 bg-black/50"
+                    >
+                      <img
+                        src={photoSrc}
+                        alt={`Kỷ niệm ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAlumniMemoryPhoto(idx)}
+                        aria-label={`Xóa ảnh kỷ niệm ${idx + 1}`}
+                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/25 transition-colors hover:bg-[#EF4444] cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+
+                      <div className="absolute right-2 bottom-1.5 left-2 flex items-center justify-between gap-1">
+                        <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-extrabold text-white/90">
+                          #{idx + 1}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleMoveAlumniMemoryPhoto(idx, -1)}
+                              aria-label={`Đưa ảnh ${idx + 1} lên trước`}
+                              className="flex h-6 w-6 items-center justify-center rounded bg-black/75 text-white ring-1 ring-white/25 hover:bg-white/20 cursor-pointer"
+                            >
+                              <ArrowLeft className="h-3 w-3" />
+                            </button>
+                          )}
+                          {idx < alumniDraft.customPhotos.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleMoveAlumniMemoryPhoto(idx, 1)}
+                              aria-label={`Đưa ảnh ${idx + 1} ra sau`}
+                              className="flex h-6 w-6 items-center justify-center rounded bg-black/75 text-white ring-1 ring-white/25 hover:bg-white/20 cursor-pointer"
+                            >
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => alumniMemoryInputRef.current?.click()}
+                  disabled={uploadingAlumniPhotos || cloudBusy}
+                  className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D9F99D]/35 bg-black/25 px-4 py-6 text-center transition-colors hover:border-[#D9F99D] hover:bg-[#D9F99D]/8 cursor-pointer"
+                >
+                  <ImagePlus className="h-6 w-6 text-[#D9F99D]" />
+                  <span className="text-[13px] font-bold text-white">
+                    Chưa có ảnh kỷ niệm riêng cho {getAlumniDisplayName(alumniDraft)}
+                  </span>
+                  <span className="text-[12px] text-white/60">
+                    Bấm vào đây hoặc kéo thả nhiều ảnh vào khung này để tải lên (tối đa {MAX_ALUMNI_CUSTOM_PHOTOS} ảnh).
+                  </span>
+                </button>
+              )}
+            </div>
+
             {/* Alumni Core Identity & Time Together */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -2428,7 +2607,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="sm:col-span-2">
                 <FieldInput
-                  label="Danh hiệu Thẻ Tên Vinh Danh (Trang 5)"
+                  label="Danh hiệu Thẻ Tên Vinh Danh (chỉ hiện ở Trang 5)"
                   value={alumniDraft.cardTitle}
                   onChange={(v) =>
                     applyAlumniDraftChange({ ...alumniDraft, cardTitle: v })
@@ -2481,92 +2660,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
               </div>
-            </div>
-
-            {/* Custom Memory Photos for Page 3 */}
-            <div className="space-y-4 border-t border-white/10 pt-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-[15px] font-extrabold text-white">
-                    Bộ ảnh kỷ niệm riêng (Trang 3 · {alumniDraft.customPhotos.length}/{MAX_ALUMNI_CUSTOM_PHOTOS} ảnh)
-                  </h3>
-                  <p className="mt-0.5 text-[12px] text-white/60">
-                    Nếu chưa tải ảnh riêng, Trang 3 sẽ tự động hiển thị bộ 22 ảnh kỷ niệm chung của nhà Unicorn.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={alumniMemoryInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleUploadAlumniMemoryPhotos}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => alumniMemoryInputRef.current?.click()}
-                    disabled={
-                      uploadingAlumniPhotos ||
-                      cloudBusy ||
-                      alumniDraft.customPhotos.length >= MAX_ALUMNI_CUSTOM_PHOTOS
-                    }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#D9F99D] px-3.5 text-[12.5px] font-extrabold text-[#141414] hover:bg-[#ECFCCB] disabled:opacity-45 cursor-pointer"
-                  >
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>
-                      {uploadingAlumniPhotos
-                        ? 'Đang nén ảnh...'
-                        : 'Tải thêm ảnh kỷ niệm'}
-                    </span>
-                  </button>
-
-                  {alumniDraft.customPhotos.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        applyAlumniDraftChange({ ...alumniDraft, customPhotos: [] })
-                      }
-                      className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-[12px] font-semibold text-white/75 hover:bg-white/10 cursor-pointer"
-                    >
-                      Xóa hết ảnh riêng
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {alumniDraft.customPhotos.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {alumniDraft.customPhotos.map((photoSrc, idx) => (
-                    <div
-                      key={idx}
-                      className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/15 bg-black/50"
-                    >
-                      <img
-                        src={photoSrc}
-                        alt={`Kỷ niệm ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveAlumniMemoryPhoto(idx)}
-                        aria-label={`Xóa ảnh kỷ niệm ${idx + 1}`}
-                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/25 transition-colors hover:bg-[#EF4444] cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="absolute bottom-1.5 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-extrabold text-white/85">
-                        #{idx + 1}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-6 text-center text-[12.5px] text-white/55">
-                  Chưa có ảnh kỷ niệm riêng — đang dùng bộ 22 ảnh chung của nhà Unicorn.
-                </div>
-              )}
             </div>
 
             {/* Danger Zone */}

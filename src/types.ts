@@ -87,4 +87,4 @@ export interface AlumniProfile {
 export const ADMIN_PIN = 'UNICORN2026';
 export const MAX_MEMBERS = 50;
 export const MAX_ALUMNI = 30;
-export const MAX_ALUMNI_CUSTOM_PHOTOS = 8;
+export const MAX_ALUMNI_CUSTOM_PHOTOS = 12;

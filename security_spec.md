@@ -12,7 +12,7 @@
    - Document IDs MUST match `^[a-zA-Z0-9_-]+$` and `1 <= size <= 128`, and `data.id == memberId` / `data.id == alumniId`.
    - `portraitUrl` MUST be a string `<= 500000` characters (`< 500KB` compressed base64).
    - `projects` MUST contain between `1` and `5` items; `avatarPalette` MUST contain exactly `3` color strings; `rank` MUST be `1..50`; `activities` MUST contain `<= 30` entries and allow `title` (`<= 160` chars) and `points` (`0..1000000`).
-   - `alumni.customPhotos` MUST contain `<= 8` compressed image strings (`<= 100000` chars each), `alumni.honorific` MUST be `'Anh' | 'Chị'`.
+   - `alumni.customPhotos` MUST contain `<= 12` compressed image strings (`<= 100000` chars each), `alumni.honorific` MUST be `'Anh' | 'Chị'`.
    - `updatedAt` MUST equal `request.time` on every create and update.
 4. **Strict Key Allowlisting & Immutability:**
    - Every create and update validates exact allowed keys (`hasAll` / `hasOnly`) and `affectedKeys().hasOnly(...)` to block shadow/ghost fields, while `id` remains immutable after creation.

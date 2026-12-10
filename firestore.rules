@@ -153,7 +153,7 @@ service cloud.firestore {
         && data.avatarPalette[0] is string && data.avatarPalette[0].size() <= 24
         && data.avatarPalette[1] is string && data.avatarPalette[1].size() <= 24
         && data.avatarPalette[2] is string && data.avatarPalette[2].size() <= 24
-        && data.customPhotos is list && data.customPhotos.size() <= 8
+        && data.customPhotos is list && data.customPhotos.size() <= 12
         && (data.customPhotos.size() == 0 || (
           data.customPhotos[0] is string && data.customPhotos[0].size() <= 100000
         ))
