@@ -65,7 +65,9 @@ import {
   DEFAULT_MEMBER_MINUTES,
   MembersSyncStatus,
   UNRANKED_TOP_PERCENT,
+  buildSyncedOfficialRosterMembers,
   createBlankMember,
+  fetchMembersSnapshotFromFirestore,
   formatMemberNumber,
   getMemberMinutes,
   normalizeVietnameseText,
@@ -145,6 +147,7 @@ interface EventMemberDraft {
 }
 
 const MAX_ALUMNI_FIRESTORE_JSON_BYTES = 920_000;
+const OFFICIAL_ROSTER_SYNC_FLAG = 'unicorn_official_roster_sync_2026_v1';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   members,
@@ -248,6 +251,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     alumni[0] ? JSON.stringify(alumni[0]) : ''
   );
 
+  const [rosterSyncReport, setRosterSyncReport] = useState<{
+    message: string;
+    tone: 'ok' | 'warn';
+  } | null>(null);
+  const rosterAutoSyncStartedRef = useRef(false);
+
   useEffect(() => {
     if (!auth) {
       setAuthChecking(false);
@@ -259,6 +268,99 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
     return unsubscribe;
   }, []);
+
+  // One-time automatic roster sync on /admin load (Firestore-first, guarded against repeat runs)
+  useEffect(() => {
+    if (rosterAutoSyncStartedRef.current) return;
+    try {
+      if (localStorage.getItem(OFFICIAL_ROSTER_SYNC_FLAG) === '1') return;
+    } catch {
+      // ignore storage errors
+    }
+
+    if (isFirebaseConfigured) {
+      if (authChecking || !isAuthorizedGoogleAdmin) return;
+    } else if (!unlocked) {
+      return;
+    }
+
+    rosterAutoSyncStartedRef.current = true;
+
+    const runOneTimeSync = async () => {
+      setCloudBusy(true);
+      try {
+        const currentSnapshot = isFirebaseConfigured
+          ? await fetchMembersSnapshotFromFirestore()
+          : members;
+        const outcome = buildSyncedOfficialRosterMembers(currentSnapshot);
+
+        if (outcome.changedIds.length === 0) {
+          try {
+            localStorage.setItem(OFFICIAL_ROSTER_SYNC_FLAG, '1');
+          } catch {
+            // ignore
+          }
+          setRosterSyncReport({
+            tone: 'ok',
+            message: `Danh sách thành viên đã khớp sẵn (${outcome.nextMembers.length} thành viên · Hạng #1: La Thị Kiều Sương · Cập nhật: 0, Thêm mới: 0).`,
+          });
+          return;
+        }
+
+        const res = await onBatchUpdateMembers(
+          outcome.nextMembers,
+          outcome.changedIds
+        );
+
+        const persisted = isFirebaseConfigured ? res.cloudSaved : res.localSaved;
+        if (persisted) {
+          try {
+            localStorage.setItem(OFFICIAL_ROSTER_SYNC_FLAG, '1');
+          } catch {
+            // ignore
+          }
+          if (!isDirtyRef.current && outcome.nextMembers[0]) {
+            const first = outcome.nextMembers[0];
+            setSelectedId(first.id);
+            setDraft(JSON.parse(JSON.stringify(first)) as MemberProfile);
+            lastCloudMemberJsonRef.current = JSON.stringify(first);
+            setIsDirty(false);
+            setHasRemoteUpdate(false);
+          }
+          const suongDetail = outcome.renamedSuong
+            ? 'đã đổi tên "Sương" → "La Thị Kiều Sương" & đưa lên Hạng #1, các thành viên hiện có lùi 1 hạng'
+            : 'La Thị Kiều Sương đứng Hạng #1, danh sách hiện có lùi 1 hạng';
+          setRosterSyncReport({
+            tone: res.message ? 'warn' : 'ok',
+            message:
+              res.message ||
+              `Đã tự động đồng bộ danh sách lên Firestore: cập nhật ${outcome.updatedCount} thành viên (${suongDetail}), thêm mới ${outcome.addedCount} thành viên (tổng ${outcome.nextMembers.length} thành viên).`,
+          });
+        } else {
+          rosterAutoSyncStartedRef.current = false;
+          setRosterSyncReport({
+            tone: 'warn',
+            message:
+              res.message ||
+              'Chưa thể ghi đồng bộ danh sách lên Firestore. Vui lòng kiểm tra quyền Admin và tải lại trang.',
+          });
+        }
+      } catch (err) {
+        rosterAutoSyncStartedRef.current = false;
+        setRosterSyncReport({
+          tone: 'warn',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Lỗi khi tự động đồng bộ danh sách thành viên lên Firestore.',
+        });
+      } finally {
+        setCloudBusy(false);
+      }
+    };
+
+    void runOneTimeSync();
+  }, [authChecking, isAuthorizedGoogleAdmin, unlocked, members, onBatchUpdateMembers]);
 
   // Keep Member selection valid & detect remote Firestore updates without overwriting local edits
   useEffect(() => {
@@ -2071,6 +2173,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {rosterSyncReport && (
+        <div className="mx-auto max-w-6xl px-5 pt-4">
+          <div
+            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[13px] font-semibold ${
+              rosterSyncReport.tone === 'warn'
+                ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FDE68A]'
+                : 'border-[#D9F99D]/40 bg-[#D9F99D]/12 text-[#D9F99D]'
+            }`}
+          >
+            <span>{rosterSyncReport.message}</span>
+            <button
+              type="button"
+              onClick={() => setRosterSyncReport(null)}
+              aria-label="Đóng thông báo đồng bộ"
+              className="shrink-0 text-white/60 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}

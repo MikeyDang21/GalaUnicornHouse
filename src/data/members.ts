@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -11,7 +12,11 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { MAX_MEMBERS, MemberProfile, UnicornActivityEntry } from '../types';
+import {
+  MAX_MEMBERS,
+  MemberProfile,
+  ProjectItem,
+} from '../types';
 import {
   OperationType,
   buildFirestoreErrorInfo,
@@ -25,8 +30,8 @@ import {
   UNICORN_TRAIT_LABELS,
   applyActivitySyncToMember,
   createDefaultActivities,
+  formatPositiveTopPercent,
   normalizeActivities,
-  rankAndScoreAllMembers,
   sanitizeUnicornIdentity,
 } from '../utils/unicornScoring';
 
@@ -60,410 +65,199 @@ export const DEFAULT_BACK_TRAITS = [
   { label: UNICORN_TRAIT_LABELS[2], score: 98 },
 ] as const;
 
-function buildSeedActivities(
-  overrides: Array<Partial<UnicornActivityEntry> & { id: UnicornActivityEntry['id'] }>
-): UnicornActivityEntry[] {
-  const map = new Map(overrides.map((o) => [o.id, o]));
-  return createDefaultActivities().map((base) => {
-    const ov = map.get(base.id);
-    if (!ov) return base;
-    return {
-      ...base,
-      ...ov,
-      participated: ov.participated ?? true,
-    };
-  });
-}
-
-const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
-  {
-    id: 'minh-anh',
-    name: 'Minh Anh',
-    mssv: 'UNI202601',
-    role: 'Dancer 10 Năm B&S',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 1,
-    avatarPalette: ['#FCA5A5', '#3B82F6', '#FBBF24'],
-    introHeadline: '2026 là năm bạn tỏa sáng hết mình cùng Unicorn',
-    introSubline: 'Từ những buổi tập xuyên tối đến 5 dấu ấn rực rỡ nhất năm.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Vượt qua 84% đồng đội về độ bền bỉ trong mọi mùa sự kiện.',
-    personality: {
-      archetype: 'Kiến Trúc Sư Ánh Sáng',
-      code: 'UNI-03',
-      tagline: 'Biến mọi khoảnh khắc sân khấu thành kỷ niệm rực rỡ nhất.',
-      topTraitLabel: '% TOP SÁNG TẠO',
-      topTraitValue: '0,6%',
-      energyScoreLabel: 'CHỈ SỐ CỘNG HƯỞNG',
-      energyScoreValue: '67.773',
-      badgeText: 'ĐỒNG HÀNH',
-      quote: 'Chi tiết nhỏ tạo nên cảm xúc lớn — và cảm xúc là thứ giữ người ta ở lại.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
-        { label: 'Năng lượng & Độ mặn', score: 94 },
-        { label: 'Gắn kết đồng đội', score: 98 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-coc-nhap-ngu',
-        name: 'Cóc Nhập Ngũ 2026',
-        role: 'Media & Thiết kế ấn phẩm',
-        impact: 'Nòng cốt +13.500đ',
-        palette: ['#F87171', '#FBBF24'],
-      },
-      {
-        id: 'act-nhay-10-nam',
-        name: 'Nhảy 10 năm Brothers & Sisters',
-        role: 'Dancer chính',
-        impact: '+11.500 điểm',
-        palette: ['#A5B4FC', '#EC4899'],
-      },
-      {
-        id: 'act-su-kien-fu20',
-        name: 'Sự kiện FU20 (20 năm FPTU)',
-        role: 'Hỗ trợ sự kiện & Hình ảnh',
-        impact: '+10.000 điểm',
-        palette: ['#FBBF24', '#3B82F6'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'coc-nhap-ngu', level: 'core', role: 'Media & Thiết kế ấn phẩm' },
-      { id: 'nhay-10-nam', role: 'Dancer chính' },
-      { id: 'su-kien-fu20', role: 'Hỗ trợ sự kiện & Hình ảnh' },
-      { id: 'truc-orientation', days: 5, role: 'Hỗ trợ tân sinh viên' },
-      { id: 'trung-thu-cho-em', role: 'Bán bánh tráng NVH Sinh viên' },
-    ]),
-    rank: 3,
-    rankScore: '67.773',
-    topPercent: '0,6%',
-  },
-  {
-    id: 'hoang-nam',
-    name: 'Hoàng Nam',
-    mssv: 'UNI202602',
-    role: 'Chiến sĩ Cóc Nhập Ngũ',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 2,
-    avatarPalette: ['#A5B4FC', '#65A30D', '#F87171'],
-    introHeadline: 'Nhiệt huyết hết mình, có mặt ở mọi mặt trận Unicorn',
-    introSubline: 'Mỗi sự kiện 2026 đều mang đậm dấu ấn lăn xả của bạn.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Luôn có mặt ở mọi cột mốc quan trọng nhất của đại gia đình.',
-    personality: {
-      archetype: 'Phù Thủy 60FPS',
-      code: 'UNI-01',
-      tagline: 'Không có animation nào giật lag khi đi qua đôi tay bạn.',
-      topTraitLabel: '% TOP HIỆU NĂNG',
-      topTraitValue: '0,3%',
-      energyScoreLabel: 'ĐIỂM ĐÓNG GÓP',
-      energyScoreValue: '84.120',
-      badgeText: 'XUẤT SẮC',
-      quote: 'Tối ưu từng mili-giây để người dùng cảm nhận sự mượt mà vô hình.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 97 },
-        { label: 'Năng lượng & Độ mặn', score: 92 },
-        { label: 'Gắn kết đồng đội', score: 95 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-truc-orientation',
-        name: 'Trực Orientation FPTU',
-        role: 'Đội trưởng trực sảnh',
-        impact: '10 ngày trực +26.500đ',
-        palette: ['#3B82F6', '#65A30D'],
-      },
-      {
-        id: 'act-coc-nhap-ngu',
-        name: 'Cóc Nhập Ngũ 2026',
-        role: 'Ban tổ chức',
-        impact: 'Nòng cốt +13.500đ',
-        palette: ['#F87171', '#FBBF24'],
-      },
-      {
-        id: 'act-nhay-10-nam',
-        name: 'Nhảy 10 năm Brothers & Sisters',
-        role: 'Dancer chính',
-        impact: '+11.500 điểm',
-        palette: ['#A5B4FC', '#EC4899'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'coc-nhap-ngu', level: 'core', role: 'Ban tổ chức' },
-      { id: 'nhay-10-nam', role: 'Dancer chính' },
-      { id: 'su-kien-fu20', role: 'Trình diễn sân khấu' },
-      { id: 'truc-orientation', days: 10, role: 'Đội trưởng trực sảnh' },
-      { id: 'on-thi-tieng-anh', role: 'Mentor đứng lớp' },
-      { id: 'da-banh-unicorn', role: 'Vận động viên thi đấu' },
-      { id: 'the-thao-khac', role: 'Mentor dẫn dắt nhà' },
-    ]),
-    rank: 1,
-    rankScore: '84.120',
-    topPercent: '0,3%',
-  },
-  {
-    id: 'thao-vy',
-    name: 'Thảo Vy',
-    mssv: 'UNI202603',
-    role: 'Thủ lĩnh Truyền lửa Unicorn',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 3,
-    avatarPalette: ['#FBBF24', '#FCA5A5', '#3B82F6'],
-    introHeadline: 'Người truyền lửa của mọi chiến dịch nhà Unicorn',
-    introSubline: '2026 chứng kiến sự gắn kết và năng lượng bùng nổ từ bạn.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Giữ vững phong độ rực cháy suốt 4 quý liên tiếp.',
-    personality: {
-      archetype: 'Ngọn Hải Đăng Chiến Lược',
-      code: 'UNI-02',
-      tagline: 'Luôn lan tỏa năng lượng tích cực trước khi đám đông kịp nhận ra.',
-      topTraitLabel: '% TOP TĂNG TRƯỞNG',
-      topTraitValue: '0,5%',
-      energyScoreLabel: 'CHỈ SỐ LAN TỎA',
-      energyScoreValue: '75.490',
-      badgeText: 'DẪN ĐẦU',
-      quote: 'Một câu chuyện hay đủ sức biến từng hoạt động thành kỷ niệm chung.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 98 },
-        { label: 'Năng lượng & Độ mặn', score: 96 },
-        { label: 'Gắn kết đồng đội', score: 97 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-coc-nhap-ngu',
-        name: 'Cóc Nhập Ngũ 2026',
-        role: 'Trưởng ban Truyền thông',
-        impact: 'Nòng cốt +13.500đ',
-        palette: ['#F87171', '#FBBF24'],
-      },
-      {
-        id: 'act-nhay-10-nam',
-        name: 'Nhảy 10 năm Brothers & Sisters',
-        role: 'Biên đạo & Dancer',
-        impact: '+11.500 điểm',
-        palette: ['#A5B4FC', '#EC4899'],
-      },
-      {
-        id: 'act-su-kien-fu20',
-        name: 'Sự kiện FU20 (20 năm FPTU)',
-        role: 'Truyền thông sự kiện',
-        impact: '+10.000 điểm',
-        palette: ['#FBBF24', '#3B82F6'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'coc-nhap-ngu', level: 'core', role: 'Trưởng ban Truyền thông' },
-      { id: 'nhay-10-nam', role: 'Biên đạo & Dancer' },
-      { id: 'su-kien-fu20', role: 'Truyền thông sự kiện' },
-      { id: 'truc-orientation', days: 7, role: 'Hỗ trợ tân sinh viên' },
-      { id: 'trung-thu-cho-em', role: 'Điều phối quà cô nhi viện' },
-    ]),
-    rank: 2,
-    rankScore: '75.490',
-    topPercent: '0,5%',
-  },
-  {
-    id: 'khanh-duy',
-    name: 'Khánh Duy',
-    mssv: 'UNI202604',
-    role: 'Mentor Nhà Unicorn',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 4,
-    avatarPalette: ['#65A30D', '#E0F2FE', '#3B82F6'],
-    introHeadline: 'Tư duy sắc bén, giải mã mọi dữ liệu',
-    introSubline: 'Bạn đã biến những mô hình phức tạp thành công cụ thiết thực mỗi ngày.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Bền bỉ tối ưu từng pipeline từ tháng 1 đến tháng 12.',
-    personality: {
-      archetype: 'Nhà Giả Kim Dữ Liệu',
-      code: 'UNI-04',
-      tagline: 'Đằng sau mọi quyết định chuẩn xác là mô hình bạn âm thầm tinh luyện.',
-      topTraitLabel: '% TOP CHÍNH XÁC',
-      topTraitValue: '0,8%',
-      energyScoreLabel: 'CHỈ SỐ ĐỘT PHÁ',
-      energyScoreValue: '62.880',
-      badgeText: 'TINH ANH',
-      quote: 'Dữ liệu không bao giờ nói dối nếu ta biết lắng nghe đúng cách.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 93 },
-        { label: 'Năng lượng & Độ mặn', score: 91 },
-        { label: 'Gắn kết đồng đội', score: 95 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-truc-orientation',
-        name: 'Trực Orientation FPTU',
-        role: 'Hỗ trợ tân sinh viên',
-        impact: '4 ngày trực +11.500đ',
-        palette: ['#3B82F6', '#65A30D'],
-      },
-      {
-        id: 'act-coc-nhap-ngu',
-        name: 'Cóc Nhập Ngũ 2026',
-        role: 'Hậu cần & Kỹ thuật',
-        impact: 'Tham gia +10.000đ',
-        palette: ['#F87171', '#FBBF24'],
-      },
-      {
-        id: 'act-su-kien-fu20',
-        name: 'Sự kiện FU20 (20 năm FPTU)',
-        role: 'Hỗ trợ kỹ thuật',
-        impact: '+10.000 điểm',
-        palette: ['#FBBF24', '#3B82F6'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'coc-nhap-ngu', level: 'participant', role: 'Hậu cần & Kỹ thuật' },
-      { id: 'su-kien-fu20', role: 'Hỗ trợ kỹ thuật' },
-      { id: 'truc-orientation', days: 4, role: 'Hỗ trợ tân sinh viên' },
-      { id: 'on-thi-tieng-anh', role: 'Soạn tài liệu & Mentor' },
-      { id: 'da-banh-unicorn', role: 'Thành viên đội thi đấu' },
-    ]),
-    rank: 4,
-    rankScore: '62.880',
-    topPercent: '0,8%',
-  },
-  {
-    id: 'ngoc-linh',
-    name: 'Ngọc Linh',
-    mssv: 'UNI202605',
-    role: 'Điều phối Nhà Unicorn',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 5,
-    avatarPalette: ['#F87171', '#A5B4FC', '#FBBF24'],
-    introHeadline: 'Nhịp cầu giữ mọi thành viên luôn gắn kết cùng nhau',
-    introSubline: 'Không một hoạt động nào trượt nhịp khi có bạn điều phối.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Hoàn thành trọn vẹn các cột mốc trọng tâm trong năm 2026.',
-    personality: {
-      archetype: 'Nhạc Trưởng Nhịp Điệu',
-      code: 'UNI-05',
-      tagline: 'Giữ sự bình tĩnh cho cả nhà ngay cả trong những tuần cao điểm nhất.',
-      topTraitLabel: '% TOP ĐIỀU PHỐI',
-      topTraitValue: '1,0%',
-      energyScoreLabel: 'CHỈ SỐ HIỆU QUẢ',
-      energyScoreValue: '59.340',
-      badgeText: 'VỮNG VÀNG',
-      quote: 'Đi nhanh là nhờ cá nhân, nhưng đi xa là nhờ đồng đội hiểu nhau.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 96 },
-        { label: 'Năng lượng & Độ mặn', score: 93 },
-        { label: 'Gắn kết đồng đội', score: 99 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-coc-nhap-ngu',
-        name: 'Cóc Nhập Ngũ 2026',
-        role: 'Điều phối Hậu cần',
-        impact: 'Nòng cốt +13.500đ',
-        palette: ['#F87171', '#FBBF24'],
-      },
-      {
-        id: 'act-truc-orientation',
-        name: 'Trực Orientation FPTU',
-        role: 'Đội trưởng trực sảnh',
-        impact: '6 ngày trực +16.500đ',
-        palette: ['#3B82F6', '#65A30D'],
-      },
-      {
-        id: 'act-trung-thu-cho-em',
-        name: 'Trung Thu Cho Em',
-        role: 'Điều phối quà cô nhi viện',
-        impact: '+9.000 điểm',
-        palette: ['#FCA5A5', '#FBBF24'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'coc-nhap-ngu', level: 'core', role: 'Điều phối Hậu cần' },
-      { id: 'truc-orientation', days: 6, role: 'Đội trưởng trực sảnh' },
-      { id: 'trung-thu-cho-em', role: 'Điều phối quà cô nhi viện' },
-      { id: 'the-thao-khac', role: 'Điều phối & Hậu cần F-Camp' },
-    ]),
-    rank: 5,
-    rankScore: '59.340',
-    topPercent: '1,0%',
-  },
-  {
-    id: 'tuan-kiet',
-    name: 'Tuấn Kiệt',
-    mssv: 'UNI202606',
-    role: 'Media Nhà Unicorn',
-    department: 'Unicorn House 2026',
-    portraitUrl: '',
-    avatarSeed: 6,
-    avatarPalette: ['#E0F2FE', '#3B82F6', '#F87171'],
-    introHeadline: 'Thổi hồn chuyển động vào từng khung hình Unicorn',
-    introSubline: 'Mỗi chiến dịch 2026 đều có một khoảnh khắc thị giác mang tên bạn.',
-    daysTogether: DEFAULT_MEMBER_DAYS,
-    minutesTogether: DEFAULT_MEMBER_MINUTES,
-    daysSubline: 'Tạo nên hơn 90 tài sản đồ họa chuyển động ấn tượng.',
-    personality: {
-      archetype: 'Nhà Điều Khắc Chuyển Động',
-      code: 'UNI-08',
-      tagline: 'Ánh sáng, vật liệu và nhịp điệu luôn hòa quyện dưới góc nhìn của bạn.',
-      topTraitLabel: '% TOP THỊ GIÁC',
-      topTraitValue: '1,4%',
-      energyScoreLabel: 'CHỈ SỐ SÁNG TẠO',
-      energyScoreValue: '48.920',
-      badgeText: 'BỨT PHÁ',
-      quote: 'Một khung hình đẹp khiến người xem dừng lại nửa giây — và nhớ mãi.',
-      backTraits: [
-        { label: 'Nhiệt huyết & Lăn xả', score: 95 },
-        { label: 'Năng lượng & Độ mặn', score: 97 },
-        { label: 'Gắn kết đồng đội', score: 94 },
-      ],
-    },
-    projects: [
-      {
-        id: 'act-nhay-10-nam',
-        name: 'Nhảy 10 năm Brothers & Sisters',
-        role: 'Media & Quay dựng',
-        impact: '+11.500 điểm',
-        palette: ['#A5B4FC', '#EC4899'],
-      },
-      {
-        id: 'act-su-kien-fu20',
-        name: 'Sự kiện FU20 (20 năm FPTU)',
-        role: 'Truyền thông & Recap',
-        impact: '+10.000 điểm',
-        palette: ['#FBBF24', '#3B82F6'],
-      },
-      {
-        id: 'act-da-banh-unicorn',
-        name: 'Hội Thao Brothers & Sisters 2026',
-        role: 'Cổ động viên cháy hết mình',
-        impact: '+7.500 điểm',
-        palette: ['#3B82F6', '#E0F2FE'],
-      },
-    ],
-    activities: buildSeedActivities([
-      { id: 'nhay-10-nam', role: 'Media & Quay dựng' },
-      { id: 'su-kien-fu20', role: 'Truyền thông & Recap' },
-      { id: 'da-banh-unicorn', role: 'Cổ động viên cháy hết mình' },
-      { id: 'the-thao-khac', role: 'Media & Chụp ảnh F-Camp' },
-    ]),
-    rank: 8,
-    rankScore: '48.920',
-    topPercent: '1,4%',
-  },
+const ROSTER_AVATAR_PALETTES: readonly [string, string, string][] = [
+  ['#FCA5A5', '#3B82F6', '#FBBF24'],
+  ['#A5B4FC', '#65A30D', '#F87171'],
+  ['#FBBF24', '#FCA5A5', '#3B82F6'],
+  ['#65A30D', '#E0F2FE', '#3B82F6'],
+  ['#F87171', '#A5B4FC', '#FBBF24'],
+  ['#E0F2FE', '#3B82F6', '#F87171'],
 ];
 
-export const DEFAULT_MEMBERS: MemberProfile[] =
-  rankAndScoreAllMembers(RAW_DEFAULT_MEMBERS);
+const RAW_OFFICIAL_ROSTER_INPUT: readonly string[] = [
+  'Trần Thị Tâm',
+  'Nguyễn Hoàng Đức Phương',
+  'Võ Việt Minh Đức',
+  'Tạ Ngọc Thanh Thanh',
+  'Nguyễn Thị Lan Anh',
+  'Trần Minh Mẫn',
+  'Ngô Sỹ Bảo Duy',
+  'Nguyễn Duy Phương',
+  'Huỳnh Thảo Duyên',
+  'Mai Nhân Kiệt',
+  'Nguyễn Thành Tài',
+  'Nguyễn Thị Yến Linh',
+  'Nguyễn Đức Huỳnh',
+  'Trương Nhật Nam',
+  'Đào Văn Tú',
+  'Lý Minh Thư',
+  'Phạm Hoàng Anh',
+  'Trần Xuân Lộc',
+  'Lê Nguyễn Hoàng Huy',
+  'Ngô Thị Ý Nhi',
+  'Nguyễn Tường Anh',
+  'Phạm Ngọc Trâm',
+  'Phùng Tuấn Minh',
+  'Bùi Ái Thảo',
+  'Bùi Trần Anh Khoa',
+  'Trần Thị Khánh Trang',
+  'Lê Minh Trí',
+  'Vũ Thảo Hương',
+  'Nguyễn Thị Khánh Ly',
+  'Nguyễn Đăng Khoa',
+  'Nguyễn Trọng Nghĩa',
+  'Trần Hữu Phúc',
+  'Cao Nguyễn Kim Ngân',
+  'Nguyễn Tấn Hoàng Long',
+  'Trần Tường Vy',
+  'Hà Việt Dũng',
+  'Hà Tuấn Nghĩa',
+  'Trần Ngọc Đăng Khoa',
+  'Nguyễn Duy Khang',
+  'Vũ Hoàng Nguyên Khang',
+  'Đặng Huỳnh Tấn Lộc',
+  'Trần Hiếu Thảo',
+  'Nguyễn Hữu Trí',
+  'Phùng Tuấn Minh',
+  'Đặng Thị Hiếu Ngọc',
+  'Đặng Thế Hoàng Thịnh',
+  'Trần Thị Hồng Ánh',
+  'Phùng Tuấn Minh',
+  'Nguyễn Quốc Khánh',
+];
+
+export const SUONG_FULL_NAME = 'La Thị Kiều Sương';
+
+function normalizeRosterKey(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function deduplicateRosterNames(names: readonly string[]): string[] {
+  const seen = new Set<string>([normalizeRosterKey(SUONG_FULL_NAME)]);
+  const uniqueOthers: string[] = [];
+  for (const raw of names) {
+    const clean = raw.trim().replace(/\s+/g, ' ');
+    if (!clean) continue;
+    const key = normalizeRosterKey(clean);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniqueOthers.push(clean);
+  }
+  return [SUONG_FULL_NAME, ...uniqueOthers];
+}
+
+export const OFFICIAL_ROSTER_NAMES: readonly string[] =
+  deduplicateRosterNames(RAW_OFFICIAL_ROSTER_INPUT);
+
+function buildDefaultMilestones(
+  role = DEFAULT_UNICORN_ROLE,
+  department = DEFAULT_UNICORN_GROUP
+): ProjectItem[] {
+  return [
+    {
+      id: 'milestone-unicorn-family',
+      name: 'Đồng hành cùng Đại gia đình Unicorn 2026',
+      role,
+      impact: 'Gắn kết & lan tỏa năng lượng tích cực',
+      palette: ['#FCA5A5', '#FBBF24'],
+    },
+    {
+      id: 'milestone-fptu-memories',
+      name: 'Khoảnh khắc Thanh xuân FPTU 2026',
+      role: department,
+      impact: 'Lưu giữ kỷ niệm đáng nhớ cùng đồng đội',
+      palette: ['#A5B4FC', '#3B82F6'],
+    },
+    {
+      id: 'milestone-unicorn-2027',
+      name: 'Hành trình Trưởng thành Unicorn 2026',
+      role,
+      impact: 'Sẵn sàng bứt phá năm mới 2027',
+      palette: ['#65A30D', '#E0F2FE'],
+    },
+  ];
+}
+
+function makeUniqueRosterId(name: string, usedIds: Set<string>): string {
+  const baseSlug =
+    normalizeRosterKey(name)
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'unicorn-member';
+  let candidate = baseSlug;
+  let counter = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}
+
+export function createOfficialRosterMember(
+  name: string,
+  rank: number,
+  totalCount: number,
+  usedIds: Set<string>
+): MemberProfile {
+  const cleanRank = Math.min(MAX_MEMBERS, Math.max(1, Math.round(rank)));
+  const topPercent = formatPositiveTopPercent(
+    cleanRank - 1,
+    Math.max(totalCount, cleanRank)
+  );
+  const palette = ROSTER_AVATAR_PALETTES[(cleanRank - 1) % ROSTER_AVATAR_PALETTES.length];
+  const id = makeUniqueRosterId(name, usedIds);
+
+  return {
+    id,
+    name: name.trim().replace(/\s+/g, ' '),
+    mssv: '',
+    role: DEFAULT_UNICORN_ROLE,
+    department: DEFAULT_UNICORN_GROUP,
+    portraitUrl: '',
+    avatarSeed: cleanRank,
+    avatarPalette: [...palette] as [string, string, string],
+    introHeadline: '2026 là hành trình đáng nhớ cùng Unicorn',
+    introSubline: 'Mỗi ngày đồng hành đều góp phần tạo nên dấu ấn rực rỡ.',
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
+    daysSubline: 'Cùng đội ngũ chinh phục những cột mốc mới.',
+    personality: {
+      archetype: 'Chiến Binh Bền Bỉ',
+      code: 'UNI-2026',
+      tagline: 'Luôn sẵn sàng bùng nổ vì mục tiêu chung của Unicorn.',
+      topTraitLabel: '% TOP ĐÓNG GÓP',
+      topTraitValue: topPercent,
+      energyScoreLabel: 'CHỈ SỐ CỘNG HƯỞNG',
+      energyScoreValue: '0',
+      badgeText: 'ĐỒNG HÀNH',
+      quote: 'Không ngừng tiến bước, không ngừng tạo giá trị.',
+      backTraits: DEFAULT_BACK_TRAITS.map((t) => ({ ...t })),
+    },
+    projects: buildDefaultMilestones(),
+    activities: createDefaultActivities(),
+    rank: cleanRank,
+    rankScore: '0',
+    topPercent,
+  };
+}
+
+const seedRosterIds = new Set<string>();
+export const DEFAULT_MEMBERS: MemberProfile[] = OFFICIAL_ROSTER_NAMES.map(
+  (name, idx) =>
+    createOfficialRosterMember(
+      name,
+      idx + 1,
+      OFFICIAL_ROSTER_NAMES.length,
+      seedRosterIds
+    )
+);
 
 export function loadMembers(): MemberProfile[] {
   try {
@@ -1029,3 +823,185 @@ export async function resetMembersInFirestore(
     handleFirestoreError(error, OperationType.WRITE, 'members');
   }
 }
+
+export interface RosterSyncOutcome {
+  nextMembers: MemberProfile[];
+  changedIds: string[];
+  updatedCount: number;
+  addedCount: number;
+  renamedSuong: boolean;
+}
+
+function isSuongCandidate(name: string): boolean {
+  const norm = normalizeVietnameseText(name);
+  if (norm === normalizeVietnameseText(SUONG_FULL_NAME)) return true;
+  if (norm === 'suong') return true;
+  const tokens = norm.split(' ');
+  return tokens.includes('suong');
+}
+
+export async function fetchMembersSnapshotFromFirestore(): Promise<MemberProfile[]> {
+  if (!db) return loadMembers();
+  const snap = await getDocs(query(collection(db, 'members'), limit(MAX_MEMBERS)));
+  if (snap.empty) return [];
+  const localById = new Map(loadMembers().map((m) => [m.id, m]));
+  return snap.docs
+    .map((d) => fromFirestoreMemberDoc(d.data(), d.id, localById))
+    .filter((m): m is MemberProfile => m !== null)
+    .sort((a, b) => {
+      const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+      const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
+      return a.name.localeCompare(b.name, 'vi');
+    })
+    .slice(0, MAX_MEMBERS);
+}
+
+export function buildSyncedOfficialRosterMembers(
+  existingMembers: MemberProfile[]
+): RosterSyncOutcome {
+  const suongNorm = normalizeVietnameseText(SUONG_FULL_NAME);
+  const usedIds = new Set<string>(existingMembers.map((m) => m.id));
+
+  // Locate existing "La Thị Kiều Sương" or incomplete "Sương"
+  const suongMatch =
+    existingMembers.find((m) => normalizeVietnameseText(m.name) === suongNorm) ??
+    existingMembers.find((m) => isSuongCandidate(m.name)) ??
+    null;
+
+  const otherExisting = existingMembers
+    .filter((m) => !suongMatch || m.id !== suongMatch.id)
+    .sort((a, b) => {
+      const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+      const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
+      return a.name.localeCompare(b.name, 'vi');
+    });
+
+  const existingOtherNorms = new Set(
+    otherExisting.map((m) => normalizeVietnameseText(m.name))
+  );
+
+  const missingOtherNames = OFFICIAL_ROSTER_NAMES.filter((name) => {
+    const norm = normalizeVietnameseText(name);
+    if (norm === suongNorm) return false;
+    return !existingOtherNorms.has(norm);
+  });
+
+  const suongAlreadyRankOneAndExact = Boolean(
+    suongMatch &&
+      suongMatch.name.trim() === SUONG_FULL_NAME &&
+      suongMatch.rank === 1
+  );
+
+  if (suongAlreadyRankOneAndExact && missingOtherNames.length === 0) {
+    return {
+      nextMembers: existingMembers,
+      changedIds: [],
+      updatedCount: 0,
+      addedCount: 0,
+      renamedSuong: false,
+    };
+  }
+
+  const changedIds = new Set<string>();
+  let updatedCount = 0;
+  let addedCount = 0;
+  let renamedSuong = false;
+
+  const availableSlotsForNew = Math.max(
+    0,
+    MAX_MEMBERS - (otherExisting.length + 1)
+  );
+  const namesToAdd = missingOtherNames.slice(0, availableSlotsForNew);
+  const finalTotal = Math.min(
+    MAX_MEMBERS,
+    1 + otherExisting.length + namesToAdd.length
+  );
+
+  // 1. La Thị Kiều Sương at Rank #1
+  let nextSuong: MemberProfile;
+  if (suongMatch) {
+    const needsRename = suongMatch.name.trim() !== SUONG_FULL_NAME;
+    const needsRankOne = suongMatch.rank !== 1;
+    if (needsRename) renamedSuong = true;
+    const rankOneTopPercent = formatPositiveTopPercent(0, finalTotal);
+    if (needsRename || needsRankOne) {
+      updatedCount += 1;
+      changedIds.add(suongMatch.id);
+    }
+    nextSuong = {
+      ...suongMatch,
+      name: SUONG_FULL_NAME,
+      rank: 1,
+      topPercent:
+        suongMatch.topPercent === UNRANKED_TOP_PERCENT || needsRankOne
+          ? rankOneTopPercent
+          : suongMatch.topPercent,
+    };
+  } else {
+    nextSuong = createOfficialRosterMember(
+      SUONG_FULL_NAME,
+      1,
+      finalTotal,
+      usedIds
+    );
+    addedCount += 1;
+    changedIds.add(nextSuong.id);
+  }
+
+  // 2. Existing non-Sương members shifted down cleanly when Sương takes Rank #1
+  let shiftedOthers: MemberProfile[];
+  if (!suongAlreadyRankOneAndExact) {
+    shiftedOthers = otherExisting.map((m, idx) => {
+      const targetRank = Math.min(MAX_MEMBERS, idx + 2);
+      const nextTopPercent =
+        m.topPercent === UNRANKED_TOP_PERCENT
+          ? formatPositiveTopPercent(targetRank - 1, finalTotal)
+          : m.topPercent;
+      if (m.rank !== targetRank || m.topPercent !== nextTopPercent) {
+        updatedCount += 1;
+        changedIds.add(m.id);
+      }
+      return {
+        ...m,
+        rank: targetRank,
+        topPercent: nextTopPercent,
+      };
+    });
+  } else {
+    shiftedOthers = otherExisting;
+  }
+
+  // 3. New members continuing rank sequentially after existing members up to 50
+  const maxExistingRank = shiftedOthers.reduce(
+    (max, m) => (m.rank > max ? m.rank : max),
+    1
+  );
+  const newMembers: MemberProfile[] = namesToAdd.map((name, idx) => {
+    const assignedRank = Math.min(MAX_MEMBERS, maxExistingRank + 1 + idx);
+    const created = createOfficialRosterMember(
+      name,
+      assignedRank,
+      finalTotal,
+      usedIds
+    );
+    addedCount += 1;
+    changedIds.add(created.id);
+    return created;
+  });
+
+  const nextMembers = [nextSuong, ...shiftedOthers, ...newMembers].slice(
+    0,
+    MAX_MEMBERS
+  );
+
+  return {
+    nextMembers,
+    changedIds: Array.from(changedIds),
+    updatedCount,
+    addedCount,
+    renamedSuong,
+  };
+}
+
