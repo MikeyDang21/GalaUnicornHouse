@@ -109,9 +109,9 @@ export const FOUNDER_SLIDE_TRACKS: WrappedMusicTrack[] = [
     startSeconds: 0,
   },
   {
-    videoId: 'jy0tFQCwg9k',
-    title: 'Cám Ơn',
-    artist: 'Đông Nhi',
+    videoId: 'xcn2UYtofpo',
+    title: 'Nhớ Mãi Chuyến Đi Này',
+    artist: 'Bùi Công Nam, Wren Evans, Tiến Luật, Diệu Nhi, Cầm',
     startSeconds: 0,
   },
   {
