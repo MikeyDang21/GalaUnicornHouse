@@ -182,6 +182,13 @@ export function getAlumniDisplayName(
   return cleanName ? `${honorific} ${cleanName}` : honorific;
 }
 
+export function getAlumniHonorGratitude(
+  alumni: Pick<AlumniProfile, 'honorific'>
+): string {
+  const pronoun = alumni.honorific === 'Chị' ? 'chị' : 'anh';
+  return `Cảm ơn ${pronoun} đã gửi trọn thanh xuân, sự tận tâm và bầu nhiệt huyết rực rỡ để vun đắp cho mái nhà chung Unicorn. Biết ơn những dấu ấn và tình yêu thương mà ${pronoun} đã lặng lẽ gieo mầm, để mỗi thế hệ Unicorn đi qua đều mang theo một miền ký ức thật đẹp và tự hào về ${pronoun}.`;
+}
+
 export function getAlumniInitials(alumni: Pick<AlumniProfile, 'name'>): string {
   const { cleanName } = stripRawHonorific(alumni.name);
   return cleanName

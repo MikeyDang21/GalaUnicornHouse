@@ -18,6 +18,7 @@ import {
 import {
   formatAlumniNumber,
   getAlumniDisplayName,
+  getAlumniHonorGratitude,
   getEffectiveAlumniGalleryPhotos,
   isFounderAlumni,
 } from '../data/alumni';
@@ -1554,7 +1555,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     : 'max(70px, calc(env(safe-area-inset-top) + 56px))',
                   paddingBottom: isFounder
                     ? 'max(54px, calc(env(safe-area-inset-bottom) + 46px))'
-                    : 'max(72px, calc(env(safe-area-inset-bottom) + 60px))',
+                    : 'max(64px, calc(env(safe-area-inset-bottom) + 52px))',
                 }}
                 className="relative flex h-full w-full flex-col items-center justify-center px-3 overflow-hidden"
               >
@@ -1613,7 +1614,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     className={`perspective-1200 relative max-w-[94%] ${
                       isFounder
                         ? 'w-[clamp(284px,40.5dvh,360px)] h-[clamp(242px,35.5dvh,324px)]'
-                        : 'w-[clamp(282px,41.5dvh,360px)] h-[clamp(342px,49.5dvh,452px)]'
+                        : 'w-[clamp(292px,43dvh,368px)] h-[clamp(392px,57.5dvh,516px)]'
                     }`}
                   >
                     <PrismSparklesLayer layer="foreground" variant="card" />
@@ -1713,7 +1714,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       {/* Centered Honor Card Body: Portrait + Name + Card Title + Days Together */}
                       <div
                         className={`relative z-10 flex h-full flex-col items-center justify-between pr-[52px] pl-3.5 text-center text-[#FBCFE8] ${
-                          isFounder ? 'pt-3.5 pb-3.5' : 'pt-6 pb-5'
+                          isFounder ? 'pt-3.5 pb-3.5' : 'pt-4 pb-3.5'
                         }`}
                       >
                         {isFounder ? (
@@ -1738,7 +1739,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             </div>
                           )
                         ) : (
-                          <div className="relative h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)] rounded-full p-[3px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                          <div className="relative h-[clamp(72px,10.5dvh,108px)] w-[clamp(72px,10.5dvh,108px)] rounded-full p-[3px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                             <MemberPortrait
                               member={alumni}
                               className="h-full w-full"
@@ -1748,7 +1749,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           </div>
                         )}
 
-                        <div className={`w-full ${isFounder ? 'space-y-1.5' : 'space-y-2'}`}>
+                        <div className="w-full space-y-1.5">
                           <div className="inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[10px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
                             {isFounder ? 'Khách mời đặc biệt' : 'Vinh danh nhà Unicorn'}
                           </div>
@@ -1777,32 +1778,34 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
                           <div
                             className={`mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 backdrop-blur-md ${
-                              isFounder ? 'px-2 py-1.5' : 'px-3 py-2.5'
+                              isFounder ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                             }`}
                           >
                             <div
                               className={`font-display-wrapped font-extrabold leading-[1.25] text-balance text-[#FF9ED8] ${
                                 isFounder
                                   ? 'text-[clamp(11px,1.6dvh,13.5px)]'
-                                  : 'text-[clamp(14.5px,2.2dvh,17.5px)]'
+                                  : 'text-[clamp(13px,1.95dvh,16px)]'
                               }`}
                             >
                               {alumni.cardTitle}
                             </div>
                           </div>
+
+                          {!isFounder && (
+                            <p className="mx-auto max-w-full pt-0.5 text-[clamp(9.4px,1.35dvh,11.4px)] leading-[1.35] font-medium text-[#FCE7F3]/95 text-balance drop-shadow-[0_1px_4px_rgba(15,23,42,0.55)]">
+                              {getAlumniHonorGratitude(alumni)}
+                            </p>
+                          )}
                         </div>
 
-                        <div
-                          className={`w-full border-t border-[#F9A8D4]/45 ${
-                            isFounder ? 'pt-2' : 'pt-3'
-                          }`}
-                        >
+                        <div className="w-full border-t border-[#F9A8D4]/45 pt-2">
                           <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#F9A8D4]">
                             Thời gian đồng hành
                           </div>
                           <div
                             className={`mt-0.5 font-condensed-wrapped tabular-nums leading-none font-extrabold text-[#FBCFE8] ${
-                              isFounder ? 'text-[21px]' : 'text-[24px]'
+                              isFounder ? 'text-[21px]' : 'text-[22px]'
                             }`}
                           >
                             {formattedMinutes} phút
@@ -1826,7 +1829,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     onClick={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
                     onTouchEnd={(e) => e.stopPropagation()}
-                    className={`${isFounder ? 'mt-2' : 'mt-3.5'} flex items-center justify-center gap-2.5`}
+                    className={`${isFounder ? 'mt-2' : 'mt-2.5'} flex items-center justify-center gap-2.5`}
                   >
                     <button
                       type="button"

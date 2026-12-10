@@ -6,6 +6,7 @@ import { formatMemberNumber, getMemberMinutes } from '../data/members';
 import {
   formatAlumniNumber,
   getAlumniDisplayName,
+  getAlumniHonorGratitude,
   getEffectiveAlumniGalleryPhotos,
   isFounderAlumni,
 } from '../data/alumni';
@@ -2155,12 +2156,12 @@ async function renderAlumniPage5HonorCard(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Thẻ Tên Vinh Danh 2026', W / 2, isFounder ? 174 : 204);
+  ctx.fillText('Thẻ Tên Vinh Danh 2026', W / 2, isFounder ? 174 : 186);
 
   const cw = 780;
-  const ch = isFounder ? 950 : 1140;
+  const ch = isFounder ? 950 : 1280;
   const cx = (W - cw) / 2;
-  const cy = isFounder ? 226 : 276;
+  const cy = isFounder ? 226 : 238;
 
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
@@ -2221,9 +2222,9 @@ async function renderAlumniPage5HonorCard(
       '#F9A8D4'
     );
   } else {
-    const pSize = 310;
+    const pSize = 276;
     const px = contentCenterX - pSize / 2;
-    const py = cy + 82;
+    const py = cy + 56;
     ctx.save();
     ctx.beginPath();
     ctx.arc(contentCenterX, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
@@ -2242,7 +2243,7 @@ async function renderAlumniPage5HonorCard(
 
   // Honor label pill (Zero #rank / zero score)
   const pillText = isFounder ? 'KHÁCH MỜI ĐẶC BIỆT' : 'VINH DANH NHÀ UNICORN';
-  const pillY = isFounder ? cy + 312 : cy + 448;
+  const pillY = isFounder ? cy + 312 : cy + 372;
   ctx.font = '800 24px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const pillW = ctx.measureText(pillText).width + 40;
   ctx.save();
@@ -2262,13 +2263,13 @@ async function renderAlumniPage5HonorCard(
   // Name on Honor Card (strictly 1 single unbroken line)
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FCE7F3';
-  let nameFontSize = isFounder ? 52 : 58;
+  let nameFontSize = isFounder ? 52 : 56;
   ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   while (nameFontSize > 26 && ctx.measureText(cardName).width > contentMaxW) {
     nameFontSize -= 2;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
-  const nameStartY = isFounder ? cy + 422 : cy + 568;
+  const nameStartY = isFounder ? cy + 422 : cy + 492;
   ctx.save();
   ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
   ctx.shadowBlur = 16;
@@ -2276,12 +2277,12 @@ async function renderAlumniPage5HonorCard(
   ctx.restore();
 
   // Prominent Danh hiệu Thẻ Tên centered box (balanced wrapping so no orphan last word)
-  const titleBoxY = nameStartY + Math.round(nameFontSize * 0.45) + 32;
-  const titleFontSize = isFounder ? 30 : 36;
+  const titleBoxY = nameStartY + Math.round(nameFontSize * 0.45) + 28;
+  const titleFontSize = isFounder ? 30 : 34;
   ctx.font = `800 ${titleFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   const titleLines = balanceWrapLines(ctx, alumni.cardTitle, contentMaxW - 36);
-  const titleLineH = isFounder ? 38 : 42;
-  const titleBoxH = Math.max(isFounder ? 86 : 96, titleLines.length * titleLineH + 38);
+  const titleLineH = isFounder ? 38 : 40;
+  const titleBoxH = Math.max(isFounder ? 86 : 88, titleLines.length * titleLineH + 34);
   ctx.save();
   drawRoundedRect(ctx, contentX, titleBoxY, contentMaxW, titleBoxH, 24);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
@@ -2299,8 +2300,29 @@ async function renderAlumniPage5HonorCard(
     ctx.fillText(line, contentCenterX, firstTitleY + idx * titleLineH);
   });
 
+  // Non-founder alumni gratitude message right below cardTitle
+  let gratitudeEndY = titleBoxY + titleBoxH;
+  if (!isFounder) {
+    const nonFounderGratitude = getAlumniHonorGratitude(alumni);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#FCE7F3';
+    ctx.font = '500 23px "Be Vietnam Pro", sans-serif';
+    const gLines = wrapLines(ctx, nonFounderGratitude, contentMaxW - 8, 10);
+    const gLineH = 33;
+    const gStartY = titleBoxY + titleBoxH + 44;
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.55)';
+    ctx.shadowBlur = 8;
+    gLines.forEach((line, idx) => {
+      ctx.fillText(line, contentCenterX, gStartY + idx * gLineH);
+    });
+    ctx.restore();
+    gratitudeEndY = gStartY + (gLines.length - 1) * gLineH + 14;
+  }
+
   // Divider + Time Together (no score, no rank)
-  const divY = Math.max(isFounder ? cy + 728 : cy + 894, titleBoxY + titleBoxH + 28);
+  const divY = Math.max(isFounder ? cy + 728 : cy + 1040, gratitudeEndY + 28);
   ctx.strokeStyle = 'rgba(249, 168, 212, 0.48)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -2311,14 +2333,14 @@ async function renderAlumniPage5HonorCard(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#F9A8D4';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + (isFounder ? 48 : 56));
+  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + (isFounder ? 48 : 52));
 
   ctx.fillStyle = '#FBCFE8';
-  ctx.font = `800 ${isFounder ? 46 : 50}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  ctx.font = `800 ${isFounder ? 46 : 48}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   ctx.fillText(
     `${formattedMinutes} phút`,
     contentCenterX,
-    divY + (isFounder ? 112 : 128)
+    divY + (isFounder ? 112 : 118)
   );
 
   ctx.restore();
