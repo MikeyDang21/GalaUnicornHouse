@@ -43,7 +43,7 @@ export const FOUNDER_ALUMNI_PROFILE: AlumniProfile = {
   name: 'Lê Thanh Phương Hà',
   daysTogether: 1260,
   minutesTogether: 1_814_400,
-  cardTitle: 'Người khai mở hành trình tuyệt vời này',
+  cardTitle: 'Người khai mở hành trình tuyệt vời',
   portraitUrl: '',
   avatarSeed: 107,
   avatarPalette: ['#FDE68A', '#F472B6', '#A855F7'],
@@ -239,9 +239,18 @@ export function normalizeAlumniProfile(alumni: AlumniProfile): AlumniProfile {
     name: cleanName.slice(0, 120),
     daysTogether,
     minutesTogether,
-    cardTitle:
-      clampString(alumni.cardTitle, 'Mảnh ghép nhà Unicorn', 140).trim() ||
-      'Mảnh ghép nhà Unicorn',
+    cardTitle: (() => {
+      const rawTitle =
+        clampString(alumni.cardTitle, 'Mảnh ghép nhà Unicorn', 140).trim() ||
+        'Mảnh ghép nhà Unicorn';
+      if (
+        isFounderAlumni({ id: safeId, name: cleanName }) &&
+        rawTitle === 'Người khai mở hành trình tuyệt vời này'
+      ) {
+        return 'Người khai mở hành trình tuyệt vời';
+      }
+      return rawTitle;
+    })(),
     portraitUrl: clampString(alumni.portraitUrl, '', 499_999),
     avatarSeed: Number.isFinite(alumni.avatarSeed) ? Number(alumni.avatarSeed) : 101,
     avatarPalette: safePalette,

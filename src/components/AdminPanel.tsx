@@ -2419,7 +2419,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           )}
                         </div>
                         <div className="truncate text-[11.5px] text-white/60">
-                          {a.cardTitle} · {formatAlumniNumber(a.daysTogether)} ngày · {a.customPhotos.length} ảnh
+                          {a.cardTitle} · {formatAlumniNumber(a.minutesTogether)} phút · {a.customPhotos.length} ảnh
                         </div>
                       </div>
                     </button>

@@ -100,10 +100,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     () => getAlumniDisplayName(alumni, false),
     [alumni]
   );
-  const formattedDays = useMemo(
-    () => formatAlumniNumber(alumni.daysTogether),
-    [alumni.daysTogether]
-  );
   const formattedMinutes = useMemo(
     () => formatAlumniNumber(alumni.minutesTogether),
     [alumni.minutesTogether]
@@ -141,7 +137,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
-  const [daysCount, setDaysCount] = useState(alumni.daysTogether);
   const [minutesCount, setMinutesCount] = useState(alumni.minutesTogether);
 
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -288,18 +283,15 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   // Animate Page 4 counter smoothly
   useEffect(() => {
     if (pageIndex !== 3) return;
-    const targetDays = Math.max(0, alumni.daysTogether);
     const targetMins = Math.max(0, alumni.minutesTogether);
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
-      setDaysCount(targetDays);
       setMinutesCount(targetMins);
       return;
     }
 
-    setDaysCount(0);
     setMinutesCount(0);
     const duration = 1200;
     const start = performance.now();
@@ -308,7 +300,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      setDaysCount(Math.round(eased * targetDays));
       setMinutesCount(Math.round(eased * targetMins));
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
@@ -317,7 +308,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [pageIndex, alumni.daysTogether, alumni.minutesTogether]);
+  }, [pageIndex, alumni.minutesTogether]);
 
   const goToPage = useCallback((nextIdx: number) => {
     const clamped = Math.max(0, Math.min(ALUMNI_SLIDE_VARIANTS.length - 1, nextIdx));
@@ -1488,73 +1479,43 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     Thời gian đồng hành
                   </motion.div>
 
-                  {isFounder ? (
-                    <motion.div
-                      initial={{ scale: 0.9, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                      className="mt-2.5 flex flex-col items-center justify-center"
+                  <motion.div
+                    initial={{ scale: 0.9, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-3 flex flex-col items-center justify-center"
+                  >
+                    <span
+                      className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
+                      style={{
+                        filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
+                      }}
                     >
-                      <span
-                        className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(36px,6.4dvh,56px)] leading-[1.06] font-extrabold tracking-[-0.04em] text-transparent select-none"
-                        style={{
-                          filter: 'drop-shadow(0 0 26px rgba(244, 114, 182, 0.52))',
-                        }}
-                      >
-                        {formatAlumniNumber(daysCount)} ngày
-                      </span>
-                      <span
-                        className="mt-1.5 font-display-wrapped tabular-nums text-[clamp(24px,4dvh,36px)] leading-[1.1] font-extrabold text-[#FF79C6]"
-                        style={{
-                          textShadow: '0 0 20px rgba(244, 114, 182, 0.48)',
-                        }}
-                      >
-                        {formatAlumniNumber(minutesCount)} phút
-                      </span>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      initial={{ scale: 0.9, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                      className="mt-3 flex flex-col items-center justify-center"
+                      {formatAlumniNumber(minutesCount)}
+                    </span>
+                    <span
+                      className="mt-1.5 font-display-wrapped text-[clamp(24px,3.6dvh,32px)] font-extrabold text-[#FF79C6]"
+                      style={{
+                        textShadow: '0 0 20px rgba(244, 114, 182, 0.45)',
+                      }}
                     >
-                      <span
-                        className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
-                        style={{
-                          filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
-                        }}
-                      >
-                        {formatAlumniNumber(minutesCount)}
-                      </span>
-                      <span
-                        className="mt-1.5 font-display-wrapped text-[clamp(24px,3.6dvh,32px)] font-extrabold text-[#FF79C6]"
-                        style={{
-                          textShadow: '0 0 20px rgba(244, 114, 182, 0.45)',
-                        }}
-                      >
-                        phút
-                      </span>
-                    </motion.div>
-                  )}
+                      phút
+                    </span>
+                  </motion.div>
 
                   {/* Poster Tribute Section */}
                   <motion.div
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.55, delay: 0.25 }}
-                    className={`${
-                      isFounder ? 'mt-6 pt-5' : 'mt-8 pt-6'
-                    } w-full border-t border-[#FF79C6]/30 text-center`}
+                    className="mt-8 w-full border-t border-[#FF79C6]/30 pt-6 text-center"
                   >
                     <div className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]">
                       Trân trọng
                     </div>
 
                     <p className="mt-2 font-display-wrapped text-[clamp(16px,2.45dvh,20px)] leading-[1.35] font-extrabold text-[#FBCFE8] text-balance">
-                      {isFounder
-                        ? `${formattedDays} ngày / ${formattedMinutes} phút đồng hành cùng nhà Unicorn`
-                        : `${formattedMinutes} phút đồng hành cùng nhà Unicorn`}
+                      {`${formattedMinutes} phút đồng hành cùng nhà Unicorn`}
                     </p>
 
                     <p className="mt-2.5 text-[clamp(12.5px,1.8dvh,13.5px)] font-medium leading-[1.52] text-[#F9A8D4] text-balance">
@@ -1822,12 +1783,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           </div>
                           <div
                             className={`mt-0.5 font-condensed-wrapped tabular-nums leading-none font-extrabold text-[#FBCFE8] ${
-                              isFounder ? 'text-[19px]' : 'text-[24px]'
+                              isFounder ? 'text-[21px]' : 'text-[24px]'
                             }`}
                           >
-                            {isFounder
-                              ? `${formattedDays} ngày đồng hành`
-                              : `${formattedMinutes} phút`}
+                            {formattedMinutes} phút
                           </div>
                         </div>
                       </div>
