@@ -13,11 +13,14 @@ import {
   syncMembersBatchToFirestore,
 } from './data/members';
 import {
+  buildRestoredAlumniList,
   deleteAlumniFromFirestore,
+  getAlumniDisplayName,
   loadAlumni,
   normalizeAlumniProfile,
   resetAlumniInFirestore,
   resetAlumniToDefault,
+  restoreMissingAlumniInFirestore,
   saveAlumni,
   saveAlumniToFirestore,
   subscribeAlumniFromFirestore,
@@ -601,6 +604,62 @@ export default function App() {
     }
   }, [alumni]);
 
+  const handleRestoreMissingAlumni = useCallback(async (): Promise<
+    CloudWriteResult & { addedCount: number; restoredNames: string[] }
+  > => {
+    const { nextList, addedItems } = buildRestoredAlumniList(alumni);
+    const restoredNames = addedItems.map((a) => getAlumniDisplayName(a));
+    if (addedItems.length === 0) {
+      return {
+        localSaved: true,
+        cloudSaved: Boolean(isFirebaseConfigured && auth?.currentUser),
+        addedCount: 0,
+        restoredNames: [],
+        message: 'Danh sách Cựu thành viên đã có đầy đủ cả 6 người gốc.',
+      };
+    }
+
+    const localOk = saveAlumni(nextList);
+    setAlumni(nextList);
+
+    if (!isFirebaseConfigured) {
+      return {
+        localSaved: localOk,
+        cloudSaved: false,
+        addedCount: addedItems.length,
+        restoredNames,
+      };
+    }
+    if (!auth?.currentUser) {
+      return {
+        localSaved: localOk,
+        cloudSaved: false,
+        addedCount: addedItems.length,
+        restoredNames,
+        message: `Đã khôi phục cục bộ ${addedItems.length} Cựu thành viên bị thiếu (${restoredNames.join(', ')}). Hãy đăng nhập Google Admin để đồng bộ lên Firestore.`,
+      };
+    }
+
+    try {
+      const synced = await restoreMissingAlumniInFirestore(alumni);
+      setAlumni(synced.alumni);
+      return {
+        localSaved: true,
+        cloudSaved: true,
+        addedCount: synced.addedItems.length,
+        restoredNames: synced.addedItems.map((a) => getAlumniDisplayName(a)),
+      };
+    } catch (err) {
+      return {
+        localSaved: localOk,
+        cloudSaved: false,
+        addedCount: addedItems.length,
+        restoredNames,
+        message: formatCloudErrorMessage(err),
+      };
+    }
+  }, [alumni]);
+
   const handleSyncAllAlumniToCloud = useCallback(async (): Promise<CloudWriteResult> => {
     if (!isFirebaseConfigured || !auth?.currentUser) {
       return {
@@ -736,6 +795,7 @@ export default function App() {
             onUpsertAlumni={handleUpsertAlumni}
             onDeleteAlumni={handleDeleteAlumni}
             onResetAlumniDefaults={handleResetAlumniDefaults}
+            onRestoreMissingAlumni={handleRestoreMissingAlumni}
             onSyncAllAlumniToCloud={handleSyncAllAlumniToCloud}
             onPreviewAlumni={handleSelectAlumni}
             onBackHome={handleExitStory}

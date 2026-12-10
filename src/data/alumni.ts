@@ -453,6 +453,81 @@ export async function syncAlumniBatchToFirestore(list: AlumniProfile[]): Promise
   }
 }
 
+export function findMissingDefaultAlumni(
+  currentList: AlumniProfile[]
+): AlumniProfile[] {
+  const existingIds = new Set(currentList.map((a) => sanitizeAlumniId(a.id)));
+  const existingDisplayNorms = new Set(
+    currentList.map((a) => normalizeVietnameseText(getAlumniDisplayName(a)))
+  );
+  const existingBareNorms = new Set(
+    currentList.map((a) => stripHonorificPrefix(normalizeVietnameseText(a.name)))
+  );
+
+  return DEFAULT_ALUMNI.filter((defItem) => {
+    const defId = sanitizeAlumniId(defItem.id);
+    const defDisplayNorm = normalizeVietnameseText(getAlumniDisplayName(defItem));
+    const defBareNorm = stripHonorificPrefix(normalizeVietnameseText(defItem.name));
+    return (
+      !existingIds.has(defId) &&
+      !existingDisplayNorms.has(defDisplayNorm) &&
+      !existingBareNorms.has(defBareNorm)
+    );
+  }).map((item) => normalizeAlumniProfile(item));
+}
+
+export function buildRestoredAlumniList(currentList: AlumniProfile[]): {
+  nextList: AlumniProfile[];
+  addedItems: AlumniProfile[];
+} {
+  const normalizedCurrent = currentList
+    .slice(0, MAX_ALUMNI)
+    .map((a) => normalizeAlumniProfile(a));
+  const missing = findMissingDefaultAlumni(normalizedCurrent);
+  const availableSlots = Math.max(0, MAX_ALUMNI - normalizedCurrent.length);
+  const addedItems = missing.slice(0, availableSlots);
+
+  if (addedItems.length === 0) {
+    return { nextList: normalizedCurrent, addedItems: [] };
+  }
+
+  const defaultOrder = new Map(DEFAULT_ALUMNI.map((a, idx) => [a.id, idx]));
+  const nextList = [...normalizedCurrent, ...addedItems]
+    .sort((a, b) => {
+      const ia = defaultOrder.get(a.id) ?? 999;
+      const ib = defaultOrder.get(b.id) ?? 999;
+      if (ia !== ib) return ia - ib;
+      return a.avatarSeed - b.avatarSeed;
+    })
+    .slice(0, MAX_ALUMNI);
+
+  return { nextList, addedItems };
+}
+
+export async function restoreMissingAlumniInFirestore(
+  currentList: AlumniProfile[]
+): Promise<{ alumni: AlumniProfile[]; addedItems: AlumniProfile[] }> {
+  const { nextList, addedItems } = buildRestoredAlumniList(currentList);
+  saveAlumni(nextList);
+
+  if (!db || addedItems.length === 0) {
+    return { alumni: nextList, addedItems };
+  }
+
+  const firestoreDb = db;
+  try {
+    const batch = writeBatch(firestoreDb);
+    for (const item of addedItems) {
+      const payload = toFirestoreAlumniDoc(item);
+      batch.set(doc(firestoreDb, 'alumni', payload.id), payload);
+    }
+    await batch.commit();
+    return { alumni: nextList, addedItems };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'alumni');
+  }
+}
+
 export async function resetAlumniInFirestore(
   currentList: AlumniProfile[]
 ): Promise<AlumniProfile[]> {
