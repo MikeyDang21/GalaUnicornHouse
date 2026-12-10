@@ -658,9 +658,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
           style={{
-            paddingTop: 'max(14px, calc(env(safe-area-inset-top) + 10px))',
+            paddingTop: hasDynamicIsland
+              ? 'max(10px, calc(env(safe-area-inset-top) + 6px))'
+              : 'max(14px, calc(env(safe-area-inset-top) + 10px))',
           }}
-          className="absolute top-0 right-0 left-0 z-30 flex flex-col gap-2 px-3.5"
+          className={`absolute top-0 right-0 left-0 z-30 flex flex-col px-3.5 ${
+            hasDynamicIsland ? 'gap-1' : 'gap-2'
+          }`}
         >
           <div className="flex items-center gap-1.5">
             {ALUMNI_SLIDE_VARIANTS.map((_, idx) => {
@@ -700,7 +704,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             </button>
 
             <div className="flex items-center justify-center">
-              <UnicornMark className="h-12 w-12 ring-1 ring-[#F9A8D4]/55 shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
+              <UnicornMark
+                className={`${
+                  hasDynamicIsland ? 'h-10 w-10' : 'h-12 w-12'
+                } ring-1 ring-[#F9A8D4]/55 shadow-[0_4px_16px_rgba(0,0,0,0.7)] transition-all`}
+              />
             </div>
 
             <button
@@ -736,10 +744,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
             </button>
           </div>
 
-          {/* iPhone Dynamic Island Now-Playing Pill under Unicorn Logo (when photo card is revealed) */}
+          {/* Compact iPhone Dynamic Island Now-Playing Pill under Unicorn Logo */}
           <AnimatePresence>
             {visibleActiveTrack && (
-              <div className="mt-1.5 flex justify-center pointer-events-none">
+              <div className="mt-0.5 flex justify-center pointer-events-none">
                 <motion.button
                   key={visibleActiveTrack.videoId}
                   type="button"
@@ -753,29 +761,29 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       onToggleSound();
                     }
                   }}
-                  initial={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  initial={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -8 }}
                   animate={{ opacity: 1, scaleX: 1, scaleY: 1, y: 0 }}
-                  exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
+                  exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -8 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 28 }}
                   aria-label={`${waveActive ? 'Tạm dừng' : 'Phát tiếp'}: ${visibleActiveTrack.title} - ${visibleActiveTrack.artist}`}
-                  className="pointer-events-auto flex max-w-[min(86vw,312px)] items-center gap-2.5 rounded-full bg-[#050507]/95 px-3.5 py-1.5 text-left text-[#FBCFE8] shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_0_1px_rgba(249,168,212,0.28)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
+                  className="pointer-events-auto flex max-w-[min(78vw,236px)] items-center gap-2 rounded-full bg-[#050507]/95 px-2.5 py-1 text-left text-[#FBCFE8] shadow-[0_8px_22px_rgba(0,0,0,0.8),0_0_0_1px_rgba(249,168,212,0.28)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
                 >
-                  <span className="flex h-4 shrink-0 items-center gap-[2.5px]" aria-hidden="true">
+                  <span className="flex h-3 shrink-0 items-center gap-[2px]" aria-hidden="true">
                     {[
-                      { min: 4, max: 13, dur: 0.68, delay: 0 },
-                      { min: 6, max: 15, dur: 0.82, delay: 0.14 },
-                      { min: 4, max: 12, dur: 0.74, delay: 0.26 },
-                      { min: 5, max: 14, dur: 0.88, delay: 0.1 },
+                      { min: 3, max: 10, dur: 0.68, delay: 0 },
+                      { min: 4, max: 11, dur: 0.82, delay: 0.14 },
+                      { min: 3, max: 9, dur: 0.74, delay: 0.26 },
+                      { min: 4, max: 10, dur: 0.88, delay: 0.1 },
                     ].map((b, i) => (
                       <motion.span
                         key={i}
-                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 3 }}
+                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 2.5 }}
                         transition={
                           waveActive
                             ? { duration: b.dur, repeat: Infinity, delay: b.delay, ease: 'easeInOut' }
                             : { duration: 0.2 }
                         }
-                        className={`w-[2.5px] rounded-full ${
+                        className={`w-[2px] rounded-full ${
                           waveActive
                             ? i % 2 === 0
                               ? 'bg-[#FF79C6]'
@@ -787,10 +795,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-extrabold leading-tight tracking-[-0.01em] text-[#FBCFE8]">
+                    <span className="block truncate text-[10.5px] font-extrabold leading-[1.15] tracking-[-0.01em] text-[#FBCFE8]">
                       {visibleActiveTrack.title}
                     </span>
-                    <span className="block truncate text-[10px] font-medium leading-tight text-[#F9A8D4]/75">
+                    <span className="block truncate text-[9px] font-medium leading-[1.15] text-[#F9A8D4]/75">
                       {visibleActiveTrack.artist}
                     </span>
                   </span>
@@ -985,7 +993,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
               <div
                 style={{
                   paddingTop: hasDynamicIsland
-                    ? 'max(116px, calc(env(safe-area-inset-top) + 102px))'
+                    ? 'max(118px, calc(env(safe-area-inset-top) + 104px))'
                     : 'max(72px, calc(env(safe-area-inset-top) + 56px))',
                   paddingBottom: 'max(76px, calc(env(safe-area-inset-bottom) + 64px))',
                 }}
@@ -1230,7 +1238,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
                       className="relative z-10 flex w-full flex-col items-center"
                     >
-                      <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
+                      <p className="mb-1.5 text-[13.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
                         Khoảnh khắc cùng{' '}
                         <span className="text-[#FF79C6]">Nhà Unicorn</span>
                       </p>
@@ -1242,7 +1250,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           setCardTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
                           onShaderInteraction?.({ nx: 0, ny: 0, impulse: 0 });
                         }}
-                        className="perspective-1200 relative w-[clamp(290px,43dvh,372px)] max-w-[94%] h-[clamp(356px,52dvh,472px)]"
+                        className={`perspective-1200 relative max-w-[94%] ${
+                          hasDynamicIsland
+                            ? 'w-[clamp(278px,41dvh,356px)] h-[clamp(334px,49dvh,448px)]'
+                            : 'w-[clamp(290px,43dvh,372px)] h-[clamp(356px,52dvh,472px)]'
+                        }`}
                       >
                         <PrismSparklesLayer layer="foreground" variant="card" />
                         <motion.div
