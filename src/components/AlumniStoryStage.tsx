@@ -140,9 +140,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
   const visibleActiveTrack = isFounder
     ? founderTracks[pageIndex] ?? founderTracks[0] ?? null
-    : sharedTracks[ALUMNI_SHARED_TRACK_INDICES[pageIndex] ?? 0] ??
-      sharedTracks[0] ??
-      null;
+    : pageIndex === 1
+      ? founderTracks.find((t) => t.videoId === 'eP4lquNW3So') ??
+        founderTracks[0] ??
+        sharedTracks[1] ??
+        null
+      : sharedTracks[ALUMNI_SHARED_TRACK_INDICES[pageIndex] ?? 0] ??
+        sharedTracks[0] ??
+        null;
   const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
