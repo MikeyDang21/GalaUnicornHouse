@@ -84,9 +84,11 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
             alt={member.name}
           />
         </div>
-        <div className="mt-2.5 text-center px-2">
+        <div className="mt-2.5 w-full max-w-full text-center px-2">
           <h2
-            className="font-display-wrapped text-[19px] leading-tight text-white"
+            className={`font-display-wrapped whitespace-nowrap leading-tight text-white ${
+              member.name.trim().length >= 24 ? 'text-[16px]' : 'text-[19px]'
+            }`}
             style={{ textShadow: '0 2px 14px rgba(0,0,0,0.85)' }}
           >
             {member.name}

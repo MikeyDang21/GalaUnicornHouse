@@ -46,25 +46,41 @@ export const Slide1Intro: React.FC<Slide1IntroProps> = ({ member }) => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 flex max-w-[340px] flex-col items-center"
+        className="relative z-10 flex w-full max-w-[96%] flex-col items-center"
       >
         <p className="mb-1.5 text-[15px] font-extrabold tracking-[-0.02em] text-[#F9A8D4] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           Khoảnh khắc khởi đầu 2026 của
         </p>
 
-        <h1 className="font-display-wrapped unicorn-brand-shimmer py-1 px-1 text-[34px] leading-[1.3] font-extrabold text-balance sm:text-[38px]">
-          {member.name}
-        </h1>
+        {(() => {
+          const nameLen = member.name.trim().length;
+          const nameSize =
+            nameLen >= 25
+              ? 'clamp(18px, 4.6vw, 24px)'
+              : nameLen >= 21
+                ? 'clamp(20px, 5.2vw, 27px)'
+                : nameLen >= 16
+                  ? 'clamp(22px, 5.8vw, 30px)'
+                  : 'clamp(26px, 6.6vw, 36px)';
+          return (
+            <h1
+              className="font-display-wrapped unicorn-brand-shimmer max-w-full whitespace-nowrap py-1 px-1 leading-[1.3] font-extrabold"
+              style={{ fontSize: nameSize }}
+            >
+              {member.name}
+            </h1>
+          );
+        })()}
 
         <p className="mt-1.5 text-[14px] font-bold tracking-[-0.01em] text-[#FBCFE8] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           {member.role} · {member.department}
         </p>
 
-        <p className="mt-4 text-[16px] font-bold leading-[1.35] tracking-[-0.02em] text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+        <p className="mt-4 max-w-[340px] text-[16px] font-bold leading-[1.35] tracking-[-0.02em] text-white text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
           {member.introHeadline}
         </p>
 
-        <p className="mt-2.5 text-[13.5px] font-medium leading-[1.45] text-white/85 text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+        <p className="mt-2.5 max-w-[340px] text-[13.5px] font-medium leading-[1.45] text-white/85 text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           {member.introSubline}
         </p>
       </motion.div>

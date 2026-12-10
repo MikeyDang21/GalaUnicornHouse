@@ -619,22 +619,18 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.fillText('Khoảnh khắc khởi đầu 2026 của', W / 2, 886);
   ctx.restore();
 
-  let nameSize = 88;
+  let nameSize = 84;
   ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-  while (nameSize > 56 && ctx.measureText(member.name).width > 920) {
-    nameSize -= 4;
+  while (nameSize > 38 && ctx.measureText(member.name).width > 940) {
+    nameSize -= 3;
     ctx.font = `800 ${nameSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   }
-  const nameLines = wrapLines(ctx, member.name, 920, 2);
   ctx.save();
-  const maxNameLineW = Math.max(
-    240,
-    ...nameLines.map((line) => ctx.measureText(line).width)
-  );
+  const singleLineW = Math.max(240, ctx.measureText(member.name).width);
   const nameGrad = ctx.createLinearGradient(
-    W / 2 - maxNameLineW / 2,
+    W / 2 - singleLineW / 2,
     0,
-    W / 2 + maxNameLineW / 2,
+    W / 2 + singleLineW / 2,
     0
   );
   nameGrad.addColorStop(0, '#FF6EC7');
@@ -646,12 +642,10 @@ async function renderSlide1Intro(ctx: CanvasRenderingContext2D, member: MemberPr
   ctx.shadowColor = 'rgba(244, 114, 182, 0.58)';
   ctx.shadowBlur = 24;
   ctx.shadowOffsetY = 3;
-  nameLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, 998 + idx * (nameSize * 1.18));
-  });
+  ctx.fillText(member.name, W / 2, 998);
   ctx.restore();
 
-  const afterNameY = 998 + (nameLines.length - 1) * (nameSize * 1.18);
+  const afterNameY = 998;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
   ctx.shadowBlur = 10;
@@ -1340,25 +1334,27 @@ async function renderSlide5RankCard(
     ctx.restore();
     await drawMemberPortrait(ctx, member, px, py, pSize, true);
 
-    // Full member name (never truncated with ellipsis)
+    // Full member name (single line, Unicorn pink)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#FFFFFF';
-    let nameFontSize = 64;
+    let nameFontSize = 58;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-    while (nameFontSize > 44 && ctx.measureText(member.name).width > contentMaxW) {
-      nameFontSize -= 4;
+    while (nameFontSize > 32 && ctx.measureText(member.name).width > contentMaxW) {
+      nameFontSize -= 2;
       ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     }
-    const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
-    const nameStartY = cy + 560;
-    nameLines.forEach((line, idx) => {
-      ctx.fillText(line, contentX, nameStartY + idx * (nameFontSize * 1.1));
-    });
+    const nameStartY = cy + 566;
+    ctx.save();
+    ctx.fillStyle = '#FF79C6';
+    ctx.shadowColor = 'rgba(244, 114, 182, 0.55)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText(member.name, contentX, nameStartY);
+    ctx.restore();
 
     // Full "Thành viên Nhà Unicorn · Unicorn House 2026"
-    const afterNameY = nameStartY + (nameLines.length - 1) * (nameFontSize * 1.1);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    const afterNameY = nameStartY;
+    ctx.fillStyle = '#FBCFE8';
     ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
     const identityLine = `${member.role} · ${member.department}`;
     const identityLines = wrapLines(ctx, identityLine, contentMaxW, 2);
@@ -1386,19 +1382,16 @@ async function renderSlide5RankCard(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = '#0F172A';
-    let nameFontSize = 56;
+    ctx.fillStyle = '#BE185D';
+    let nameFontSize = 52;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
-    while (nameFontSize > 42 && ctx.measureText(member.name).width > contentMaxW) {
-      nameFontSize -= 3;
+    while (nameFontSize > 30 && ctx.measureText(member.name).width > contentMaxW) {
+      nameFontSize -= 2;
       ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     }
-    const nameLines = wrapLines(ctx, member.name, contentMaxW, 2);
-    nameLines.forEach((line, idx) => {
-      ctx.fillText(line, contentX, cy + 150 + idx * (nameFontSize * 1.12));
-    });
+    ctx.fillText(member.name, contentX, cy + 150);
 
-    const boxY = cy + 150 + nameLines.length * (nameFontSize * 1.12) + 22;
+    const boxY = cy + 150 + nameFontSize * 1.12 + 22;
     const boxBottom = cy + 1018;
     const boxH = boxBottom - boxY;
     ctx.save();

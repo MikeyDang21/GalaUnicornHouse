@@ -590,13 +590,30 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
 
                         <div>
-                          <h3
-                            className="font-condensed-wrapped font-extrabold text-white leading-[1.16] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
-                            style={{ fontSize: 'clamp(1.38rem, 5.6vw, 1.86rem)' }}
-                          >
-                            {member.name}
-                          </h3>
-                          <p className="mt-0.5 text-[12.5px] leading-[1.38] pb-0.5 font-semibold text-white/90 line-clamp-2">
+                          {(() => {
+                            const nameLen = member.name.trim().length;
+                            const cardNameSize =
+                              nameLen >= 25
+                                ? 'clamp(0.86rem, 3.3vw, 1.06rem)'
+                                : nameLen >= 21
+                                  ? 'clamp(0.96rem, 3.7vw, 1.2rem)'
+                                  : nameLen >= 16
+                                    ? 'clamp(1.08rem, 4.2vw, 1.36rem)'
+                                    : 'clamp(1.24rem, 4.8vw, 1.56rem)';
+                            return (
+                              <h3
+                                className="font-condensed-wrapped whitespace-nowrap font-extrabold text-[#FF79C6] leading-[1.16] pb-0.5"
+                                style={{
+                                  fontSize: cardNameSize,
+                                  textShadow:
+                                    '0 2px 10px rgba(15, 23, 42, 0.52), 0 0 18px rgba(244, 114, 182, 0.55)',
+                                }}
+                              >
+                                {member.name}
+                              </h3>
+                            );
+                          })()}
+                          <p className="mt-0.5 text-[12.5px] leading-[1.38] pb-0.5 font-semibold text-[#FBCFE8] line-clamp-2">
                             {member.role} · {member.department}
                           </p>
 
@@ -675,12 +692,25 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
 
                       <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-6 pb-4">
                         <div>
-                          <h3
-                            className="font-condensed-wrapped font-extrabold text-[#0F172A] leading-[1.22] pb-0.5 break-words"
-                            style={{ fontSize: 'clamp(1.34rem, 5.2vw, 1.7rem)' }}
-                          >
-                            {member.name}
-                          </h3>
+                          {(() => {
+                            const nameLen = member.name.trim().length;
+                            const backNameSize =
+                              nameLen >= 25
+                                ? 'clamp(0.84rem, 3.2vw, 1.04rem)'
+                                : nameLen >= 21
+                                  ? 'clamp(0.94rem, 3.6vw, 1.18rem)'
+                                  : nameLen >= 16
+                                    ? 'clamp(1.06rem, 4.1vw, 1.32rem)'
+                                    : 'clamp(1.22rem, 4.7vw, 1.52rem)';
+                            return (
+                              <h3
+                                className="font-condensed-wrapped whitespace-nowrap font-extrabold text-[#BE185D] leading-[1.22] pb-0.5"
+                                style={{ fontSize: backNameSize }}
+                              >
+                                {member.name}
+                              </h3>
+                            );
+                          })()}
 
                           <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3.5 py-0.5 backdrop-blur-md">
                             {member.projects.slice(0, 5).map((proj, idx) => {

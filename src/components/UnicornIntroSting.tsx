@@ -682,20 +682,36 @@ export const UnicornIntroSting: React.FC<UnicornIntroStingProps> = ({
               {renderTopBar()}
 
               {/* Pure Centered Chunky Lavender Headline matching reference */}
-              <motion.h1
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                className="font-display-wrapped glow-lavender max-w-[330px] text-center text-[clamp(28px,4.4dvh,36px)] leading-[1.18] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance"
-              >
-                Thắt dây an toàn nào,{' '}
-                <span
-                  className="text-[#FF79C6]"
-                  style={{ textShadow: '0 0 22px rgba(244, 114, 182, 0.55)' }}
-                >
-                  {member.name}
-                </span>
-              </motion.h1>
+              {(() => {
+                const nameLen = member.name.trim().length;
+                const nameSize =
+                  nameLen >= 25
+                    ? 'clamp(17px, 4.5vw, 23px)'
+                    : nameLen >= 21
+                      ? 'clamp(19px, 5vw, 26px)'
+                      : nameLen >= 16
+                        ? 'clamp(21.5px, 5.7vw, 29px)'
+                        : 'clamp(25px, 6.5vw, 34px)';
+                return (
+                  <motion.h1
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                    className="font-display-wrapped glow-lavender flex w-full max-w-[96%] flex-col items-center text-center text-[clamp(26px,4.1dvh,34px)] leading-[1.2] font-black tracking-[-0.03em] text-[#A5B4FC]"
+                  >
+                    <span>Thắt dây an toàn nào,</span>
+                    <span
+                      className="mt-1 block max-w-full whitespace-nowrap px-1 text-[#FF79C6]"
+                      style={{
+                        fontSize: nameSize,
+                        textShadow: '0 0 22px rgba(244, 114, 182, 0.55)',
+                      }}
+                    >
+                      {member.name}
+                    </span>
+                  </motion.h1>
+                );
+              })()}
 
               {/* Minimal Bottom Swipe-Up Cue */}
               <motion.button
