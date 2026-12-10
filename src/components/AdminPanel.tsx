@@ -57,6 +57,8 @@ import {
 } from '../utils/unicornScoring';
 import {
   DEFAULT_BACK_TRAITS,
+  DEFAULT_MEMBER_DAYS,
+  DEFAULT_MEMBER_MINUTES,
   MembersSyncStatus,
   UNRANKED_TOP_PERCENT,
   createBlankMember,
@@ -492,6 +494,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         setFeedback(
           res.message ||
             `Đã tính điểm & xếp hạng tự động cho ${ranked.length} thành viên.`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleApplyDefaultMinutesAll = async () => {
+    setCloudBusy(true);
+    try {
+      const merged = draft
+        ? members.map((m) => (m.id === draft.id ? draft : m))
+        : members;
+      const updated = merged.map((m) => ({
+        ...m,
+        daysTogether: DEFAULT_MEMBER_DAYS,
+        minutesTogether: DEFAULT_MEMBER_MINUTES,
+      }));
+      const nextSelected =
+        updated.find((m) => m.id === selectedId) || updated[0] || null;
+      if (nextSelected) {
+        setDraft(JSON.parse(JSON.stringify(nextSelected)) as MemberProfile);
+      }
+      const res = await onBatchUpdateMembers(updated);
+      setIsDirty(false);
+      setHasRemoteUpdate(false);
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message ||
+            `Đã đặt mặc định ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút cho toàn bộ ${updated.length} thành viên trên Firestore.`,
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message ||
+            `Đã đặt mặc định ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút cho ${updated.length} thành viên.`,
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
@@ -1339,6 +1378,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           </div>
 
+          {activeTab === 'members' &&
+            members.some(
+              (m) => getMemberMinutes(m) !== DEFAULT_MEMBER_MINUTES
+            ) && (
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={handleApplyDefaultMinutesAll}
+                className="mb-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#A5B4FC]/35 bg-[#A5B4FC]/12 px-3 text-[11.5px] font-bold text-[#C7D2FE] transition-colors hover:bg-[#A5B4FC]/20 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>
+                  Đặt tất cả ~ {formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút
+                </span>
+              </button>
+            )}
+
           {activeTab === 'members' ? (
             <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
               {filteredList.map((m) => {
@@ -1606,9 +1662,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="mb-1 block truncate text-[11.5px] font-bold text-white/70">
-                    Phút (~ {formatMemberNumber(getMemberMinutes(draft))} phút)
-                  </span>
+                  <div className="mb-1 flex items-center justify-between gap-1">
+                    <span className="block truncate text-[11.5px] font-bold text-white/70">
+                      Phút (~ {formatMemberNumber(getMemberMinutes(draft))} phút)
+                    </span>
+                    {getMemberMinutes(draft) !== DEFAULT_MEMBER_MINUTES && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyDraftChange({
+                            ...draft,
+                            minutesTogether: DEFAULT_MEMBER_MINUTES,
+                            daysTogether: DEFAULT_MEMBER_DAYS,
+                          })
+                        }
+                        className="shrink-0 text-[10.5px] font-bold text-[#A5B4FC] hover:text-white cursor-pointer"
+                      >
+                        Mặc định
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     min={0}

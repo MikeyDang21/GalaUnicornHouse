@@ -32,6 +32,9 @@ import {
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 export const UNRANKED_TOP_PERCENT = 'Chưa xếp';
+export const DEFAULT_MEMBER_DAYS = 165;
+export const DEFAULT_MEMBER_MINUTES = 237_600;
+const LEGACY_DEFAULT_DAYS = new Set([120, 132, 148, 162, 186, 195, 214]);
 
 export function formatMemberNumber(value: number): string {
   return Math.max(0, Math.round(value)).toLocaleString('vi-VN');
@@ -45,6 +48,9 @@ export function getMemberMinutes(
     return Math.min(52_704_000, Math.round(rawMinutes));
   }
   const safeDays = Math.min(3660, Math.max(0, Math.round(Number(member.daysTogether) || 0)));
+  if (safeDays === 0 || LEGACY_DEFAULT_DAYS.has(safeDays)) {
+    return DEFAULT_MEMBER_MINUTES;
+  }
   return safeDays * 1440;
 }
 
@@ -81,7 +87,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#FCA5A5', '#3B82F6', '#FBBF24'],
     introHeadline: '2026 là năm bạn tỏa sáng hết mình cùng Unicorn',
     introSubline: 'Từ những buổi tập xuyên tối đến 5 dấu ấn rực rỡ nhất năm.',
-    daysTogether: 148,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Vượt qua 84% đồng đội về độ bền bỉ trong mọi mùa sự kiện.',
     personality: {
       archetype: 'Kiến Trúc Sư Ánh Sáng',
@@ -144,7 +151,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#A5B4FC', '#65A30D', '#F87171'],
     introHeadline: 'Nhiệt huyết hết mình, có mặt ở mọi mặt trận Unicorn',
     introSubline: 'Mỗi sự kiện 2026 đều mang đậm dấu ấn lăn xả của bạn.',
-    daysTogether: 214,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Luôn có mặt ở mọi cột mốc quan trọng nhất của đại gia đình.',
     personality: {
       archetype: 'Phù Thủy 60FPS',
@@ -209,7 +217,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#FBBF24', '#FCA5A5', '#3B82F6'],
     introHeadline: 'Người truyền lửa của mọi chiến dịch nhà Unicorn',
     introSubline: '2026 chứng kiến sự gắn kết và năng lượng bùng nổ từ bạn.',
-    daysTogether: 186,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Giữ vững phong độ rực cháy suốt 4 quý liên tiếp.',
     personality: {
       archetype: 'Ngọn Hải Đăng Chiến Lược',
@@ -272,7 +281,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#65A30D', '#E0F2FE', '#3B82F6'],
     introHeadline: 'Tư duy sắc bén, giải mã mọi dữ liệu',
     introSubline: 'Bạn đã biến những mô hình phức tạp thành công cụ thiết thực mỗi ngày.',
-    daysTogether: 162,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Bền bỉ tối ưu từng pipeline từ tháng 1 đến tháng 12.',
     personality: {
       archetype: 'Nhà Giả Kim Dữ Liệu',
@@ -335,7 +345,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#F87171', '#A5B4FC', '#FBBF24'],
     introHeadline: 'Nhịp cầu giữ mọi thành viên luôn gắn kết cùng nhau',
     introSubline: 'Không một hoạt động nào trượt nhịp khi có bạn điều phối.',
-    daysTogether: 195,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Hoàn thành trọn vẹn các cột mốc trọng tâm trong năm 2026.',
     personality: {
       archetype: 'Nhạc Trưởng Nhịp Điệu',
@@ -397,7 +408,8 @@ const RAW_DEFAULT_MEMBERS: MemberProfile[] = [
     avatarPalette: ['#E0F2FE', '#3B82F6', '#F87171'],
     introHeadline: 'Thổi hồn chuyển động vào từng khung hình Unicorn',
     introSubline: 'Mỗi chiến dịch 2026 đều có một khoảnh khắc thị giác mang tên bạn.',
-    daysTogether: 132,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Tạo nên hơn 90 tài sản đồ họa chuyển động ấn tượng.',
     personality: {
       archetype: 'Nhà Điều Khắc Chuyển Động',
@@ -459,7 +471,17 @@ export function loadMembers(): MemberProfile[] {
     if (!raw) return DEFAULT_MEMBERS;
     const parsed = JSON.parse(raw) as MemberProfile[];
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_MEMBERS;
-    return parsed.slice(0, MAX_MEMBERS).map((m) => normalizeMemberProfile(m));
+    return parsed.slice(0, MAX_MEMBERS).map((m) => {
+      const days = Math.round(Number(m.daysTogether) || 0);
+      if (
+        LEGACY_DEFAULT_DAYS.has(days) &&
+        Number(m.minutesTogether) === days * 1440
+      ) {
+        const { minutesTogether: _legacyMin, ...rest } = m;
+        return normalizeMemberProfile(rest as MemberProfile);
+      }
+      return normalizeMemberProfile(m);
+    });
   } catch {
     return DEFAULT_MEMBERS;
   }
@@ -662,14 +684,22 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     safeActivities
   );
 
-  const safeDaysTogether = Math.min(
+  const rawDays = Math.min(
     3660,
     Math.max(0, Math.round(Number(member.daysTogether) || 0))
   );
   const rawMinutes = Number(member.minutesTogether);
-  const safeMinutesTogether =
-    Number.isFinite(rawMinutes) && rawMinutes >= 0
-      ? Math.min(52_704_000, Math.round(rawMinutes))
+  const hasExplicitMinutes =
+    typeof member.minutesTogether === 'number' &&
+    Number.isFinite(rawMinutes) &&
+    rawMinutes >= 0;
+  const isLegacyDefaultDay = rawDays === 0 || LEGACY_DEFAULT_DAYS.has(rawDays);
+  const safeDaysTogether =
+    !hasExplicitMinutes && isLegacyDefaultDay ? DEFAULT_MEMBER_DAYS : rawDays;
+  const safeMinutesTogether = hasExplicitMinutes
+    ? Math.min(52_704_000, Math.round(rawMinutes))
+    : isLegacyDefaultDay
+      ? DEFAULT_MEMBER_MINUTES
       : safeDaysTogether * 1440;
 
   return {
@@ -742,10 +772,12 @@ function fromFirestoreMemberDoc(
   const hasCloudMinutes =
     typeof data.minutesTogether === 'number' && Number.isFinite(data.minutesTogether);
   const localMatch = localFallbackById?.get(resolvedId);
+  const cloudDays = Math.round(Number(data.daysTogether) || 0);
   const localMatchesDays =
     localMatch &&
+    !LEGACY_DEFAULT_DAYS.has(cloudDays) &&
     typeof localMatch.minutesTogether === 'number' &&
-    Math.round(localMatch.minutesTogether / 1440) === Math.round(Number(data.daysTogether) || 0);
+    Math.round(localMatch.minutesTogether / 1440) === cloudDays;
   const candidate = {
     ...(data as Partial<MemberProfile>),
     id: resolvedId,
