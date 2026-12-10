@@ -58,6 +58,7 @@ import {
 import {
   DEFAULT_BACK_TRAITS,
   MembersSyncStatus,
+  UNRANKED_TOP_PERCENT,
   createBlankMember,
   normalizeVietnameseText,
 } from '../data/members';
@@ -231,13 +232,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const sorted = [...members].sort((a, b) => a.rank - b.rank);
+    const sorted = [...members].sort((a, b) => {
+      const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+      const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
+      return a.name.localeCompare(b.name, 'vi');
+    });
     if (!q) return sorted;
     return sorted.filter(
       (m) =>
         m.name.toLowerCase().includes(q) ||
         m.role.toLowerCase().includes(q) ||
-        String(m.rank).includes(q)
+        (m.rank > 0 ? String(m.rank).includes(q) : 'chưa xếp hạng'.includes(q))
     );
   }, [members, search]);
 
@@ -1251,7 +1257,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {m.name}
                       </div>
                       <div className="truncate text-[11.5px] text-white/60">
-                        #{m.rank}/50 · {m.daysTogether} ngày
+                        {m.rank > 0
+                          ? `#${m.rank}/50 · ${m.daysTogether} ngày`
+                          : `Chưa xếp hạng · ${m.daysTogether} ngày`}
                       </div>
                     </div>
                   </button>
@@ -1301,7 +1309,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {draft.name}
                 </h2>
                 <p className="text-[12.5px] text-white/65">
-                  ID: {draft.id} · Hạng #{draft.rank}/50
+                  ID: {draft.id} ·{' '}
+                  {draft.rank > 0 ? `Hạng #${draft.rank}/50` : 'Chưa xếp hạng'}
                 </p>
               </div>
 
@@ -1435,17 +1444,62 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(v) => applyDraftChange({ ...draft, department: v })}
               />
               <div className="grid grid-cols-3 gap-2">
-                <FieldInput
-                  label="Hạng (1–50)"
-                  type="number"
-                  value={String(draft.rank)}
-                  onChange={(v) =>
-                    applyDraftChange({
-                      ...draft,
-                      rank: Math.min(50, Math.max(1, Number(v) || 1)),
-                    })
-                  }
-                />
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-1">
+                    <span className="block text-[11.5px] font-bold text-white/70">
+                      Hạng (1–50)
+                    </span>
+                    {draft.rank > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyDraftChange({
+                            ...draft,
+                            rank: 0,
+                            topPercent: UNRANKED_TOP_PERCENT,
+                          })
+                        }
+                        className="text-[10.5px] font-bold text-[#FCA5A5] hover:text-white cursor-pointer"
+                      >
+                        Bỏ hạng
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={draft.rank > 0 ? String(draft.rank) : ''}
+                    placeholder="Chưa xếp"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (raw === '') {
+                        applyDraftChange({
+                          ...draft,
+                          rank: 0,
+                          topPercent: UNRANKED_TOP_PERCENT,
+                        });
+                        return;
+                      }
+                      const parsed = Number(raw);
+                      if (Number.isFinite(parsed)) {
+                        const nextRank = Math.min(
+                          50,
+                          Math.max(1, Math.round(parsed))
+                        );
+                        applyDraftChange({
+                          ...draft,
+                          rank: nextRank,
+                          topPercent:
+                            draft.topPercent === UNRANKED_TOP_PERCENT
+                              ? '1,0%'
+                              : draft.topPercent,
+                        });
+                      }
+                    }}
+                    className="h-10 w-full rounded-lg border border-white/12 bg-white/6 px-3 text-[13.5px] font-semibold text-white placeholder:font-normal placeholder:text-white/40 focus:border-[#FCA5A5] focus:outline-none"
+                  />
+                </div>
                 <FieldInput
                   label="Ngày đồng hành"
                   type="number"

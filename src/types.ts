@@ -64,7 +64,7 @@ export interface MemberProfile {
   personality: PersonalityProfile;
   projects: ProjectItem[]; // Always 1..5 items (synced from activities for Slide 4)
   activities?: UnicornActivityEntry[]; // Fixed 8 Unicorn 2026 events log
-  rank: number; // 1..50
+  rank: number; // 0 = chưa xếp hạng, 1..50 = thứ hạng
   rankScore: string;
   topPercent: string;
 }

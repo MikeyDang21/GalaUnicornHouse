@@ -31,6 +31,7 @@ import {
 } from '../utils/unicornScoring';
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
+export const UNRANKED_TOP_PERCENT = 'Chưa xếp';
 
 export const DEFAULT_BACK_TRAITS = [
   { label: UNICORN_TRAIT_LABELS[0], score: 96 },
@@ -469,7 +470,6 @@ export function resetMembersToDefault(): MemberProfile[] {
 
 export function createBlankMember(existingCount: number): MemberProfile {
   const idx = existingCount + 1;
-  const rank = Math.min(50, idx);
   const base: MemberProfile = {
     id: `member-${Date.now().toString(36)}`,
     name: `Thành viên #${idx}`,
@@ -485,10 +485,10 @@ export function createBlankMember(existingCount: number): MemberProfile {
     daysSubline: 'Cùng đội ngũ chinh phục những cột mốc mới.',
     personality: {
       archetype: 'Chiến Binh Bền Bỉ',
-      code: `UNI-${String(rank).padStart(2, '0')}`,
+      code: 'UNI-2026',
       tagline: 'Luôn sẵn sàng bùng nổ vì mục tiêu chung của Unicorn.',
       topTraitLabel: '% TOP ĐÓNG GÓP',
-      topTraitValue: '5,0%',
+      topTraitValue: '--',
       energyScoreLabel: 'CHỈ SỐ CỘNG HƯỞNG',
       energyScoreValue: '15.000',
       badgeText: 'ĐỒNG HÀNH',
@@ -497,9 +497,9 @@ export function createBlankMember(existingCount: number): MemberProfile {
     },
     projects: [],
     activities: createDefaultActivities(),
-    rank,
+    rank: 0,
     rankScore: '15.000',
-    topPercent: '5,0%',
+    topPercent: UNRANKED_TOP_PERCENT,
   };
   return applyActivitySyncToMember(base);
 }
@@ -630,10 +630,14 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
         : DEFAULT_BACK_TRAITS[idx % DEFAULT_BACK_TRAITS.length].score,
   }));
 
-  const safeRank = Math.min(
-    MAX_MEMBERS,
-    Math.max(1, Math.round(Number(member.rank) || 1))
-  );
+  const rawRank = Number(member.rank);
+  const isUnranked =
+    member.topPercent === UNRANKED_TOP_PERCENT ||
+    !Number.isFinite(rawRank) ||
+    Math.round(rawRank) <= 0;
+  const safeRank = isUnranked
+    ? 0
+    : Math.min(MAX_MEMBERS, Math.max(1, Math.round(rawRank)));
 
   const safeActivities = normalizeActivities(member.activities);
   const sanitizedIdentity = sanitizeUnicornIdentity(
@@ -677,11 +681,18 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
   };
 }
 
-function toFirestoreMemberDoc(member: MemberProfile, includeActivities = true) {
+function toFirestoreMemberDoc(
+  member: MemberProfile,
+  includeActivities = true,
+  forceLegacyMinRank = false
+) {
   const clean = normalizeMemberProfile(member);
   const { activities, ...rest } = clean;
+  const firestoreRank =
+    forceLegacyMinRank && clean.rank <= 0 ? MAX_MEMBERS : clean.rank;
   return {
     ...rest,
+    rank: firestoreRank,
     ...(includeActivities && activities ? { activities } : {}),
     mssv: clean.mssv ?? '',
     visibility: 'public' as const,
@@ -739,7 +750,12 @@ export function subscribeMembersFromFirestore(
       const parsed = snapshot.docs
         .map((d) => fromFirestoreMemberDoc(d.data(), d.id, localById))
         .filter((m): m is MemberProfile => m !== null)
-        .sort((a, b) => a.rank - b.rank)
+        .sort((a, b) => {
+          const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+          const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+          if (ar !== br) return ar - br;
+          return a.name.localeCompare(b.name, 'vi');
+        })
         .slice(0, MAX_MEMBERS);
 
       if (parsed.length > 0) {
@@ -775,18 +791,35 @@ export async function saveMemberToFirestore(
   if (!db) {
     throw new Error('Firebase chưa được cấu hình.');
   }
+  const firestoreDb = db;
   const path = `members/${clean.id}`;
   try {
-    await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, true), {
+    await setDoc(doc(firestoreDb, 'members', clean.id), toFirestoreMemberDoc(clean, true, false), {
       merge: true,
     });
     return { member: clean, activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
+      if (clean.rank <= 0) {
+        try {
+          await setDoc(
+            doc(firestoreDb, 'members', clean.id),
+            toFirestoreMemberDoc(clean, true, true),
+            { merge: true }
+          );
+          return { member: clean, activitiesSynced: true };
+        } catch (legacyRankErr) {
+          if (!isPermissionDeniedError(legacyRankErr)) {
+            handleFirestoreError(legacyRankErr, OperationType.WRITE, path);
+          }
+        }
+      }
       try {
-        await setDoc(doc(db, 'members', clean.id), toFirestoreMemberDoc(clean, false), {
-          merge: true,
-        });
+        await setDoc(
+          doc(firestoreDb, 'members', clean.id),
+          toFirestoreMemberDoc(clean, false, true),
+          { merge: true }
+        );
         return { member: clean, activitiesSynced: false };
       } catch (fallbackError) {
         handleFirestoreError(fallbackError, OperationType.WRITE, path);
@@ -818,22 +851,30 @@ export async function syncMembersBatchToFirestore(
   const firestoreDb = db;
   const bounded = members.slice(0, MAX_MEMBERS);
 
-  const commitBatch = async (includeActivities: boolean) => {
+  const commitBatch = async (includeActivities: boolean, forceLegacyMinRank: boolean) => {
     const batch = writeBatch(firestoreDb);
     for (const member of bounded) {
-      const payload = toFirestoreMemberDoc(member, includeActivities);
+      const payload = toFirestoreMemberDoc(member, includeActivities, forceLegacyMinRank);
       batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();
   };
 
   try {
-    await commitBatch(true);
+    await commitBatch(true, false);
     return { activitiesSynced: true };
   } catch (error) {
     if (isPermissionDeniedError(error)) {
       try {
-        await commitBatch(false);
+        await commitBatch(true, true);
+        return { activitiesSynced: true };
+      } catch (legacyErr) {
+        if (!isPermissionDeniedError(legacyErr)) {
+          handleFirestoreError(legacyErr, OperationType.WRITE, 'members');
+        }
+      }
+      try {
+        await commitBatch(false, true);
         return { activitiesSynced: false };
       } catch (fallbackError) {
         handleFirestoreError(fallbackError, OperationType.WRITE, 'members');
@@ -861,7 +902,7 @@ export async function resetMembersInFirestore(
       }
     }
     for (const defMember of defaults) {
-      const payload = toFirestoreMemberDoc(defMember, includeActivities);
+      const payload = toFirestoreMemberDoc(defMember, includeActivities, false);
       batch.set(doc(firestoreDb, 'members', payload.id), payload);
     }
     await batch.commit();

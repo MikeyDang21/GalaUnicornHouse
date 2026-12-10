@@ -2,9 +2,8 @@ import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import { Auth, GoogleAuthProvider, getAuth } from 'firebase/auth';
 import {
   Firestore,
-  doc,
-  getDocFromServer,
   getFirestore,
+  initializeFirestore,
 } from 'firebase/firestore';
 import appletConfig from '../../firebase-applet-config.json';
 
@@ -52,12 +51,26 @@ let app: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
 let authInstance: Auth | null = null;
 
+function initFirestoreClient(
+  firebaseAppInstance: FirebaseApp,
+  databaseId?: string
+): Firestore {
+  const settings = { experimentalForceLongPolling: true };
+  try {
+    return databaseId
+      ? initializeFirestore(firebaseAppInstance, settings, databaseId)
+      : initializeFirestore(firebaseAppInstance, settings);
+  } catch {
+    return databaseId
+      ? getFirestore(firebaseAppInstance, databaseId)
+      : getFirestore(firebaseAppInstance);
+  }
+}
+
 if (isFirebaseConfigured) {
   try {
     app = getApps().length > 0 ? getApps()[0] : initializeApp(resolvedConfig);
-    dbInstance = resolvedConfig.firestoreDatabaseId
-      ? getFirestore(app, resolvedConfig.firestoreDatabaseId)
-      : getFirestore(app);
+    dbInstance = initFirestoreClient(app, resolvedConfig.firestoreDatabaseId);
     authInstance = getAuth(app);
   } catch (err) {
     console.error('Firebase initialization failed, falling back to local data:', err);
@@ -148,23 +161,10 @@ export function handleFirestoreError(
   throw new Error(serialized);
 }
 
-let connectionTested = false;
-
 export async function testConnection(): Promise<boolean> {
   if (!dbInstance) return false;
-  if (connectionTested) return true;
-  connectionTested = true;
-  try {
-    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore unavailable or offline; using local fallback data.');
-      return false;
-    }
-    // Permission denied on test/connection still confirms server reachability.
-    return true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
   }
+  return true;
 }
-
-void testConnection();

@@ -122,7 +122,7 @@ service cloud.firestore {
             && (!('imageUrl' in data.activities[0]) || (data.activities[0].imageUrl is string && data.activities[0].imageUrl.size() <= 150000))
           ))
         ))
-        && data.rank is number && data.rank >= 1 && data.rank <= 50
+        && data.rank is number && data.rank >= 0 && data.rank <= 50
         && data.rankScore is string && data.rankScore.size() <= 64
         && data.topPercent is string && data.topPercent.size() <= 32
         && data.visibility == 'public'

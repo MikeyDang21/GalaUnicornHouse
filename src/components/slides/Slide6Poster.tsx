@@ -166,8 +166,14 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
               Thứ Hạng Unicorn
             </div>
             <div className="mt-1 font-display-wrapped tabular-nums text-[28px] leading-none font-extrabold text-[#FCA5A5]">
-              #{member.rank}{' '}
-              <span className="text-[15px] font-bold text-white/75">/ 50</span>
+              {member.rank > 0 ? (
+                <>
+                  #{member.rank}{' '}
+                  <span className="text-[15px] font-bold text-white/75">/ 50</span>
+                </>
+              ) : (
+                <span className="text-[20px]">Chờ công bố</span>
+              )}
             </div>
           </div>
         </div>

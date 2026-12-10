@@ -102,7 +102,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       Number(String(score || '0').replace(/[^\d]/g, '')) || 0;
 
     const sorted = Array.from(byId.values()).sort((a, b) => {
-      if (a.rank !== b.rank) return a.rank - b.rank;
+      const ar = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+      const br = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
       return parseNumericScore(b.rankScore) - parseNumericScore(a.rankScore);
     });
 
@@ -110,7 +112,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       return sorted.slice(0, 10).map((m, idx) => ({
         slotRank: idx + 1,
         memberProfile: m,
-        displayRank: m.rank || idx + 1,
+        displayRank: m.rank > 0 ? m.rank : idx + 1,
         displayName: m.name,
         displayPercent: m.topPercent,
         displayScore: m.rankScore,
@@ -123,7 +125,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
     const leftovers: MemberProfile[] = [];
 
     for (const m of sorted) {
-      const targetIdx = m.rank - 1;
+      const targetIdx = m.rank > 0 ? m.rank - 1 : -1;
       if (targetIdx >= 0 && targetIdx < 10 && !slots[targetIdx]) {
         slots[targetIdx] = m;
       } else {
@@ -143,7 +145,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
         return {
           slotRank,
           memberProfile: m,
-          displayRank: m.rank || slotRank,
+          displayRank: m.rank > 0 ? m.rank : slotRank,
           displayName: m.name,
           displayPercent: m.topPercent,
           displayScore: m.rankScore,
@@ -652,7 +654,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           className="text-[12px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          #{member.rank} / 50
+                          {member.rank > 0 ? `#${member.rank} / 50` : 'CHỜ XẾP HẠNG'}
                         </div>
                       </div>
 
@@ -671,7 +673,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         <div>
                           {/* Rank pill stacked cleanly above full name so name gets 100% width without ellipsis */}
                           <div className="mb-1.5 inline-flex items-center rounded-md bg-[#0F172A]/35 px-2.5 py-1 text-[13px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
-                            #{member.rank} / 50
+                            {member.rank > 0 ? `#${member.rank} / 50` : 'Chờ xếp hạng'}
                           </div>
                           <h3
                             className="font-condensed-wrapped font-extrabold text-white leading-[1.16] pb-0.5 break-words drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
@@ -762,7 +764,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           className="text-[12px] font-extrabold tabular-nums"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          #{member.rank} / 50
+                          {member.rank > 0 ? `#${member.rank} / 50` : 'CHỜ XẾP HẠNG'}
                         </div>
                       </div>
 
@@ -950,7 +952,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                     }}
                     className="min-h-[38px] rounded-lg bg-white/14 px-4 py-1.5 text-[12.5px] font-bold text-white hover:bg-white/22 transition-colors cursor-pointer"
                   >
-                    ← Quay lại thẻ #{member.rank} của bạn
+                    {member.rank > 0
+                      ? `← Quay lại thẻ #${member.rank} của bạn`
+                      : '← Quay lại thẻ của bạn'}
                   </button>
                 </div>
               </div>

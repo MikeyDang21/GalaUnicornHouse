@@ -441,12 +441,17 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillText(`${member.daysTogether}`, colLeftX, kpiTopY + 138);
 
   ctx.fillStyle = coral;
-  const rankNumText = `#${member.rank} `;
-  ctx.fillText(rankNumText, colRightX, kpiTopY + 138);
-  const rankW = ctx.measureText(rankNumText).width;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.font = '700 38px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('/ 50', colRightX + rankW, kpiTopY + 138);
+  if (member.rank > 0) {
+    const rankNumText = `#${member.rank} `;
+    ctx.fillText(rankNumText, colRightX, kpiTopY + 138);
+    const rankW = ctx.measureText(rankNumText).width;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.font = '700 38px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('/ 50', colRightX + rankW, kpiTopY + 138);
+  } else {
+    ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('Chờ công bố', colRightX, kpiTopY + 132);
+  }
 
   // 6. Footer Strip with >= 56px bottom padding for airy UNICORN.COM/WRAPPED sign-off
   const footerDividerY = 1696;

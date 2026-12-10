@@ -81,10 +81,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
   const fullName = useMemo(() => getAlumniDisplayName(alumni), [alumni]);
-  const formattedDays = useMemo(
-    () => formatAlumniNumber(alumni.daysTogether),
-    [alumni.daysTogether]
-  );
   const formattedMinutes = useMemo(
     () => formatAlumniNumber(alumni.minutesTogether),
     [alumni.minutesTogether]
@@ -103,7 +99,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
 
   // Count-up display for Page 4
-  const [daysCount, setDaysCount] = useState(alumni.daysTogether);
   const [minutesCount, setMinutesCount] = useState(alumni.minutesTogether);
 
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -218,21 +213,18 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     setPhotoIdx(0);
   }, [alumni.id, galleryPhotos.length]);
 
-  // Animate Page 4 counters smoothly
+  // Animate Page 4 counter smoothly
   useEffect(() => {
     if (pageIndex !== 3) return;
-    const targetDays = Math.max(0, alumni.daysTogether);
     const targetMins = Math.max(0, alumni.minutesTogether);
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
-      setDaysCount(targetDays);
       setMinutesCount(targetMins);
       return;
     }
 
-    setDaysCount(0);
     setMinutesCount(0);
     const duration = 1200;
     const start = performance.now();
@@ -241,7 +233,6 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      setDaysCount(Math.round(eased * targetDays));
       setMinutesCount(Math.round(eased * targetMins));
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
@@ -250,7 +241,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [pageIndex, alumni.daysTogether, alumni.minutesTogether]);
+  }, [pageIndex, alumni.minutesTogether]);
 
   const goToPage = useCallback((nextIdx: number) => {
     const clamped = Math.max(0, Math.min(ALUMNI_SLIDE_VARIANTS.length - 1, nextIdx));
@@ -1269,39 +1260,34 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.45 }}
-                    className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#FCA5A5]"
+                    className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]"
                   >
                     Thời gian đồng hành
                   </motion.div>
 
-                  {/* Giant Days */}
+                  {/* Giant Minutes (Pink Font) */}
                   <motion.div
                     initial={{ scale: 0.9, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-2 flex items-baseline justify-center gap-2.5"
+                    className="mt-3 flex flex-col items-center justify-center"
                   >
                     <span
-                      className="font-display-wrapped bg-gradient-to-b from-[#FFFFFF] to-[#FCA5A5] bg-clip-text tabular-nums text-[clamp(62px,10dvh,86px)] leading-[1.0] font-extrabold tracking-[-0.045em] text-transparent select-none"
+                      className="font-display-wrapped bg-gradient-to-b from-[#FFFFFF] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
                       style={{
-                        filter: 'drop-shadow(0 0 26px rgba(252, 165, 165, 0.42))',
+                        filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
                       }}
                     >
-                      {formatAlumniNumber(daysCount)}
+                      ~ {formatAlumniNumber(minutesCount)}
                     </span>
-                    <span className="font-display-wrapped text-[clamp(22px,3.2dvh,28px)] font-extrabold text-white">
-                      ngày
+                    <span
+                      className="mt-1.5 font-display-wrapped text-[clamp(24px,3.6dvh,32px)] font-extrabold text-[#FF79C6]"
+                      style={{
+                        textShadow: '0 0 20px rgba(244, 114, 182, 0.45)',
+                      }}
+                    >
+                      phút
                     </span>
-                  </motion.div>
-
-                  {/* Giant Minutes */}
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.14 }}
-                    className="mt-1.5 font-display-wrapped bg-gradient-to-r from-[#D9F99D] via-[#A7F3D0] to-[#67E8F9] bg-clip-text tabular-nums text-[clamp(24px,3.8dvh,32px)] leading-[1.2] font-extrabold text-transparent"
-                  >
-                    ~ {formatAlumniNumber(minutesCount)} phút
                   </motion.div>
 
                   {/* Poster Tribute Section */}
@@ -1309,15 +1295,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.55, delay: 0.25 }}
-                    className="mt-7 w-full border-t border-[#FCA5A5]/28 pt-6 text-center"
+                    className="mt-8 w-full border-t border-[#FF79C6]/30 pt-6 text-center"
                   >
-                    <div className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#FCA5A5]">
+                    <div className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]">
                       Trân trọng
                     </div>
 
                     <p className="mt-2 font-display-wrapped text-[clamp(17px,2.6dvh,21px)] leading-[1.35] font-extrabold text-white text-balance">
-                      {formattedDays} ngày / {formattedMinutes} phút đồng hành cùng nhà
-                      Unicorn
+                      {formattedMinutes} phút đồng hành cùng nhà Unicorn
                     </p>
 
                     <p className="mt-3 text-[13.5px] font-medium leading-[1.55] text-white/85 text-balance">
@@ -1516,14 +1501,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           </div>
                         </div>
 
-                        <div className="w-full border-t border-white/45 pt-2.5">
+                        <div className="w-full border-t border-white/45 pt-3">
                           <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-white/80">
                             Thời gian đồng hành
                           </div>
-                          <div className="mt-0.5 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-white">
-                            {formattedDays} ngày
-                          </div>
-                          <div className="mt-1 text-[11.5px] font-bold tabular-nums text-[#A7F3D0]">
+                          <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-white">
                             ~ {formattedMinutes} phút
                           </div>
                         </div>

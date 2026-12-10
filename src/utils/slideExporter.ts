@@ -745,7 +745,9 @@ async function renderSlide3Personality(
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(
     flipped
-      ? `EDITION 2026  ·  #${String(member.rank).padStart(2, '0')}`
+      ? member.rank > 0
+        ? `EDITION 2026  ·  #${String(member.rank).padStart(2, '0')}`
+        : 'EDITION 2026  ·  UNICORN'
       : '2026 WRAPPED  ·  TÍNH CÁCH',
     0,
     0
@@ -1358,7 +1360,13 @@ async function renderSlide5RankCard(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(`2026 WRAPPED  ·  #${member.rank} / 50`, 0, 0);
+  ctx.fillText(
+    member.rank > 0
+      ? `2026 WRAPPED  ·  #${member.rank} / 50`
+      : '2026 WRAPPED  ·  CHỜ XẾP HẠNG',
+    0,
+    0
+  );
   ctx.restore();
 
   const contentX = cx + 60;
@@ -1378,7 +1386,8 @@ async function renderSlide5RankCard(
     await drawMemberPortrait(ctx, member, px, py, pSize, true);
 
     // Rank badge cleanly above full name so name uses 100% width
-    const rankBadgeText = `#${member.rank} / 50`;
+    const rankBadgeText =
+      member.rank > 0 ? `#${member.rank} / 50` : 'Chờ xếp hạng';
     ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const badgeW = ctx.measureText(rankBadgeText).width + 36;
     ctx.save();
@@ -1525,7 +1534,13 @@ async function renderSlide5RankCard(
   // Foreground iridescent 4-point prism stars overlapping Top 50 card borders
   drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
 
-  await drawBrandFooter(ctx, '#67E8F9', `${member.name.toUpperCase()} · HẠNG #${member.rank}/50`);
+  await drawBrandFooter(
+    ctx,
+    '#67E8F9',
+    member.rank > 0
+      ? `${member.name.toUpperCase()} · HẠNG #${member.rank}/50`
+      : `${member.name.toUpperCase()} · CHỜ XẾP HẠNG`
+  );
 }
 
 export async function renderSlidePngBlob(
@@ -1895,7 +1910,8 @@ async function renderAlumniPage3Memories(
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 46px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(`#${safeIdx + 1} / ${gallery.length}`, contentX, cy + 1068);
-    ctx.fillText(`${alumni.daysTogether} ngày`, contentX + 286, cy + 1068);
+    ctx.font = '800 36px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`${formatAlumniNumber(alumni.minutesTogether)} phút`, contentX + 286, cy + 1068);
   } else {
     const pSize = 270;
     const centerX = contentX + contentMaxW / 2;
@@ -1960,7 +1976,6 @@ async function renderAlumniPage4TimePoster(
   alumni: AlumniProfile
 ) {
   const fullName = getAlumniDisplayName(alumni);
-  const formattedDays = formatAlumniNumber(alumni.daysTogether);
   const formattedMinutes = formatAlumniNumber(alumni.minutesTogether);
 
   ctx.fillStyle = '#141414';
@@ -1980,42 +1995,43 @@ async function renderAlumniPage4TimePoster(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
-  ctx.fillStyle = '#FCA5A5';
+  ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', W / 2, 344);
+  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', W / 2, 376);
+
+  const minuteText = `~ ${formattedMinutes}`;
+  let minFontSize = 166;
+  ctx.font = `800 ${minFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  while (minFontSize > 104 && ctx.measureText(minuteText).width > 900) {
+    minFontSize -= 6;
+    ctx.font = `800 ${minFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  }
 
   ctx.save();
-  ctx.font = '800 220px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const daysGrad = ctx.createLinearGradient(0, 400, 0, 650);
-  daysGrad.addColorStop(0, '#FFFFFF');
-  daysGrad.addColorStop(1, '#FCA5A5');
-  ctx.shadowColor = 'rgba(252, 165, 165, 0.45)';
-  ctx.shadowBlur = 40;
-  ctx.fillStyle = daysGrad;
-  ctx.fillText(`${formattedDays}`, W / 2, 620);
+  const minGrad = ctx.createLinearGradient(0, 440, 0, 670);
+  minGrad.addColorStop(0, '#FFFFFF');
+  minGrad.addColorStop(0.45, '#FBCFE8');
+  minGrad.addColorStop(1, '#FF79C6');
+  ctx.shadowColor = 'rgba(244, 114, 182, 0.5)';
+  ctx.shadowBlur = 42;
+  ctx.fillStyle = minGrad;
+  ctx.fillText(minuteText, W / 2, 640);
   ctx.restore();
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 56px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('ngày', W / 2, 704);
-
   ctx.save();
-  ctx.font = '800 92px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  const minGrad = ctx.createLinearGradient(0, 790, 0, 920);
-  minGrad.addColorStop(0, '#D9F99D');
-  minGrad.addColorStop(1, '#67E8F9');
-  ctx.shadowColor = 'rgba(103, 232, 249, 0.35)';
-  ctx.shadowBlur = 24;
-  ctx.fillStyle = minGrad;
-  ctx.fillText(`~ ${formattedMinutes} phút`, W / 2, 878);
+  ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = '#FF79C6';
+  ctx.font = '800 66px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  ctx.fillText('phút', W / 2, 742);
   ctx.restore();
 
   // Poster Tribute Section matching Slide 6 aesthetic
   const boxX = 96;
   const boxW = W - 192;
-  const boxY = 1020;
+  const boxY = 950;
 
-  ctx.strokeStyle = 'rgba(252, 165, 165, 0.34)';
+  ctx.strokeStyle = 'rgba(255, 121, 198, 0.34)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(boxX, boxY);
@@ -2023,7 +2039,7 @@ async function renderAlumniPage4TimePoster(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#FCA5A5';
+  ctx.fillStyle = '#F9A8D4';
   ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText('TRÂN TRỌNG', W / 2, boxY + 84);
 
@@ -2031,7 +2047,7 @@ async function renderAlumniPage4TimePoster(
   ctx.font = '800 42px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   const highlightLines = wrapLines(
     ctx,
-    `${formattedDays} ngày / ${formattedMinutes} phút đồng hành cùng nhà Unicorn`,
+    `${formattedMinutes} phút đồng hành cùng nhà Unicorn`,
     boxW - 24,
     2
   );
@@ -2052,15 +2068,13 @@ async function renderAlumniPage4TimePoster(
     ctx.fillText(line, W / 2, msgStartY + idx * 48);
   });
 
-  await drawBrandFooter(ctx, '#FCA5A5', `${fullName.toUpperCase()} · ${formattedDays} NGÀY`);
+  await drawBrandFooter(ctx, '#FF79C6', `${fullName.toUpperCase()} · ${formattedMinutes} PHÚT`);
 }
 
 async function renderAlumniPage5HonorCard(
   ctx: CanvasRenderingContext2D,
   alumni: AlumniProfile
 ) {
-  const fullName = getAlumniDisplayName(alumni);
-  const formattedDays = formatAlumniNumber(alumni.daysTogether);
   const formattedMinutes = formatAlumniNumber(alumni.minutesTogether);
 
   ctx.fillStyle = '#151624';
@@ -2233,15 +2247,11 @@ async function renderAlumniPage5HonorCard(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + 52);
+  ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + 56);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(`${formattedDays} ngày`, contentCenterX, divY + 114);
-
-  ctx.fillStyle = '#A7F3D0';
-  ctx.font = '700 26px "Be Vietnam Pro", sans-serif';
-  ctx.fillText(`~ ${formattedMinutes} phút`, contentCenterX, divY + 158);
+  ctx.fillText(`~ ${formattedMinutes} phút`, contentCenterX, divY + 128);
 
   ctx.restore();
 

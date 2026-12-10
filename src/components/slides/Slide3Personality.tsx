@@ -339,7 +339,9 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
                 className="text-[11px] font-extrabold tabular-nums"
                 style={{ writingMode: 'vertical-rl' }}
               >
-                #{String(member.rank).padStart(2, '0')}
+                {member.rank > 0
+                  ? `#${String(member.rank).padStart(2, '0')}`
+                  : 'UNICORN'}
               </div>
             </div>
 
