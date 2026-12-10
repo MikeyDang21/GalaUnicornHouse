@@ -652,6 +652,96 @@ export function formatPositiveTopPercent(rankIndex: number, totalCount: number):
   return `${String(oneDecimal).replace('.', ',')}%`;
 }
 
+export function isSuongLeader(
+  member: Pick<MemberProfile, 'id' | 'name'>
+): boolean {
+  const normName = member.name
+    .trim()
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+  return (
+    normName === 'la thi kieu suong' ||
+    normName === 'chi suong' ||
+    member.id === 'la-thi-kieu-suong'
+  );
+}
+
+export function rebalanceManualMemberRank(
+  members: MemberProfile[],
+  updatedMember: MemberProfile
+): { nextList: MemberProfile[]; changedIds: string[] } {
+  const prev = members.find((m) => m.id === updatedMember.id);
+  const hasCollision =
+    updatedMember.rank > 0 &&
+    members.some((m) => m.id !== updatedMember.id && m.rank === updatedMember.rank);
+  const rankChanged = updatedMember.rank > 0 && updatedMember.rank !== prev?.rank;
+
+  if (!hasCollision && !rankChanged) {
+    return {
+      nextList: members.map((m) =>
+        m.id === updatedMember.id ? updatedMember : m
+      ),
+      changedIds: [updatedMember.id],
+    };
+  }
+
+  const otherRanked = members
+    .filter((m) => m.id !== updatedMember.id && m.rank > 0)
+    .sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      const aSuong = isSuongLeader(a);
+      const bSuong = isSuongLeader(b);
+      if (aSuong !== bSuong) return aSuong ? -1 : 1;
+      return a.name.localeCompare(b.name, 'vi');
+    });
+
+  const targetIdx = Math.min(
+    otherRanked.length,
+    Math.max(0, updatedMember.rank - 1)
+  );
+  const orderedRanked = [...otherRanked];
+  orderedRanked.splice(targetIdx, 0, updatedMember);
+
+  const totalRanked = orderedRanked.length;
+  const userCustomizedTopPercent =
+    Boolean(prev) &&
+    updatedMember.topPercent !== prev!.topPercent &&
+    updatedMember.topPercent !== 'Chưa xếp';
+
+  const updatedRankedById = new Map<string, MemberProfile>();
+  orderedRanked.forEach((m, idx) => {
+    const nextRank = Math.min(50, idx + 1);
+    const nextTopPercent =
+      m.id === updatedMember.id && userCustomizedTopPercent
+        ? m.topPercent
+        : formatPositiveTopPercent(idx, totalRanked);
+    updatedRankedById.set(m.id, {
+      ...m,
+      rank: nextRank,
+      topPercent: nextTopPercent,
+    });
+  });
+
+  const changedIds = new Set<string>([updatedMember.id]);
+  const nextList = members.map((m) => {
+    const updated = updatedRankedById.get(m.id);
+    if (!updated) return m;
+    if (
+      m.id === updatedMember.id ||
+      updated.rank !== m.rank ||
+      updated.topPercent !== m.topPercent
+    ) {
+      changedIds.add(m.id);
+    }
+    return updated;
+  });
+
+  return { nextList, changedIds: Array.from(changedIds) };
+}
+
 export function rankAndScoreAllMembers(members: MemberProfile[]): MemberProfile[] {
   const recalculated = members.map((m, originalIdx) => {
     const synced = applyActivitySyncToMember(m);
@@ -659,6 +749,7 @@ export function rankAndScoreAllMembers(members: MemberProfile[]): MemberProfile[
     const participatedCount = (synced.activities || []).filter((a) => a.participated).length;
     return {
       member: synced,
+      isLeader: isSuongLeader(synced),
       numericScore,
       participatedCount,
       originalIdx,
@@ -666,6 +757,7 @@ export function rankAndScoreAllMembers(members: MemberProfile[]): MemberProfile[
   });
 
   recalculated.sort((a, b) => {
+    if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
     if (b.numericScore !== a.numericScore) return b.numericScore - a.numericScore;
     if (b.participatedCount !== a.participatedCount) {
       return b.participatedCount - a.participatedCount;

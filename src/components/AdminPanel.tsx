@@ -58,6 +58,7 @@ import {
   isCustomActivityId,
   normalizeActivities,
   rankAndScoreAllMembers,
+  rebalanceManualMemberRank,
 } from '../utils/unicornScoring';
 import {
   DEFAULT_BACK_TRAITS,
@@ -680,27 +681,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!draft) return false;
     setCloudBusy(true);
     try {
-      const next = members.map((m) => (m.id === draft.id ? draft : m));
-      const res = await onUpsertMember(draft, next);
+      const { nextList, changedIds } = rebalanceManualMemberRank(members, draft);
+      const savedDraft = nextList.find((m) => m.id === draft.id) || draft;
+      const rebalancedMultiple = changedIds.length > 1;
+      const res = rebalancedMultiple
+        ? await onBatchUpdateMembers(nextList, changedIds)
+        : await onUpsertMember(savedDraft, nextList);
+
       if (res.cloudSaved) {
-        lastCloudMemberJsonRef.current = JSON.stringify(draft);
+        setDraft(JSON.parse(JSON.stringify(savedDraft)) as MemberProfile);
+        lastCloudMemberJsonRef.current = JSON.stringify(savedDraft);
         setIsDirty(false);
         setHasRemoteUpdate(false);
         setFeedback(
           res.message ||
-            'Đã lưu đúng hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.',
+            (rebalancedMultiple
+              ? 'Đã lưu hồ sơ, tự động dời hạng các thành viên còn lại (không trùng thứ hạng) và đồng bộ Firestore.'
+              : 'Đã lưu đúng hồ sơ thành viên và đồng bộ thời gian thực lên Firestore.'),
           res.message ? 'warn' : 'ok'
         );
         return true;
       }
       if (res.localSaved) {
-        lastCloudMemberJsonRef.current = JSON.stringify(draft);
+        setDraft(JSON.parse(JSON.stringify(savedDraft)) as MemberProfile);
+        lastCloudMemberJsonRef.current = JSON.stringify(savedDraft);
         setIsDirty(false);
       }
       setFeedback(
         res.message ||
           (res.localSaved
-            ? 'Đã lưu thông tin thành viên.'
+            ? rebalancedMultiple
+              ? 'Đã lưu thông tin và tự động sắp xếp lại thứ hạng không trùng lặp.'
+              : 'Đã lưu thông tin thành viên.'
             : 'Lỗi lưu trữ: dung lượng đã đạt giới hạn.'),
         res.localSaved && !isFirebaseConfigured ? 'ok' : 'warn'
       );
