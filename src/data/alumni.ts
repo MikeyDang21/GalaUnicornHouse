@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -463,6 +464,47 @@ export function subscribeAlumniFromFirestore(
   );
 
   return unsubscribe;
+}
+
+export async function loadPublicAlumniOnceFromFirestore(): Promise<{
+  alumni: AlumniProfile[] | null;
+  status: MembersSyncStatus;
+}> {
+  if (!db) {
+    return { alumni: null, status: 'fallback' };
+  }
+  try {
+    const alumniQuery = query(
+      collection(db, 'alumni'),
+      where('visibility', '==', 'public'),
+      limit(MAX_ALUMNI)
+    );
+    const snapshot = await getDocs(alumniQuery);
+    if (snapshot.empty) {
+      return { alumni: null, status: 'cloud-empty' };
+    }
+    const defaultOrder = new Map(DEFAULT_ALUMNI.map((a, idx) => [a.id, idx]));
+    const parsed = snapshot.docs
+      .map((d) => fromFirestoreAlumniDoc(d.data(), d.id))
+      .filter((a): a is AlumniProfile => a !== null)
+      .sort((a, b) => {
+        const ia = defaultOrder.get(a.id) ?? 999;
+        const ib = defaultOrder.get(b.id) ?? 999;
+        if (ia !== ib) return ia - ib;
+        return a.avatarSeed - b.avatarSeed;
+      })
+      .slice(0, MAX_ALUMNI);
+
+    if (parsed.length > 0) {
+      saveAlumni(parsed);
+      return { alumni: parsed, status: 'cloud' };
+    }
+    return { alumni: null, status: 'fallback' };
+  } catch (error) {
+    const info = buildFirestoreErrorInfo(error, OperationType.LIST, 'alumni');
+    console.warn('Firestore alumni one-time fetch fallback active:', JSON.stringify(info));
+    return { alumni: null, status: 'fallback' };
+  }
 }
 
 export async function saveAlumniToFirestore(alumni: AlumniProfile): Promise<AlumniProfile> {

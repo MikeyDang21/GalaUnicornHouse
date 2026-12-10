@@ -2,6 +2,8 @@ import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import { Auth, GoogleAuthProvider, getAuth } from 'firebase/auth';
 import {
   Firestore,
+  doc,
+  getDocFromServer,
   getFirestore,
   initializeFirestore,
 } from 'firebase/firestore';
@@ -55,7 +57,10 @@ function initFirestoreClient(
   firebaseAppInstance: FirebaseApp,
   databaseId?: string
 ): Firestore {
-  const settings = { experimentalForceLongPolling: true };
+  const settings = {
+    experimentalAutoDetectLongPolling: true,
+    ignoreUndefinedProperties: true,
+  };
   try {
     return databaseId
       ? initializeFirestore(firebaseAppInstance, settings, databaseId)
@@ -161,10 +166,26 @@ export function handleFirestoreError(
   throw new Error(serialized);
 }
 
+let connectionCheckPromise: Promise<boolean> | null = null;
+
 export async function testConnection(): Promise<boolean> {
   if (!dbInstance) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return false;
   }
-  return true;
+  if (!connectionCheckPromise) {
+    const firestoreDb = dbInstance;
+    connectionCheckPromise = getDocFromServer(doc(firestoreDb, 'settings', 'music'))
+      .then(() => true)
+      .catch((error) => {
+        if (
+          error instanceof Error &&
+          error.message.toLowerCase().includes('the client is offline')
+        ) {
+          console.warn('Firestore server check: client is offline.');
+        }
+        return false;
+      });
+  }
+  return connectionCheckPromise;
 }

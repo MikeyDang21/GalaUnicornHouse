@@ -4,6 +4,7 @@ import {
   MembersSyncStatus,
   deleteMemberFromFirestore,
   loadMembers,
+  loadPublicMembersOnceFromFirestore,
   normalizeMemberProfile,
   resetMembersInFirestore,
   resetMembersToDefault,
@@ -21,6 +22,7 @@ import {
   getAlumniDisplayName,
   isFounderAlumni,
   loadAlumni,
+  loadPublicAlumniOnceFromFirestore,
   normalizeAlumniProfile,
   resetAlumniInFirestore,
   resetAlumniToDefault,
@@ -55,6 +57,7 @@ import {
   getEffectiveFounderSlideTracks,
   getEffectiveMusicPool,
   getEffectiveThemeTrack,
+  loadMusicSettingsOnceFromFirestore,
   loadMusicTrackStarts,
   saveMusicSettingsToFirestore,
   saveMusicTrackStarts,
@@ -131,6 +134,7 @@ export default function App() {
     loadMusicTrackStarts()
   );
   const musicRef = useRef<MusicPlayerHandle | null>(null);
+  const hasSyncedCloudOnceRef = useRef(false);
 
   const effectiveThemeTrack = useMemo(
     () => getEffectiveThemeTrack(musicTrackStarts),
@@ -145,39 +149,69 @@ export default function App() {
     [musicTrackStarts]
   );
 
-  // Real-time Firestore listener (falls back silently to DEFAULT_MEMBERS / localStorage if unconfigured or offline)
+  // Use live onSnapshot listeners in Admin for real-time collaboration;
+  // use fast one-time getDocs/getDoc reads on public Wrapped views to avoid Watch stream timeouts.
   useEffect(() => {
-    const unsubscribe = subscribeMembersFromFirestore(
-      (cloudMembers) => {
-        setMembers(cloudMembers);
-      },
-      (status) => {
-        setSyncStatus(status);
-      }
-    );
-    return unsubscribe;
-  }, []);
+    if (route === 'admin') {
+      hasSyncedCloudOnceRef.current = true;
+      const unsubMembers = subscribeMembersFromFirestore(
+        (cloudMembers) => {
+          setMembers(cloudMembers);
+        },
+        (status) => {
+          setSyncStatus(status);
+        }
+      );
+      const unsubAlumni = subscribeAlumniFromFirestore(
+        (cloudAlumni) => {
+          setAlumni(cloudAlumni);
+        },
+        (status) => {
+          setAlumniSyncStatus(status);
+        }
+      );
+      const unsubMusic = subscribeMusicSettingsFromFirestore((cloudStarts) => {
+        setMusicTrackStarts(cloudStarts);
+      });
 
-  // Real-time Firestore listener for Alumni collection
-  useEffect(() => {
-    const unsubscribe = subscribeAlumniFromFirestore(
-      (cloudAlumni) => {
-        setAlumni(cloudAlumni);
-      },
-      (status) => {
-        setAlumniSyncStatus(status);
-      }
-    );
-    return unsubscribe;
-  }, []);
+      return () => {
+        unsubMembers();
+        unsubAlumni();
+        unsubMusic();
+      };
+    }
 
-  // Real-time Firestore listener for shared music chorus timestamps
-  useEffect(() => {
-    const unsubscribe = subscribeMusicSettingsFromFirestore((cloudStarts) => {
-      setMusicTrackStarts(cloudStarts);
+    if (hasSyncedCloudOnceRef.current) {
+      return;
+    }
+    hasSyncedCloudOnceRef.current = true;
+    let cancelled = false;
+
+    void Promise.all([
+      loadPublicMembersOnceFromFirestore(),
+      loadPublicAlumniOnceFromFirestore(),
+      loadMusicSettingsOnceFromFirestore(),
+    ]).then(([membersRes, alumniRes, musicStarts]) => {
+      if (cancelled) return;
+      if (membersRes.members) {
+        setMembers(membersRes.members);
+      }
+      setSyncStatus(membersRes.status);
+
+      if (alumniRes.alumni) {
+        setAlumni(alumniRes.alumni);
+      }
+      setAlumniSyncStatus(alumniRes.status);
+
+      if (musicStarts) {
+        setMusicTrackStarts(musicStarts);
+      }
     });
-    return unsubscribe;
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [route]);
 
   // Auto-enter story if ?member=id or ?alumni=id query param matches
   useEffect(() => {

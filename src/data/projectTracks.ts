@@ -1,5 +1,6 @@
 import {
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -261,6 +262,23 @@ export function subscribeMusicSettingsFromFirestore(
       // Fall back silently to localStorage/defaults if settings/music is not yet readable
     }
   );
+}
+
+export async function loadMusicSettingsOnceFromFirestore(): Promise<TrackStartMap | null> {
+  if (!isFirebaseConfigured || !db) {
+    return null;
+  }
+  try {
+    const snapshot = await getDoc(doc(db, 'settings', 'music'));
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data();
+    if (!data || typeof data.trackStarts !== 'object') return null;
+    const clean = sanitizeTrackStartMap(data.trackStarts);
+    saveMusicTrackStarts(clean);
+    return clean;
+  } catch {
+    return null;
+  }
 }
 
 export async function saveMusicSettingsToFirestore(

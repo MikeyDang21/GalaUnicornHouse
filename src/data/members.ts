@@ -846,7 +846,13 @@ function isSuongCandidate(name: string): boolean {
 
 export async function fetchMembersSnapshotFromFirestore(): Promise<MemberProfile[]> {
   if (!db) return loadMembers();
-  const snap = await getDocs(query(collection(db, 'members'), limit(MAX_MEMBERS)));
+  const snap = await getDocs(
+    query(
+      collection(db, 'members'),
+      where('visibility', '==', 'public'),
+      limit(MAX_MEMBERS)
+    )
+  );
   if (snap.empty) return [];
   const localById = new Map(loadMembers().map((m) => [m.id, m]));
   return snap.docs
@@ -859,6 +865,27 @@ export async function fetchMembersSnapshotFromFirestore(): Promise<MemberProfile
       return a.name.localeCompare(b.name, 'vi');
     })
     .slice(0, MAX_MEMBERS);
+}
+
+export async function loadPublicMembersOnceFromFirestore(): Promise<{
+  members: MemberProfile[] | null;
+  status: MembersSyncStatus;
+}> {
+  if (!db) {
+    return { members: null, status: 'fallback' };
+  }
+  try {
+    const parsed = await fetchMembersSnapshotFromFirestore();
+    if (parsed.length === 0) {
+      return { members: null, status: 'cloud-empty' };
+    }
+    saveMembers(parsed);
+    return { members: parsed, status: 'cloud' };
+  } catch (error) {
+    const info = buildFirestoreErrorInfo(error, OperationType.LIST, 'members');
+    console.warn('Firestore members one-time fetch fallback active:', JSON.stringify(info));
+    return { members: null, status: 'fallback' };
+  }
 }
 
 export function buildSyncedOfficialRosterMembers(
