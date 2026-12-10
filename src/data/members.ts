@@ -97,7 +97,7 @@ const RAW_OFFICIAL_ROSTER_INPUT: readonly string[] = [
   'Ngô Thị Ý Nhi',
   'Nguyễn Tường Anh',
   'Phạm Ngọc Trâm',
-  'Phùng Tuấn Minh',
+  'Trần Nhật Huy',
   'Bùi Ái Thảo',
   'Bùi Trần Anh Khoa',
   'Trần Thị Khánh Trang',
@@ -122,7 +122,7 @@ const RAW_OFFICIAL_ROSTER_INPUT: readonly string[] = [
   'Đặng Thị Hiếu Ngọc',
   'Đặng Thế Hoàng Thịnh',
   'Trần Thị Hồng Ánh',
-  'Phùng Tuấn Minh',
+  'Liên Nguyễn Đức Huy',
   'Nguyễn Quốc Khánh',
 ];
 
