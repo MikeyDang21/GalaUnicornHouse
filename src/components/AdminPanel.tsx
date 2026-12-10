@@ -1403,36 +1403,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }));
   };
 
-  const handleAddSelectedToEvent = (targetIds: string[]) => {
+  const handleAddSelectedToEvent = async (targetIds: string[]) => {
     if (!selectedEvent || targetIds.length === 0) return;
     const defaultRole = eventDefaultRoleDraft.trim();
     const defaultPts = clampActivityPoints(eventDefaultPointsDraft);
 
-    setEventPendingMap((prev) => {
-      const next = { ...prev };
-      for (const mId of targetIds) {
-        const m = members.find((item) => item.id === mId);
-        if (!m) continue;
-        const base = getBaseEventEntry(m, selectedEvent);
-        const existingState = prev[mId];
-        next[mId] = {
-          participated: true,
-          role: existingState?.role || base?.role || defaultRole,
-          points:
-            existingState?.points !== undefined
-              ? existingState.points
-              : typeof base?.points === 'number'
-                ? clampActivityPoints(base.points)
-                : defaultPts,
-          ...(existingState?.imageUrl || base?.imageUrl
-            ? { imageUrl: existingState?.imageUrl || base?.imageUrl }
-            : {}),
-        };
-      }
-      return next;
-    });
+    const nextPending = { ...eventPendingMap };
+    for (const mId of targetIds) {
+      const m = members.find((item) => item.id === mId);
+      if (!m) continue;
+      const base = getBaseEventEntry(m, selectedEvent);
+      const existingState = nextPending[mId];
+      nextPending[mId] = {
+        participated: true,
+        role: existingState?.role || base?.role || defaultRole,
+        points:
+          existingState?.points !== undefined
+            ? existingState.points
+            : typeof base?.points === 'number'
+              ? clampActivityPoints(base.points)
+              : defaultPts,
+        ...(existingState?.imageUrl || base?.imageUrl
+          ? { imageUrl: existingState?.imageUrl || base?.imageUrl }
+          : {}),
+      };
+    }
 
+    setEventPendingMap(nextPending);
     setEventSelectedToAdd((prev) => prev.filter((id) => !targetIds.includes(id)));
+    await handleSaveEventChanges(nextPending);
   };
 
   const handleApplyDefaultPointsToAllParticipants = () => {
@@ -1522,13 +1521,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const buildNextMembersForEventSave = (): {
+  const buildNextMembersForEventSave = (
+    overridePendingMap?: Record<string, EventMemberDraft>
+  ): {
     nextList: MemberProfile[];
     changedIds: string[];
     participantCount: number;
     renamedTitle?: string;
   } | null => {
     if (!selectedEvent) return null;
+    const activePendingMap = overridePendingMap ?? eventPendingMap;
     const targetTitle = selectedEvent.isCustom
       ? eventCustomTitleDraft.trim().slice(0, 160) || selectedEvent.title
       : selectedEvent.title;
@@ -1539,7 +1541,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     let participantCount = 0;
 
     const nextList = members.map((m) => {
-      const pending = eventPendingMap[m.id];
+      const pending = activePendingMap[m.id];
       const baseActs = normalizeActivities(m.activities);
       const existingMatch = getBaseEventEntry(m, selectedEvent);
 
@@ -1633,9 +1635,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     };
   };
 
-  const handleSaveEventChanges = async (): Promise<MemberProfile[] | null> => {
+  const handleSaveEventChanges = async (
+    overridePendingMap?: Record<string, EventMemberDraft>
+  ): Promise<MemberProfile[] | null> => {
     if (!selectedEvent) return null;
-    const built = buildNextMembersForEventSave();
+    const built = buildNextMembersForEventSave(overridePendingMap);
     if (!built) return null;
 
     if (built.changedIds.length === 0) {
@@ -1989,6 +1993,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (activeTab === 'events' && isEventDirty) {
+                  void handleSaveEventChanges();
+                }
                 setActiveTab('members');
                 setStatusMsg('');
               }}
@@ -2017,6 +2024,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (activeTab === 'events' && isEventDirty) {
+                  void handleSaveEventChanges();
+                }
                 setActiveTab('alumni');
                 setStatusMsg('');
               }}
@@ -3192,8 +3202,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {eventSelectedToAdd.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => handleAddSelectedToEvent(eventSelectedToAdd)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] cursor-pointer"
+                          disabled={cloudBusy}
+                          onClick={() => void handleAddSelectedToEvent(eventSelectedToAdd)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#67E8F9] px-3 text-[12px] font-extrabold text-[#141414] hover:bg-[#A5F3FC] disabled:opacity-50 cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Thêm {eventSelectedToAdd.length} thành viên đã chọn</span>
@@ -3340,8 +3351,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                             <button
                               type="button"
-                              onClick={() => handleAddSelectedToEvent([m.id])}
-                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-2 text-[11px] font-extrabold text-[#67E8F9] hover:bg-[#67E8F9] hover:text-[#141414] cursor-pointer"
+                              disabled={cloudBusy}
+                              onClick={() => void handleAddSelectedToEvent([m.id])}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-[#67E8F9]/40 bg-[#67E8F9]/12 px-2 text-[11px] font-extrabold text-[#67E8F9] hover:bg-[#67E8F9] hover:text-[#141414] disabled:opacity-50 cursor-pointer"
                             >
                               <Plus className="h-3 w-3" />
                               <span>Thêm</span>
