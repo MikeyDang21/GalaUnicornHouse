@@ -533,12 +533,19 @@ async function drawBrandFooter(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 28px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText(tag, logoCx + logoR + 24, 1802);
+  const textX = logoCx + logoR + 24;
+  const maxFooterW = W - 88 - textX;
+  let tagSize = 28;
+  ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  while (tagSize > 20 && ctx.measureText(tag).width > maxFooterW) {
+    tagSize -= 1;
+    ctx.font = `800 ${tagSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
+  }
+  ctx.fillText(tag, textX, 1802, maxFooterW);
 
   ctx.fillStyle = accentColor;
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('UNICORN.COM/WRAPPED', logoCx + logoR + 24, 1834);
+  ctx.fillText('UNICORN.COM/WRAPPED', textX, 1834);
   ctx.restore();
 }
 

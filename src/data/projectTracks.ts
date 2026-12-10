@@ -87,9 +87,51 @@ export const PROJECT_MUSIC_POOL: WrappedMusicTrack[] = [
   },
 ];
 
+export const FOUNDER_SLIDE_LABELS: string[] = [
+  'Slide 1 · Chào mừng',
+  'Slide 2 · Tri ân nền móng',
+  'Slide 3 · Bộ ảnh kỷ niệm',
+  'Slide 4 · Thời gian đồng hành',
+  'Slide 5 · Thẻ Vinh Danh',
+];
+
+export const FOUNDER_SLIDE_TRACKS: WrappedMusicTrack[] = [
+  {
+    videoId: 'eP4lquNW3So',
+    title: 'Một Thời',
+    artist: 'Truant Fu',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'HhcTaxixdSI',
+    title: 'Phép Màu (Đàn Cá Gỗ OST)',
+    artist: 'MAYDAYs ft. Minh Tốc',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'KKQl-pIRQMY',
+    title: 'Photograph',
+    artist: 'Ed Sheeran',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'jy0tFQCwg9k',
+    title: 'Cám Ơn',
+    artist: 'Đông Nhi',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'J3IRYx3PzzM',
+    title: 'Cảm Ơn Người Đã Thức Cùng Tôi',
+    artist: 'Phùng Khánh Linh',
+    startSeconds: 0,
+  },
+];
+
 export const ALL_DEFAULT_MUSIC_TRACKS: WrappedMusicTrack[] = [
   DEFAULT_THEME_TRACK,
   ...PROJECT_MUSIC_POOL,
+  ...FOUNDER_SLIDE_TRACKS,
 ];
 
 export function sanitizeTrackStartSeconds(val: unknown): number {
@@ -187,6 +229,21 @@ export function getEffectiveMusicPool(starts: TrackStartMap): WrappedMusicTrack[
 
 export function getAllEffectiveMusicTracks(starts: TrackStartMap): WrappedMusicTrack[] {
   return [getEffectiveThemeTrack(starts), ...getEffectiveMusicPool(starts)];
+}
+
+export function getEffectiveFounderSlideTracks(
+  starts: TrackStartMap
+): WrappedMusicTrack[] {
+  return FOUNDER_SLIDE_TRACKS.map((track) => {
+    const override = starts[track.videoId];
+    return {
+      ...track,
+      startSeconds:
+        typeof override === 'number'
+          ? sanitizeTrackStartSeconds(override)
+          : track.startSeconds,
+    };
+  });
 }
 
 export function subscribeMusicSettingsFromFirestore(

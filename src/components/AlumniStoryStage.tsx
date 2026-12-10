@@ -10,7 +10,11 @@ import {
   Share2,
 } from 'lucide-react';
 import { AlumniProfile } from '../types';
-import { pickRandomTracksForProjects, WrappedMusicTrack } from '../data/projectTracks';
+import {
+  FOUNDER_SLIDE_TRACKS,
+  pickRandomTracksForProjects,
+  WrappedMusicTrack,
+} from '../data/projectTracks';
 import {
   formatAlumniNumber,
   getAlumniDisplayName,
@@ -36,6 +40,7 @@ import {
 interface AlumniStoryStageProps {
   alumni: AlumniProfile;
   musicPool?: WrappedMusicTrack[];
+  founderSlideTracks?: WrappedMusicTrack[];
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
@@ -82,6 +87,7 @@ const verticalSlideVariants = {
 export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   alumni,
   musicPool,
+  founderSlideTracks,
   soundEnabled,
   isMusicPlaying,
   activeTrack = null,
@@ -121,6 +127,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     return pickedPhotoTracks.map((t) => byId.get(t.videoId) ?? t);
   }, [pickedPhotoTracks, musicPool]);
 
+  const founderTracks = useMemo(() => {
+    if (founderSlideTracks && founderSlideTracks.length > 0) {
+      return founderSlideTracks;
+    }
+    return FOUNDER_SLIDE_TRACKS;
+  }, [founderSlideTracks]);
+
   const [{ index: pageIndex, dir }, setPageState] = useState({ index: 0, dir: 1 });
   const [packPhase, setPackPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -131,9 +144,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
 
   const isPhotoPackRevealed =
     pageIndex === 2 && packPhase === 'revealed' && galleryPhotos.length > 0;
-  const visibleActiveTrack = isPhotoPackRevealed
-    ? photoTracks[photoIdx] ?? photoTracks[0] ?? null
-    : null;
+  const visibleActiveTrack = isFounder
+    ? founderTracks[pageIndex] ?? founderTracks[0] ?? null
+    : isPhotoPackRevealed
+      ? photoTracks[photoIdx] ?? photoTracks[0] ?? null
+      : null;
   const hasDynamicIsland = Boolean(visibleActiveTrack);
 
   // Count-up display for Page 4
@@ -157,9 +172,20 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const lastPhotoTrackKeyRef = useRef<string | null>(null);
   const wasPhotoPackRevealedRef = useRef(false);
 
-  // Switch background track for each photo card inside the opened alumni photo pack,
-  // and restore the default Wrapped theme when leaving Page 3 or resetting the pack.
+  // For Founder: play each slide's dedicated track continuously across slides (never re-triggered by opening the photo pack).
+  // For other alumni: switch background track for each photo card inside the opened alumni photo pack.
   useEffect(() => {
+    if (isFounder) {
+      if (visibleActiveTrack && soundEnabled) {
+        const key = `${alumni.id}:founder:${pageIndex}:${visibleActiveTrack.videoId}:${visibleActiveTrack.startSeconds}`;
+        if (lastPhotoTrackKeyRef.current !== key) {
+          lastPhotoTrackKeyRef.current = key;
+          onSelectPhotoTrack?.(visibleActiveTrack);
+        }
+      }
+      return;
+    }
+
     if (isPhotoPackRevealed && visibleActiveTrack) {
       wasPhotoPackRevealedRef.current = true;
       const key = `${alumni.id}:${photoIdx}:${visibleActiveTrack.videoId}`;
@@ -176,9 +202,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     }
   }, [
     alumni.id,
+    isFounder,
     isPhotoPackRevealed,
     onLeavePhotoPack,
     onSelectPhotoTrack,
+    pageIndex,
     photoIdx,
     soundEnabled,
     visibleActiveTrack,
@@ -1595,7 +1623,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     }}
                     className={`perspective-1200 relative max-w-[94%] ${
                       isFounder
-                        ? 'w-[clamp(280px,40dvh,356px)] h-[clamp(256px,37.5dvh,342px)]'
+                        ? 'w-[clamp(278px,39dvh,352px)] h-[clamp(238px,35.5dvh,326px)]'
                         : 'w-[clamp(286px,42dvh,364px)] h-[clamp(350px,50.5dvh,458px)]'
                     }`}
                   >

@@ -19,6 +19,7 @@ import {
   buildRestoredAlumniList,
   deleteAlumniFromFirestore,
   getAlumniDisplayName,
+  isFounderAlumni,
   loadAlumni,
   normalizeAlumniProfile,
   resetAlumniInFirestore,
@@ -51,6 +52,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   TrackStartMap,
   WrappedMusicTrack,
+  getEffectiveFounderSlideTracks,
   getEffectiveMusicPool,
   getEffectiveThemeTrack,
   loadMusicTrackStarts,
@@ -136,6 +138,10 @@ export default function App() {
   );
   const effectiveMusicPool = useMemo(
     () => getEffectiveMusicPool(musicTrackStarts),
+    [musicTrackStarts]
+  );
+  const effectiveFounderTracks = useMemo(
+    () => getEffectiveFounderSlideTracks(musicTrackStarts),
     [musicTrackStarts]
   );
 
@@ -270,19 +276,33 @@ export default function App() {
     window.history.pushState({}, '', `/?member=${encodeURIComponent(m.id)}`);
   }, []);
 
-  const handleSelectAlumni = useCallback((a: AlumniProfile) => {
-    setActiveProjectTrack(null);
-    setActiveAlumniTrack(null);
-    musicRef.current?.playWithFadeIn();
-    setSoundEnabled(true);
-    setActiveMemberId('');
-    setActiveAlumniId(a.id);
-    setShowIntroSting(false);
-    setShowAlumniLogoIntro(true);
-    setThermalVariant('days');
-    setRoute('alumni-story');
-    window.history.pushState({}, '', `/?alumni=${encodeURIComponent(a.id)}`);
-  }, []);
+  const handleSelectAlumni = useCallback(
+    (a: AlumniProfile) => {
+      setActiveProjectTrack(null);
+      if (isFounderAlumni(a)) {
+        const firstTrack = effectiveFounderTracks[0];
+        if (firstTrack) {
+          setActiveAlumniTrack(firstTrack);
+          musicRef.current?.loadTrack(firstTrack);
+        } else {
+          setActiveAlumniTrack(null);
+          musicRef.current?.playWithFadeIn();
+        }
+      } else {
+        setActiveAlumniTrack(null);
+        musicRef.current?.playWithFadeIn();
+      }
+      setSoundEnabled(true);
+      setActiveMemberId('');
+      setActiveAlumniId(a.id);
+      setShowIntroSting(false);
+      setShowAlumniLogoIntro(true);
+      setThermalVariant('days');
+      setRoute('alumni-story');
+      window.history.pushState({}, '', `/?alumni=${encodeURIComponent(a.id)}`);
+    },
+    [effectiveFounderTracks]
+  );
 
   const handleExitStory = useCallback(() => {
     musicRef.current?.stop();
@@ -889,6 +909,7 @@ export default function App() {
           <AlumniStoryStage
             alumni={activeAlumni}
             musicPool={effectiveMusicPool}
+            founderSlideTracks={effectiveFounderTracks}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeAlumniTrack}

@@ -82,10 +82,13 @@ import {
 import {
   ALL_DEFAULT_MUSIC_TRACKS,
   DEFAULT_THEME_TRACK,
+  FOUNDER_SLIDE_LABELS,
+  FOUNDER_SLIDE_TRACKS,
   TrackStartMap,
   formatSecondsToMmSs,
   getAllEffectiveMusicTracks,
   getDefaultTrackStartSeconds,
+  getEffectiveFounderSlideTracks,
   sanitizeTrackStartMap,
   sanitizeTrackStartSeconds,
 } from '../data/projectTracks';
@@ -2428,55 +2431,131 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
           ) : (
-            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
-              {getAllEffectiveMusicTracks(musicDraftStarts)
-                .filter((t) => {
-                  const q = normalizeVietnameseText(musicSearch);
+            <div className="flex-1 space-y-3 overflow-y-auto pr-1 max-h-[360px] lg:max-h-none">
+              {(() => {
+                const q = normalizeVietnameseText(musicSearch);
+                const matchesQuery = (title: string, artist: string, extra?: string) => {
                   if (!q) return true;
                   return (
-                    normalizeVietnameseText(t.title).includes(q) ||
-                    normalizeVietnameseText(t.artist).includes(q)
+                    normalizeVietnameseText(title).includes(q) ||
+                    normalizeVietnameseText(artist).includes(q) ||
+                    (extra ? normalizeVietnameseText(extra).includes(q) : false)
                   );
-                })
-                .map((track, idx) => {
-                  const active = track.videoId === selectedTrackId;
-                  const defaultSec = getDefaultTrackStartSeconds(track.videoId);
-                  const customized = track.startSeconds !== defaultSec;
-                  return (
-                    <button
-                      key={track.videoId}
-                      type="button"
-                      onClick={() => setSelectedTrackId(track.videoId)}
-                      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
-                          : 'border border-transparent hover:bg-white/6'
-                      }`}
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9A8D4]/18 text-[#F9A8D4] border border-[#F9A8D4]/30">
-                        <Music className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[13.5px] font-bold text-white">
-                            {idx === 0 ? `★ ${track.title}` : track.title}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
-                          <span className="truncate">{track.artist}</span>
-                          <span>·</span>
-                          <span
-                            className={`shrink-0 font-extrabold tabular-nums ${
-                              customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
-                            }`}
-                          >
-                            {formatSecondsToMmSs(track.startSeconds)}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
+                };
+
+                const founderTracks = getEffectiveFounderSlideTracks(musicDraftStarts)
+                  .map((track, idx) => ({
+                    track,
+                    slideLabel: FOUNDER_SLIDE_LABELS[idx] || `Slide ${idx + 1}`,
+                  }))
+                  .filter(({ track, slideLabel }) =>
+                    matchesQuery(track.title, track.artist, `${slideLabel} le thanh phuong ha`)
                   );
-                })}
+
+                const generalTracks = getAllEffectiveMusicTracks(musicDraftStarts).filter((t) =>
+                  matchesQuery(t.title, t.artist)
+                );
+
+                return (
+                  <>
+                    {founderTracks.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="px-1 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#FF79C6]">
+                          Nhạc riêng · Chị Lê Thanh Phương Hà ({founderTracks.length})
+                        </div>
+                        {founderTracks.map(({ track, slideLabel }) => {
+                          const active = track.videoId === selectedTrackId;
+                          const defaultSec = getDefaultTrackStartSeconds(track.videoId);
+                          const customized = track.startSeconds !== defaultSec;
+                          return (
+                            <button
+                              key={track.videoId}
+                              type="button"
+                              onClick={() => setSelectedTrackId(track.videoId)}
+                              className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#FF79C6]/18 border border-[#FF79C6]/55'
+                                  : 'border border-transparent hover:bg-white/6'
+                              }`}
+                            >
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF79C6]/18 text-[#FF79C6] border border-[#FF79C6]/35">
+                                <Music className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#F9A8D4]">
+                                  {slideLabel}
+                                </div>
+                                <div className="truncate text-[13.5px] font-bold text-white">
+                                  {track.title}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
+                                  <span className="truncate">{track.artist}</span>
+                                  <span>·</span>
+                                  <span
+                                    className={`shrink-0 font-extrabold tabular-nums ${
+                                      customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
+                                    }`}
+                                  >
+                                    {formatSecondsToMmSs(track.startSeconds)}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {generalTracks.length > 0 && (
+                      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                        <div className="px-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-white/55">
+                          Nhạc chung &amp; Dự án (Thành viên · {generalTracks.length})
+                        </div>
+                        {generalTracks.map((track) => {
+                          const active = track.videoId === selectedTrackId;
+                          const isTheme = track.videoId === DEFAULT_THEME_TRACK.videoId;
+                          const defaultSec = getDefaultTrackStartSeconds(track.videoId);
+                          const customized = track.startSeconds !== defaultSec;
+                          return (
+                            <button
+                              key={track.videoId}
+                              type="button"
+                              onClick={() => setSelectedTrackId(track.videoId)}
+                              className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
+                                  : 'border border-transparent hover:bg-white/6'
+                              }`}
+                            >
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9A8D4]/18 text-[#F9A8D4] border border-[#F9A8D4]/30">
+                                <Music className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate text-[13.5px] font-bold text-white">
+                                    {isTheme ? `★ ${track.title}` : track.title}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
+                                  <span className="truncate">{track.artist}</span>
+                                  <span>·</span>
+                                  <span
+                                    className={`shrink-0 font-extrabold tabular-nums ${
+                                      customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
+                                    }`}
+                                  >
+                                    {formatSecondsToMmSs(track.startSeconds)}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           )}
         </aside>
@@ -4014,13 +4093,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </section>
         ) : activeTab === 'music' ? (
           (() => {
-            const effectiveTracks = getAllEffectiveMusicTracks(musicDraftStarts);
+            const effectiveFounder = getEffectiveFounderSlideTracks(musicDraftStarts);
+            const effectiveGeneral = getAllEffectiveMusicTracks(musicDraftStarts);
+            const allEffective = [...effectiveFounder, ...effectiveGeneral];
             const selectedTrack =
-              effectiveTracks.find((t) => t.videoId === selectedTrackId) ||
-              effectiveTracks[0];
+              allEffective.find((t) => t.videoId === selectedTrackId) ||
+              effectiveGeneral[0];
+            const founderIdx = FOUNDER_SLIDE_TRACKS.findIndex(
+              (t) => t.videoId === selectedTrack.videoId
+            );
+            const founderSlideLabel =
+              founderIdx >= 0 ? FOUNDER_SLIDE_LABELS[founderIdx] : undefined;
             return (
               <MusicChorusEditor
                 selectedTrack={selectedTrack}
+                founderSlideLabel={founderSlideLabel}
                 draftStarts={musicDraftStarts}
                 isDirty={isMusicDirty}
                 cloudBusy={cloudBusy}
