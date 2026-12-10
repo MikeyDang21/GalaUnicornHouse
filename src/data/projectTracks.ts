@@ -1,9 +1,27 @@
+import {
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import {
+  OperationType,
+  db,
+  handleFirestoreError,
+  isFirebaseConfigured,
+} from '../lib/firebase';
+
 export interface WrappedMusicTrack {
   videoId: string;
   title: string;
   artist: string;
   startSeconds: number;
 }
+
+export type TrackStartMap = Record<string, number>;
+
+const MUSIC_STORAGE_KEY = 'unicorn_wrapped_2026_music_starts_v1';
+const MUSIC_SETTINGS_DOC_PATH = 'settings/music';
 
 export const DEFAULT_THEME_TRACK: WrappedMusicTrack = {
   videoId: 'xNh7ZPUcTVo',
@@ -69,13 +87,165 @@ export const PROJECT_MUSIC_POOL: WrappedMusicTrack[] = [
   },
 ];
 
+export const ALL_DEFAULT_MUSIC_TRACKS: WrappedMusicTrack[] = [
+  DEFAULT_THEME_TRACK,
+  ...PROJECT_MUSIC_POOL,
+];
+
+export function sanitizeTrackStartSeconds(val: unknown): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(3600, Math.round(num)));
+}
+
+export function sanitizeTrackStartMap(raw: unknown): TrackStartMap {
+  const result: TrackStartMap = {};
+  if (!raw || typeof raw !== 'object') return result;
+  const knownIds = new Set(ALL_DEFAULT_MUSIC_TRACKS.map((t) => t.videoId));
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!knownIds.has(k)) continue;
+    result[k] = sanitizeTrackStartSeconds(v);
+  }
+  return result;
+}
+
+export function getDefaultTrackStartSeconds(videoId: string): number {
+  const found = ALL_DEFAULT_MUSIC_TRACKS.find((t) => t.videoId === videoId);
+  return found ? found.startSeconds : 0;
+}
+
+export function formatSecondsToMmSs(totalSeconds: number): string {
+  const safe = sanitizeTrackStartSeconds(totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function parseMmSsOrSeconds(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes(':')) {
+    const parts = trimmed.split(':');
+    if (parts.length !== 2) return null;
+    const mins = Number(parts[0]);
+    const secs = Number(parts[1]);
+    if (!Number.isFinite(mins) || !Number.isFinite(secs) || mins < 0 || secs < 0) {
+      return null;
+    }
+    return sanitizeTrackStartSeconds(mins * 60 + secs);
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) return null;
+  return sanitizeTrackStartSeconds(num);
+}
+
+export function loadMusicTrackStarts(): TrackStartMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MUSIC_STORAGE_KEY);
+    if (!raw) return {};
+    return sanitizeTrackStartMap(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+export function saveMusicTrackStarts(starts: TrackStartMap): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const clean = sanitizeTrackStartMap(starts);
+    window.localStorage.setItem(MUSIC_STORAGE_KEY, JSON.stringify(clean));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getEffectiveThemeTrack(starts: TrackStartMap): WrappedMusicTrack {
+  const override = starts[DEFAULT_THEME_TRACK.videoId];
+  return {
+    ...DEFAULT_THEME_TRACK,
+    startSeconds:
+      typeof override === 'number'
+        ? sanitizeTrackStartSeconds(override)
+        : DEFAULT_THEME_TRACK.startSeconds,
+  };
+}
+
+export function getEffectiveMusicPool(starts: TrackStartMap): WrappedMusicTrack[] {
+  return PROJECT_MUSIC_POOL.map((track) => {
+    const override = starts[track.videoId];
+    return {
+      ...track,
+      startSeconds:
+        typeof override === 'number'
+          ? sanitizeTrackStartSeconds(override)
+          : track.startSeconds,
+    };
+  });
+}
+
+export function getAllEffectiveMusicTracks(starts: TrackStartMap): WrappedMusicTrack[] {
+  return [getEffectiveThemeTrack(starts), ...getEffectiveMusicPool(starts)];
+}
+
+export function subscribeMusicSettingsFromFirestore(
+  onData: (starts: TrackStartMap) => void
+): () => void {
+  if (!isFirebaseConfigured || !db) {
+    return () => {};
+  }
+
+  const ref = doc(db, 'settings', 'music');
+  return onSnapshot(
+    ref,
+    (snapshot) => {
+      if (!snapshot.exists()) return;
+      const data = snapshot.data();
+      if (!data || typeof data.trackStarts !== 'object') return;
+      const clean = sanitizeTrackStartMap(data.trackStarts);
+      saveMusicTrackStarts(clean);
+      onData(clean);
+    },
+    () => {
+      // Fall back silently to localStorage/defaults if settings/music is not yet readable
+    }
+  );
+}
+
+export async function saveMusicSettingsToFirestore(
+  starts: TrackStartMap
+): Promise<TrackStartMap> {
+  const clean = sanitizeTrackStartMap(starts);
+  saveMusicTrackStarts(clean);
+  if (!db) {
+    throw new Error('Firestore chưa được khởi tạo');
+  }
+
+  try {
+    await setDoc(doc(db, 'settings', 'music'), {
+      trackStarts: clean,
+      visibility: 'public',
+      updatedAt: serverTimestamp(),
+    });
+    return clean;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, MUSIC_SETTINGS_DOC_PATH);
+  }
+}
+
 /**
- * Picks `count` randomly shuffled tracks from PROJECT_MUSIC_POOL without repeats
- * (until the pool is exhausted).
+ * Picks `count` randomly shuffled tracks from `poolOverride` (or PROJECT_MUSIC_POOL)
+ * without repeats (until the pool is exhausted).
  */
-export function pickRandomTracksForProjects(count: number): WrappedMusicTrack[] {
+export function pickRandomTracksForProjects(
+  count: number,
+  poolOverride?: WrappedMusicTrack[]
+): WrappedMusicTrack[] {
   if (count <= 0) return [];
-  const shuffled = [...PROJECT_MUSIC_POOL];
+  const sourcePool =
+    poolOverride && poolOverride.length > 0 ? poolOverride : PROJECT_MUSIC_POOL;
+  const shuffled = [...sourcePool];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
@@ -91,10 +261,15 @@ export function pickRandomTracksForProjects(count: number): WrappedMusicTrack[] 
  * Picks one random track from PROJECT_MUSIC_POOL for an alumni story session,
  * avoiding tracks in `usedVideoIds` until the entire pool has been cycled.
  */
-export function pickRandomAlumniTrack(usedVideoIds?: Set<string>): WrappedMusicTrack {
-  let pool = PROJECT_MUSIC_POOL;
+export function pickRandomAlumniTrack(
+  usedVideoIds?: Set<string>,
+  poolOverride?: WrappedMusicTrack[]
+): WrappedMusicTrack {
+  const sourcePool =
+    poolOverride && poolOverride.length > 0 ? poolOverride : PROJECT_MUSIC_POOL;
+  let pool = sourcePool;
   if (usedVideoIds && usedVideoIds.size > 0) {
-    const remaining = PROJECT_MUSIC_POOL.filter((t) => !usedVideoIds.has(t.videoId));
+    const remaining = sourcePool.filter((t) => !usedVideoIds.has(t.videoId));
     if (remaining.length > 0) {
       pool = remaining;
     } else {

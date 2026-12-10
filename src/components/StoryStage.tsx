@@ -24,6 +24,7 @@ import { getAllParticipatedProjects } from '../utils/unicornScoring';
 
 interface StoryStageProps {
   member: MemberProfile;
+  musicPool?: WrappedMusicTrack[];
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
@@ -76,6 +77,7 @@ const verticalSlideVariants = {
 
 export const StoryStage: React.FC<StoryStageProps> = ({
   member,
+  musicPool,
   soundEnabled,
   isMusicPlaying,
   activeTrack = null,
@@ -93,11 +95,16 @@ export const StoryStage: React.FC<StoryStageProps> = ({
     () => getAllParticipatedProjects(member).length,
     [member]
   );
-  const projectTracks = useMemo(
-    () => pickRandomTracksForProjects(projectCount),
+  const pickedProjectTracks = useMemo(
+    () => pickRandomTracksForProjects(projectCount, musicPool),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [member.id, projectCount]
   );
+  const projectTracks = useMemo(() => {
+    if (!musicPool || musicPool.length === 0) return pickedProjectTracks;
+    const byId = new Map(musicPool.map((t) => [t.videoId, t]));
+    return pickedProjectTracks.map((t) => byId.get(t.videoId) ?? t);
+  }, [pickedProjectTracks, musicPool]);
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });
   const slideIndexRef = useRef(0);
   const prevSlideIndexRef = useRef(0);

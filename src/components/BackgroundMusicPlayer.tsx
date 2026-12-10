@@ -24,6 +24,7 @@ export interface MusicPlayerHandle {
 interface BackgroundMusicPlayerProps {
   isStoryActive: boolean;
   soundEnabled: boolean;
+  themeTrack?: WrappedMusicTrack;
   onPlaybackStateChange?: (isPlaying: boolean) => void;
 }
 
@@ -74,7 +75,7 @@ declare global {
 }
 
 export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMusicPlayerProps>(
-  ({ isStoryActive, soundEnabled, onPlaybackStateChange }, ref) => {
+  ({ isStoryActive, soundEnabled, themeTrack = DEFAULT_THEME_TRACK, onPlaybackStateChange }, ref) => {
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
     const ytReadyRef = useRef(false);
@@ -82,9 +83,17 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
     const soundRef = useRef(soundEnabled);
     const gestureStartedRef = useRef(false);
     const isActuallyPlayingRef = useRef(false);
-    const currentTrackRef = useRef<WrappedMusicTrack>(DEFAULT_THEME_TRACK);
+    const themeTrackRef = useRef<WrappedMusicTrack>(themeTrack);
+    const currentTrackRef = useRef<WrappedMusicTrack>(themeTrack);
     const loadedVideoIdRef = useRef<string>(WRAPPED_YT_VIDEO_ID);
     const onPlaybackStateChangeRef = useRef(onPlaybackStateChange);
+
+    useEffect(() => {
+      themeTrackRef.current = themeTrack;
+      if (currentTrackRef.current.videoId === themeTrack.videoId) {
+        currentTrackRef.current = themeTrack;
+      }
+    }, [themeTrack]);
 
     useEffect(() => {
       activeRef.current = isStoryActive;
@@ -182,11 +191,12 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
       ref,
       () => ({
         playWithFadeIn: () => {
+          const theme = themeTrackRef.current;
           activeRef.current = true;
           soundRef.current = true;
           gestureStartedRef.current = true;
-          currentTrackRef.current = DEFAULT_THEME_TRACK;
-          startPlayback(true, DEFAULT_THEME_TRACK);
+          currentTrackRef.current = theme;
+          startPlayback(true, theme);
         },
         loadTrack: (track: WrappedMusicTrack) => {
           activeRef.current = true;
@@ -196,7 +206,7 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
           startPlayback(true, track);
         },
         resetTrackMuted: () => {
-          currentTrackRef.current = DEFAULT_THEME_TRACK;
+          currentTrackRef.current = themeTrackRef.current;
         },
         unmuteAndPlay: () => {
           soundRef.current = true;
@@ -213,7 +223,7 @@ export const BackgroundMusicPlayer = forwardRef<MusicPlayerHandle, BackgroundMus
         stop: () => {
           activeRef.current = false;
           gestureStartedRef.current = false;
-          currentTrackRef.current = DEFAULT_THEME_TRACK;
+          currentTrackRef.current = themeTrackRef.current;
           pauseAndMute();
         },
       }),

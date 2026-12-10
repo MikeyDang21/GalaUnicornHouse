@@ -171,6 +171,16 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function isValidMusicSettings(data, settingId) {
+      return settingId == 'music'
+        && data.keys().hasAll(['trackStarts', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['trackStarts', 'visibility', 'updatedAt'])
+        && data.trackStarts is map
+        && data.trackStarts.size() <= 30
+        && data.visibility == 'public'
+        && data.updatedAt == request.time;
+    }
+
     // Public Wrapped Showcase Profiles (non-PII)
     match /members/{memberId} {
       allow get: if isValidId(memberId) && (existing().visibility == 'public' || isAdmin());
@@ -219,6 +229,20 @@ service cloud.firestore {
         && isValidAdminUser(incoming(), adminId);
       allow update: if false;
       allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // Global Wrapped Music Chorus Settings (non-PII, public single-doc get, admin-only write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'music' && (existing().visibility == 'public' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidMusicSettings(incoming(), settingId);
+      allow update: if isValidMusicSettings(incoming(), settingId)
+        && isAdmin()
+        && isValidId(settingId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['trackStarts', 'visibility', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId) && settingId == 'music';
     }
   }
 }

@@ -242,4 +242,30 @@ export const DIRTY_DOZEN_CASES: SecurityTestCase[] = [
     },
     expected: 'ALLOWED',
   },
+  {
+    id: 17,
+    name: 'Unauthenticated create on settings/music blocked',
+    operation: 'create',
+    path: 'settings/music',
+    auth: null,
+    payload: {
+      trackStarts: { JgdXcwuggpU: 54 },
+      visibility: 'public',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 18,
+    name: 'Verified admin allowed to update settings/music',
+    operation: 'update',
+    path: 'settings/music',
+    auth: { uid: 'admin-1', email: 'locdanghuynhtan1@gmail.com', email_verified: true },
+    payload: {
+      trackStarts: { JgdXcwuggpU: 60 },
+      visibility: 'public',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expected: 'ALLOWED',
+  },
 ];

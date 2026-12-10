@@ -209,6 +209,28 @@
         }
       },
       "required": ["uid", "email", "createdAt"]
+    },
+    "MusicSettings": {
+      "title": "MusicSettings",
+      "description": "Public 2026 Wrapped soundtrack chorus start timestamps (seconds per YouTube videoId, non-PII).",
+      "type": "object",
+      "properties": {
+        "trackStarts": {
+          "type": "object",
+          "description": "Map of YouTube videoId to chorus start timestamp in seconds (0..3600)."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Marks non-PII music settings document as publicly readable."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["trackStarts", "visibility", "updatedAt"]
     }
   },
   "firestore": {
@@ -223,6 +245,10 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Trusted allowlist of admin UIDs permitted to manage wrapped member and alumni records."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/MusicSettings" },
+      "description": "Global non-PII Wrapped configuration documents (such as settings/music for chorus timestamps)."
     }
   }
 }

@@ -30,6 +30,7 @@ import {
 
 interface AlumniStoryStageProps {
   alumni: AlumniProfile;
+  musicPool?: WrappedMusicTrack[];
   soundEnabled: boolean;
   isMusicPlaying?: boolean;
   activeTrack?: WrappedMusicTrack | null;
@@ -75,6 +76,7 @@ const verticalSlideVariants = {
 
 export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   alumni,
+  musicPool,
   soundEnabled,
   isMusicPlaying,
   activeTrack = null,
@@ -97,11 +99,16 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
     return (alumni.customPhotos || []).map((src, idx) => ({ order: idx + 1, src }));
   }, [alumni.customPhotos]);
 
-  const photoTracks = useMemo(
-    () => pickRandomTracksForProjects(galleryPhotos.length),
+  const pickedPhotoTracks = useMemo(
+    () => pickRandomTracksForProjects(galleryPhotos.length, musicPool),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [alumni.id, galleryPhotos.length]
   );
+  const photoTracks = useMemo(() => {
+    if (!musicPool || musicPool.length === 0) return pickedPhotoTracks;
+    const byId = new Map(musicPool.map((t) => [t.videoId, t]));
+    return pickedPhotoTracks.map((t) => byId.get(t.videoId) ?? t);
+  }, [pickedPhotoTracks, musicPool]);
 
   const [{ index: pageIndex, dir }, setPageState] = useState({ index: 0, dir: 1 });
   const [packPhase, setPackPhase] = useState<'sealed' | 'ripping' | 'revealed'>('sealed');
@@ -631,10 +638,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   aria-label={`Đi tới trang ${idx + 1}: ${ALUMNI_SLIDE_LABELS[idx]}`}
                   className="group flex-1 py-1.5 cursor-pointer"
                 >
-                  <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/25">
+                  <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#F9A8D4]/25">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        completed || current ? 'w-full bg-white' : 'w-0 bg-white'
+                        completed || current ? 'w-full bg-[#F9A8D4]' : 'w-0 bg-[#F9A8D4]'
                       }`}
                     />
                   </div>
@@ -648,13 +655,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
               type="button"
               onClick={onExit}
               aria-label="Quay lại trang chủ"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-[#FBCFE8] backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
 
             <div className="flex items-center justify-center">
-              <UnicornMark className="h-12 w-12 ring-1 ring-white/45 shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
+              <UnicornMark className="h-12 w-12 ring-1 ring-[#F9A8D4]/55 shadow-[0_4px_16px_rgba(0,0,0,0.7)]" />
             </div>
 
             <button
@@ -671,7 +678,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 }
               }}
               aria-label={waveActive ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-[#FBCFE8] backdrop-blur-md transition-colors hover:bg-black/55 cursor-pointer"
             >
               <span
                 className="flex h-[18px] items-center justify-center gap-[2.5px]"
@@ -682,7 +689,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     key={i}
                     style={{ height: waveActive ? `${h}px` : '3px' }}
                     className={`w-[2.5px] rounded-full transition-all ${
-                      waveActive ? 'bg-[#D9F99D]' : 'bg-white/45'
+                      waveActive ? 'bg-[#FF79C6]' : 'bg-[#F9A8D4]/45'
                     }`}
                   />
                 ))}
@@ -712,7 +719,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   exit={{ opacity: 0, scaleX: 0.45, scaleY: 0.72, y: -10 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 28 }}
                   aria-label={`${waveActive ? 'Tạm dừng' : 'Phát tiếp'}: ${visibleActiveTrack.title} - ${visibleActiveTrack.artist}`}
-                  className="pointer-events-auto flex max-w-[min(86vw,312px)] items-center gap-2.5 rounded-full bg-[#050507]/95 px-3.5 py-1.5 text-left text-white shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.14)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
+                  className="pointer-events-auto flex max-w-[min(86vw,312px)] items-center gap-2.5 rounded-full bg-[#050507]/95 px-3.5 py-1.5 text-left text-[#FBCFE8] shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_0_1px_rgba(249,168,212,0.28)] backdrop-blur-xl transition-transform active:scale-[0.97] cursor-pointer"
                 >
                   <span className="flex h-4 shrink-0 items-center gap-[2.5px]" aria-hidden="true">
                     {[
@@ -732,19 +739,19 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         className={`w-[2.5px] rounded-full ${
                           waveActive
                             ? i % 2 === 0
-                              ? 'bg-[#D9F99D]'
-                              : 'bg-[#22D3EE]'
-                            : 'bg-white/40'
+                              ? 'bg-[#FF79C6]'
+                              : 'bg-[#F9A8D4]'
+                            : 'bg-[#F9A8D4]/40'
                         }`}
                       />
                     ))}
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                    <span className="block truncate text-[12px] font-extrabold leading-tight tracking-[-0.01em] text-[#FBCFE8]">
                       {visibleActiveTrack.title}
                     </span>
-                    <span className="block truncate text-[10px] font-medium leading-tight text-white/60">
+                    <span className="block truncate text-[10px] font-medium leading-tight text-[#F9A8D4]/75">
                       {visibleActiveTrack.artist}
                     </span>
                   </span>
@@ -795,7 +802,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 >
                   <MemberPortrait
                     member={{ ...alumni, name: fullName }}
-                    className="h-full w-full ring-2 ring-white/30"
+                    className="h-full w-full ring-2 ring-[#F9A8D4]/55"
                     roundedClass="rounded-full"
                     alt={fullName}
                   />
@@ -807,11 +814,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   transition={{ duration: 0.6, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
                   className="relative z-10 flex max-w-[345px] flex-col items-center"
                 >
-                  <span className="mb-2 text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#D9F99D]">
+                  <span className="mb-2 text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#F9A8D4]">
                     UNICORN WRAPPED 2026
                   </span>
 
-                  <h1 className="font-display-wrapped text-[clamp(26px,4dvh,34px)] leading-[1.24] font-extrabold tracking-[-0.025em] text-white text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
+                  <h1 className="font-display-wrapped text-[clamp(26px,4dvh,34px)] leading-[1.24] font-extrabold tracking-[-0.025em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
                     Chào mừng{' '}
                     <span className="unicorn-brand-shimmer inline-block px-0.5">
                       {fullName}
@@ -853,7 +860,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     Ký ức đồng hành
                   </div>
 
-                  <h1 className="font-display-wrapped glow-lavender text-[clamp(22px,3.4dvh,29px)] leading-[1.3] font-black tracking-[-0.03em] text-[#A5B4FC] text-balance">
+                  <h1 className="font-display-wrapped text-[clamp(22px,3.4dvh,29px)] leading-[1.3] font-black tracking-[-0.03em] text-[#FBCFE8] text-balance drop-shadow-[0_2px_16px_rgba(244,114,182,0.32)]">
                     Hãy cùng nhau xem lại những khoảnh khắc{' '}
                     <span
                       className="text-[#FF79C6]"
@@ -862,7 +869,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       {fullName}
                     </span>{' '}
                     đã đồng hành cùng{' '}
-                    <span className="text-white">nhà Unicorn</span> trong những năm qua.
+                    <span className="text-[#F9A8D4]">nhà Unicorn</span> trong những năm qua.
                   </h1>
                 </motion.div>
               </div>
@@ -1043,20 +1050,20 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                               className="absolute inset-0"
                             />
 
-                            <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#0A0A0A] z-10 pointer-events-none">
-                              <UnicornMark className="h-11 w-11 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                            <div className="absolute top-4 right-2.5 flex flex-col items-center justify-start gap-1.5 text-[#831843] z-10 pointer-events-none">
+                              <UnicornMark className="h-11 w-11 ring-1 ring-[#831843]/35 shadow-sm" />
                               <div
                                 className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[clamp(22px,3.5dvh,29px)] leading-none font-extrabold tracking-[-0.025em] uppercase"
                                 style={{ writingMode: 'vertical-rl' }}
                               >
-                                <span className="text-[#0A0A0A]">2026</span>
-                                <span className="text-wrapped-outline">WRAPPED</span>
+                                <span className="text-[#831843]">2026</span>
+                                <span className="text-[#9D174D]">WRAPPED</span>
                               </div>
                             </div>
 
-                            <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#0A0A0A] pointer-events-none">
+                            <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-7 pb-9 text-[#831843] pointer-events-none">
                               <div
-                                className="pr-14 font-condensed-wrapped text-left text-[clamp(32px,5.1dvh,43px)] text-[#0A0A0A]"
+                                className="pr-14 font-condensed-wrapped text-left text-[clamp(32px,5.1dvh,43px)] text-[#831843]"
                                 style={{
                                   fontWeight: 800,
                                   lineHeight: 0.98,
@@ -1068,7 +1075,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                 <div>Unicorn</div>
                               </div>
 
-                              <div className="flex items-end justify-between text-[#0A0A0A]">
+                              <div className="flex items-end justify-between text-[#831843]">
                                 <span
                                   className="font-condensed-wrapped text-[18px] leading-none uppercase tracking-[-0.025em]"
                                   style={{ fontWeight: 800 }}
@@ -1097,10 +1104,10 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         }}
                         className="mt-4 flex flex-col items-center text-center cursor-pointer focus:outline-none"
                       >
-                        <span className="text-[15px] font-semibold tracking-[-0.01em] text-white/95">
+                        <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#FBCFE8]">
                           Khui Bộ Ảnh Kỷ Niệm
                         </span>
-                        <span className="mt-0.5 text-[14px] italic text-white/75">
+                        <span className="mt-0.5 text-[14px] italic text-[#F9A8D4]/85">
                           *vuốt hoặc chạm để mở*
                         </span>
                       </button>
@@ -1118,7 +1125,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
                       className="relative z-10 flex w-full flex-col items-center"
                     >
-                      <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                      <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
                         Khoảnh khắc cùng{' '}
                         <span className="text-[#FF79C6]">Nhà Unicorn</span>
                       </p>
@@ -1203,9 +1210,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             ))}
                           </div>
 
-                          <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A] z-20">
+                          <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/35 border-l border-[#F9A8D4]/35 flex flex-col items-center justify-between py-4 text-[#831843] z-20">
                             <div className="flex flex-col items-center gap-1.5">
-                              <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                              <UnicornMark className="w-10 h-10 ring-1 ring-[#831843]/35 shadow-sm" />
                               <div
                                 className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                                 style={{ writingMode: 'vertical-rl' }}
@@ -1213,14 +1220,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                 2026 WRAPPED
                               </div>
                             </div>
-                            <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                            <div className="w-5 h-[1px] bg-[#831843]/30" />
                             <div
-                              className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                              className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#831843]/85"
                               style={{ writingMode: 'vertical-rl' }}
                             >
                               KHOẢNH KHẮC
                             </div>
-                            <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                            <div className="w-5 h-[1px] bg-[#831843]/30" />
                             <div
                               className="text-[12px] font-extrabold tabular-nums"
                               style={{ writingMode: 'vertical-rl' }}
@@ -1232,7 +1239,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           </div>
 
                           {activePhoto ? (
-                            <div className="relative z-10 flex h-full flex-col justify-between pr-[56px] pl-4.5 pt-5 pb-4 text-white">
+                            <div className="relative z-10 flex h-full flex-col justify-between pr-[56px] pl-4.5 pt-5 pb-4 text-[#FBCFE8]">
                               <div className="relative flex w-full flex-1 min-h-0 items-center justify-center">
                                 <AnimatePresence mode="wait" initial={false}>
                                   <motion.div
@@ -1273,12 +1280,12 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                               </div>
 
                               <div className="pt-2.5">
-                                <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/40 px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums text-[#FDE68A] ring-1 ring-white/20">
+                                <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
                                   ẢNH {String(photoIdx + 1).padStart(2, '0')} /{' '}
                                   {galleryPhotos.length}
                                 </div>
                                 <h3
-                                  className="font-condensed-wrapped font-extrabold text-white leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
+                                  className="font-condensed-wrapped font-extrabold text-[#FBCFE8] leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
                                   style={{ fontSize: 'clamp(1.3rem, 5.2vw, 1.72rem)' }}
                                 >
                                   Ký ức Nhà{' '}
@@ -1292,14 +1299,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                     Unicorn
                                   </span>
                                 </h3>
-                                <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-white/90">
+                                <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-[#F9A8D4]">
                                   Cùng {fullName} · Chạm ảnh để xem tiếp
                                 </p>
                               </div>
                             </div>
                           ) : (
-                            <div className="relative z-10 flex h-full flex-col items-center justify-center pr-[56px] pl-5 py-6 text-center text-white">
-                              <div className="mb-4 h-24 w-24 rounded-full ring-2 ring-[#CFFAFE] shadow-[0_12px_28px_rgba(15,23,42,0.45)] overflow-hidden">
+                            <div className="relative z-10 flex h-full flex-col items-center justify-center pr-[56px] pl-5 py-6 text-center text-[#FBCFE8]">
+                              <div className="mb-4 h-24 w-24 rounded-full ring-2 ring-[#F9A8D4] shadow-[0_12px_28px_rgba(15,23,42,0.45)] overflow-hidden">
                                 <MemberPortrait
                                   member={{ ...alumni, name: fullName }}
                                   className="h-full w-full"
@@ -1307,13 +1314,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                   alt={fullName}
                                 />
                               </div>
-                              <div className="mb-2 inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.06em] text-[#FDE68A] ring-1 ring-white/20">
+                              <div className="mb-2 inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.06em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
                                 Bộ ảnh kỷ niệm riêng
                               </div>
-                              <h3 className="font-display-wrapped text-[19px] leading-[1.24] font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+                              <h3 className="font-display-wrapped text-[19px] leading-[1.24] font-extrabold text-[#FBCFE8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
                                 Ký ức riêng của {fullName}
                               </h3>
-                              <p className="mt-2 max-w-[230px] text-[12.5px] leading-[1.48] font-medium text-white/88">
+                              <p className="mt-2 max-w-[230px] text-[12.5px] leading-[1.48] font-medium text-[#F9A8D4]/90">
                                 Bộ ảnh kỷ niệm riêng đang được Admin cập nhật cho hồ sơ của bạn.
                               </p>
                             </div>
@@ -1333,18 +1340,18 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                               type="button"
                               onClick={goPrevPhoto}
                               aria-label="Xem ảnh trước"
-                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-[#FBCFE8] hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
                             >
                               <ChevronLeft className="h-4 w-4" />
                             </button>
-                            <span className="min-w-[68px] text-center text-[12px] font-bold tabular-nums text-white/90">
+                            <span className="min-w-[68px] text-center text-[12px] font-bold tabular-nums text-[#FBCFE8]">
                               {photoIdx + 1} / {galleryPhotos.length}
                             </span>
                             <button
                               type="button"
                               onClick={goNextPhoto}
                               aria-label="Xem ảnh tiếp theo"
-                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-white hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/14 text-[#FBCFE8] hover:bg-white/25 active:scale-95 transition-all cursor-pointer"
                             >
                               <ChevronRight className="h-4 w-4" />
                             </button>
@@ -1353,7 +1360,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         <button
                           type="button"
                           onClick={handleResetPack}
-                          className="ml-1 px-2.5 py-1 text-[12px] font-semibold text-white/75 hover:text-white transition-colors cursor-pointer"
+                          className="ml-1 px-2.5 py-1 text-[12px] font-semibold text-[#F9A8D4]/85 hover:text-[#FBCFE8] transition-colors cursor-pointer"
                         >
                           Khui lại
                         </button>
@@ -1403,7 +1410,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                     className="mt-3 flex flex-col items-center justify-center"
                   >
                     <span
-                      className="font-display-wrapped bg-gradient-to-b from-[#FFFFFF] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
+                      className="font-display-wrapped bg-gradient-to-b from-[#FCE7F3] via-[#FBCFE8] to-[#FF79C6] bg-clip-text tabular-nums text-[clamp(46px,8.2dvh,72px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
                       style={{
                         filter: 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.52))',
                       }}
@@ -1431,11 +1438,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       Trân trọng
                     </div>
 
-                    <p className="mt-2 font-display-wrapped text-[clamp(17px,2.6dvh,21px)] leading-[1.35] font-extrabold text-white text-balance">
+                    <p className="mt-2 font-display-wrapped text-[clamp(17px,2.6dvh,21px)] leading-[1.35] font-extrabold text-[#FBCFE8] text-balance">
                       {formattedMinutes} phút đồng hành cùng nhà Unicorn
                     </p>
 
-                    <p className="mt-3 text-[13.5px] font-medium leading-[1.55] text-white/85 text-balance">
+                    <p className="mt-3 text-[13.5px] font-medium leading-[1.55] text-[#F9A8D4] text-balance">
                       Cảm ơn vì luôn là một mảnh ghép rất đáng trân quý với mỗi khoảnh
                       khắc tuyệt vời của nhà Unicorn.
                     </p>
@@ -1495,7 +1502,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                   className="relative z-10 flex w-full flex-col items-center"
                 >
-                  <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
+                  <p className="mb-2 text-[14.5px] font-extrabold tracking-[-0.02em] text-[#F9A8D4]">
                     Thẻ Tên Vinh Danh 2026
                   </p>
 
@@ -1577,9 +1584,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       </div>
 
                       {/* Right Vertical Strip (No Rank #1-50) */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
+                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/35 border-l border-[#F9A8D4]/35 flex flex-col items-center justify-between py-4 text-[#831843]">
                         <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                          <UnicornMark className="w-10 h-10 ring-1 ring-[#831843]/35 shadow-sm" />
                           <div
                             className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
@@ -1587,16 +1594,16 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             2026 WRAPPED
                           </div>
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] bg-[#831843]/30" />
                         <div
-                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#831843]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           VINH DANH
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] bg-[#831843]/30" />
                         <div
-                          className="text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]"
+                          className="text-[11px] font-extrabold uppercase tracking-wider text-[#831843]"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           UNICORN
@@ -1604,8 +1611,8 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       </div>
 
                       {/* Centered Honor Card Body: Portrait + Name + Card Title + Days Together */}
-                      <div className="relative z-10 flex h-full flex-col items-center justify-between pr-[56px] pl-5 pt-6 pb-5 text-center text-white">
-                        <div className="relative h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                      <div className="relative z-10 flex h-full flex-col items-center justify-between pr-[56px] pl-5 pt-6 pb-5 text-center text-[#FBCFE8]">
+                        <div className="relative h-[clamp(96px,14dvh,130px)] w-[clamp(96px,14dvh,130px)] rounded-full p-[3px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
                           <MemberPortrait
                             member={alumni}
                             className="h-full w-full"
@@ -1615,29 +1622,29 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         </div>
 
                         <div className="w-full space-y-2">
-                          <div className="inline-flex items-center rounded-md bg-[#0F172A]/40 px-2.5 py-1 text-[10.5px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#FDE68A] ring-1 ring-white/20">
+                          <div className="inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[10.5px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
                             Vinh danh nhà Unicorn
                           </div>
 
                           <h3
-                            className="font-condensed-wrapped font-extrabold text-white leading-[1.15] break-words drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
+                            className="font-condensed-wrapped font-extrabold text-[#FCE7F3] leading-[1.15] break-words drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]"
                             style={{ fontSize: 'clamp(1.28rem, 5vw, 1.66rem)' }}
                           >
                             {alumni.name}
                           </h3>
 
-                          <div className="mx-auto w-full rounded-xl border border-[#FDE68A]/45 bg-[#0F172A]/55 px-3 py-2.5 backdrop-blur-md">
-                            <div className="font-display-wrapped text-[clamp(14.5px,2.2dvh,17.5px)] font-extrabold leading-[1.28] text-[#FDE68A]">
+                          <div className="mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 px-3 py-2.5 backdrop-blur-md">
+                            <div className="font-display-wrapped text-[clamp(14.5px,2.2dvh,17.5px)] font-extrabold leading-[1.28] text-[#FF9ED8]">
                               {alumni.cardTitle}
                             </div>
                           </div>
                         </div>
 
-                        <div className="w-full border-t border-white/45 pt-3">
-                          <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-white/80">
+                        <div className="w-full border-t border-[#F9A8D4]/45 pt-3">
+                          <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#F9A8D4]">
                             Thời gian đồng hành
                           </div>
-                          <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-white">
+                          <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-[#FBCFE8]">
                             ~ {formattedMinutes} phút
                           </div>
                         </div>
@@ -1656,12 +1663,18 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       type="button"
                       onClick={(e) => void handleSaveCurrentPage(e)}
                       disabled={downloadState === 'saving'}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D9F99D] px-4 text-[13px] font-extrabold text-[#141414] shadow-[0_8px_24px_rgba(217,249,157,0.28)] transition-transform hover:bg-[#ECFCCB] active:scale-[0.97] cursor-pointer disabled:opacity-60"
+                      style={{
+                        background: 'rgba(15, 15, 20, 0.84)',
+                        backdropFilter: 'blur(16px)',
+                        WebkitBackdropFilter: 'blur(16px)',
+                        border: '1px solid rgba(249, 168, 212, 0.52)',
+                      }}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-extrabold text-[#FBCFE8] shadow-[0_8px_24px_rgba(244,114,182,0.22)] transition-transform hover:bg-black/92 active:scale-[0.97] cursor-pointer disabled:opacity-60"
                     >
                       {downloadState === 'saved' ? (
                         <>
-                          <Check className="h-4 w-4 stroke-[2.6]" />
-                          <span>Đã lưu</span>
+                          <Check className="h-4 w-4 stroke-[2.6] text-[#FF79C6]" />
+                          <span className="text-[#FF79C6]">Đã lưu</span>
                         </>
                       ) : (
                         <>
@@ -1681,12 +1694,12 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         setIsShareOpen(true);
                       }}
                       style={{
-                        background: 'rgba(15, 15, 20, 0.82)',
+                        background: 'rgba(15, 15, 20, 0.84)',
                         backdropFilter: 'blur(16px)',
                         WebkitBackdropFilter: 'blur(16px)',
-                        border: '1px solid rgba(255, 255, 255, 0.22)',
+                        border: '1px solid rgba(249, 168, 212, 0.36)',
                       }}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform hover:bg-black/90 active:scale-[0.97] cursor-pointer"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-extrabold text-[#FBCFE8] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform hover:bg-black/92 active:scale-[0.97] cursor-pointer"
                     >
                       <Share2 className="h-4 w-4 stroke-[2.3]" />
                       <span>Chia sẻ</span>
@@ -1719,14 +1732,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 background: 'rgba(15, 15, 20, 0.82)',
                 backdropFilter: 'blur(16px)',
                 WebkitBackdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255, 255, 255, 0.22)',
+                border: '1px solid rgba(249, 168, 212, 0.36)',
               }}
-              className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all hover:bg-[rgba(15,15,20,0.94)] active:scale-95 cursor-pointer disabled:opacity-60"
+              className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold text-[#FBCFE8] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all hover:bg-[rgba(15,15,20,0.94)] active:scale-95 cursor-pointer disabled:opacity-60"
             >
               {downloadState === 'saved' ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#D9F99D]" />
-                  <span className="text-[#D9F99D]">Đã lưu</span>
+                  <Check className="h-3.5 w-3.5 text-[#FF79C6]" />
+                  <span className="text-[#FF79C6]">Đã lưu</span>
                 </>
               ) : (
                 <>
@@ -1748,7 +1761,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 onClick={goPrev}
                 animate={{ y: [0, 3, 0] }}
                 transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="flex flex-col items-center gap-0.5 px-1.5 py-0.5 text-white/80 hover:text-white cursor-pointer"
+                className="flex flex-col items-center gap-0.5 px-1.5 py-0.5 text-[#F9A8D4] hover:text-[#FBCFE8] cursor-pointer"
               >
                 <ArrowDown className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                 <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
@@ -1763,7 +1776,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 onClick={goNext}
                 animate={{ y: [0, -4, 0] }}
                 transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="flex flex-col items-center gap-0.5 px-1.5 py-0.5 text-white/95 hover:text-white cursor-pointer"
+                className="flex flex-col items-center gap-0.5 px-1.5 py-0.5 text-[#FBCFE8] hover:text-[#FCE7F3] cursor-pointer"
               >
                 <ArrowUp className="h-3.5 w-3.5 stroke-[2.4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
                 <span className="text-[10.5px] font-bold tracking-[-0.01em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
@@ -1784,9 +1797,9 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 background: 'rgba(15, 15, 20, 0.82)',
                 backdropFilter: 'blur(16px)',
                 WebkitBackdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255, 255, 255, 0.22)',
+                border: '1px solid rgba(249, 168, 212, 0.36)',
               }}
-              className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all hover:bg-[rgba(15,15,20,0.94)] active:scale-95 cursor-pointer"
+              className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold text-[#FBCFE8] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-all hover:bg-[rgba(15,15,20,0.94)] active:scale-95 cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Chia sẻ</span>

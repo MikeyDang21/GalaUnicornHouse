@@ -14,6 +14,7 @@
    - `projects` MUST contain between `1` and `5` items; `avatarPalette` MUST contain exactly `3` color strings; `rank` MUST be `1..50`; `activities` MUST contain `<= 30` entries and allow `title` (`<= 160` chars) and `points` (`0..1000000`).
    - `alumni.customPhotos` MUST contain `<= 12` compressed image strings (`<= 100000` chars each), `alumni.honorific` MUST be `'Anh' | 'Chị'`.
    - `updatedAt` MUST equal `request.time` on every create and update.
+   - `settings/music` contains only `trackStarts` (map of `<= 30` entries mapping videoId -> chorus start seconds), `visibility: 'public'`, and `updatedAt: request.time`; public clients may `get` only `settings/music` and cannot list `settings` or mutate it.
 4. **Strict Key Allowlisting & Immutability:**
    - Every create and update validates exact allowed keys (`hasAll` / `hasOnly`) and `affectedKeys().hasOnly(...)` to block shadow/ghost fields, while `id` remains immutable after creation.
 

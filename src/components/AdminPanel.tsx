@@ -12,6 +12,7 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Music,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -76,6 +77,17 @@ import {
   isAuthorizedAdminEmail,
   isFirebaseConfigured,
 } from '../lib/firebase';
+import {
+  ALL_DEFAULT_MUSIC_TRACKS,
+  DEFAULT_THEME_TRACK,
+  TrackStartMap,
+  formatSecondsToMmSs,
+  getAllEffectiveMusicTracks,
+  getDefaultTrackStartSeconds,
+  sanitizeTrackStartMap,
+  sanitizeTrackStartSeconds,
+} from '../data/projectTracks';
+import { MusicChorusEditor } from './MusicChorusManager';
 
 export interface CloudWriteResult {
   localSaved: boolean;
@@ -88,6 +100,8 @@ interface AdminPanelProps {
   syncStatus: MembersSyncStatus;
   alumni: AlumniProfile[];
   alumniSyncStatus: MembersSyncStatus;
+  musicTrackStarts: TrackStartMap;
+  onSaveMusicStarts: (nextStarts: TrackStartMap) => Promise<CloudWriteResult>;
   onUpsertMember: (
     member: MemberProfile,
     nextList: MemberProfile[]
@@ -148,6 +162,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   syncStatus,
   alumni,
   alumniSyncStatus,
+  musicTrackStarts,
+  onSaveMusicStarts,
   onUpsertMember,
   onBatchUpdateMembers,
   onDeleteMember,
@@ -184,7 +200,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
   const unlocked = pinUnlocked || isAuthorizedGoogleAdmin;
 
-  const [activeTab, setActiveTab] = useState<'members' | 'events' | 'alumni'>('members');
+  const [activeTab, setActiveTab] = useState<'members' | 'events' | 'alumni' | 'music'>('members');
+  const [selectedTrackId, setSelectedTrackId] = useState<string>(DEFAULT_THEME_TRACK.videoId);
+  const [musicSearch, setMusicSearch] = useState('');
+  const [musicDraftStarts, setMusicDraftStarts] = useState<TrackStartMap>(() =>
+    sanitizeTrackStartMap(musicTrackStarts)
+  );
+  const [isMusicDirty, setIsMusicDirty] = useState(false);
+  const isMusicDirtyRef = useRef(isMusicDirty);
+  isMusicDirtyRef.current = isMusicDirty;
 
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
   const [search, setSearch] = useState('');
@@ -242,13 +266,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     alumni[0] ? JSON.stringify(alumni[0]) : ''
   );
 
-  const [confirmResetArmed, setConfirmResetArmed] = useState<'members' | 'alumni' | null>(null);
+  const [confirmResetArmed, setConfirmResetArmed] = useState<'members' | 'alumni' | 'music' | null>(null);
 
   useEffect(() => {
     if (!confirmResetArmed) return;
     const timer = window.setTimeout(() => setConfirmResetArmed(null), 6000);
     return () => window.clearTimeout(timer);
   }, [confirmResetArmed]);
+
+  useEffect(() => {
+    if (!isMusicDirtyRef.current) {
+      setMusicDraftStarts(sanitizeTrackStartMap(musicTrackStarts));
+    }
+  }, [musicTrackStarts]);
 
   useEffect(() => {
     if (!auth) {
@@ -907,10 +937,59 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const handleUpdateMusicTrackStart = (videoId: string, nextSeconds: number) => {
+    setMusicDraftStarts((prev) => ({
+      ...prev,
+      [videoId]: sanitizeTrackStartSeconds(nextSeconds),
+    }));
+    setIsMusicDirty(true);
+  };
+
+  const handleResetTrackDefault = (videoId: string) => {
+    setMusicDraftStarts((prev) => {
+      const next = { ...prev };
+      delete next[videoId];
+      return next;
+    });
+    setIsMusicDirty(true);
+  };
+
+  const handleSaveMusicChorusSettings = async () => {
+    setCloudBusy(true);
+    try {
+      const res = await onSaveMusicStarts(sanitizeTrackStartMap(musicDraftStarts));
+      setIsMusicDirty(false);
+      if (res.cloudSaved) {
+        setFeedback('Đã lưu điểm điệp khúc của các bài hát & đồng bộ lên Firestore.');
+      } else {
+        setFeedback(
+          res.message || 'Đã lưu điểm điệp khúc trên thiết bị này.',
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
   const handleResetAll = async () => {
     setConfirmResetArmed(null);
     setCloudBusy(true);
     try {
+      if (activeTab === 'music') {
+        const res = await onSaveMusicStarts({});
+        setMusicDraftStarts({});
+        setIsMusicDirty(false);
+        if (res.cloudSaved) {
+          setFeedback('Đã đặt lại toàn bộ điệp khúc về mặc định ban đầu & đồng bộ Firestore.');
+        } else {
+          setFeedback(
+            res.message || 'Đã đặt lại điệp khúc mặc định trên thiết bị.',
+            isFirebaseConfigured ? 'warn' : 'ok'
+          );
+        }
+        return;
+      }
       const res =
         activeTab === 'alumni'
           ? await onResetAlumniDefaults()
@@ -1868,14 +1947,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <span className="hidden sm:inline font-syne-wrapped text-[15px] font-extrabold text-white">
               {activeTab === 'alumni'
                 ? `ADMIN · ${alumni.length} CỰU THÀNH VIÊN`
-                : `ADMIN · ${members.length}/${MAX_MEMBERS} THÀNH VIÊN`}
+                : activeTab === 'music'
+                  ? `ADMIN · ${ALL_DEFAULT_MUSIC_TRACKS.length} BÀI NHẠC & ĐIỆP KHÚC`
+                  : `ADMIN · ${members.length}/${MAX_MEMBERS} THÀNH VIÊN`}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {(() => {
-              const targetScope: 'members' | 'alumni' =
-                activeTab === 'alumni' ? 'alumni' : 'members';
+              const targetScope: 'members' | 'alumni' | 'music' =
+                activeTab === 'alumni'
+                  ? 'alumni'
+                  : activeTab === 'music'
+                    ? 'music'
+                    : 'members';
               if (confirmResetArmed === targetScope) {
                 return (
                   <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#F87171]/45 bg-[#F87171]/15 px-2 py-1">
@@ -1889,7 +1974,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <span>
                         {activeTab === 'alumni'
                           ? 'Xác nhận ghi đè 6 mẫu?'
-                          : 'Xác nhận ghi đè mẫu?'}
+                          : activeTab === 'music'
+                            ? 'Đặt lại điệp khúc mặc định?'
+                            : 'Xác nhận ghi đè mẫu?'}
                       </span>
                     </button>
                     <button
@@ -1912,7 +1999,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">
-                    {activeTab === 'alumni' ? 'Đặt lại 6 mẫu gốc' : 'Khôi phục mẫu'}
+                    {activeTab === 'alumni'
+                      ? 'Đặt lại 6 mẫu gốc'
+                      : activeTab === 'music'
+                        ? 'Đặt lại điệp khúc'
+                        : 'Khôi phục mẫu'}
                   </span>
                 </button>
               );
@@ -1937,7 +2028,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <Plus className="h-4 w-4" />
                 <span>Thêm sự kiện</span>
               </button>
-            ) : (
+            ) : activeTab === 'alumni' ? (
               <button
                 type="button"
                 onClick={handleAddAlumni}
@@ -1946,6 +2037,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <Plus className="h-4 w-4" />
                 <span>Thêm cựu thành viên</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleSaveMusicChorusSettings()}
+                disabled={cloudBusy}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#F9A8D4] px-3.5 text-[13px] font-extrabold text-[#141414] hover:bg-[#FBCFE8] disabled:opacity-40 cursor-pointer"
+              >
+                <Save className="h-4 w-4" />
+                <span>{isMusicDirty ? 'Lưu điệp khúc*' : 'Lưu điệp khúc'}</span>
               </button>
             )}
           </div>
@@ -2038,10 +2139,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* Main Split Workspace */}
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-6 lg:grid-cols-[350px_1fr]">
-        {/* Left: Members / Events / Alumni Tab Switcher */}
+        {/* Left: Members / Events / Alumni / Music Tab Switcher */}
         <aside className="flex flex-col rounded-2xl border border-white/12 bg-black/45 p-4 lg:max-h-[calc(100dvh-130px)]">
-          {/* Segmented 3-Tab Switcher */}
-          <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/12 bg-white/[0.04] p-1">
+          {/* Segmented 4-Tab Switcher (2x2 for crisp legibility) */}
+          <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] p-1">
             <button
               type="button"
               onClick={() => {
@@ -2052,7 +2153,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setActiveTab('members');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+              className={`h-9 rounded-lg px-2 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'members'
                   ? 'bg-[#FCA5A5] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
@@ -2067,7 +2168,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setActiveTab('events');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+              className={`h-9 rounded-lg px-2 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'events'
                   ? 'bg-[#67E8F9] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
@@ -2085,13 +2186,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setActiveTab('alumni');
                 setStatusMsg('');
               }}
-              className={`h-9 rounded-lg px-1.5 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+              className={`h-9 rounded-lg px-2 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
                 activeTab === 'alumni'
                   ? 'bg-[#D9F99D] text-[#141414] shadow-sm'
                   : 'text-white/70 hover:bg-white/8 hover:text-white'
               }`}
             >
               Cựu TV ({alumni.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'events' && isEventDirty) {
+                  void handleSaveEventChanges();
+                }
+                setConfirmResetArmed(null);
+                setActiveTab('music');
+                setStatusMsg('');
+              }}
+              className={`h-9 rounded-lg px-2 text-[11.5px] font-extrabold transition-colors cursor-pointer truncate ${
+                activeTab === 'music'
+                  ? 'bg-[#F9A8D4] text-[#141414] shadow-sm'
+                  : 'text-white/70 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Âm nhạc ({ALL_DEFAULT_MUSIC_TRACKS.length})
             </button>
           </div>
 
@@ -2104,11 +2223,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   ? search
                   : activeTab === 'events'
                     ? eventSearch
-                    : alumniSearch
+                    : activeTab === 'music'
+                      ? musicSearch
+                      : alumniSearch
               }
               onChange={(e) => {
                 if (activeTab === 'members') setSearch(e.target.value);
                 else if (activeTab === 'events') setEventSearch(e.target.value);
+                else if (activeTab === 'music') setMusicSearch(e.target.value);
                 else setAlumniSearch(e.target.value);
               }}
               placeholder={
@@ -2116,7 +2238,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   ? 'Lọc theo tên hoặc MSSV...'
                   : activeTab === 'events'
                     ? 'Tìm sự kiện (VD: Tiếng Anh, FU20...)'
-                    : 'Lọc cựu thành viên hoặc danh hiệu...'
+                    : activeTab === 'music'
+                      ? 'Tìm bài hát hoặc ca sĩ...'
+                      : 'Lọc cựu thành viên hoặc danh hiệu...'
               }
               className="h-10 w-full rounded-lg border border-white/12 bg-white/6 pl-9 pr-3 text-[13px] text-white placeholder:text-white/45 focus:border-[#FCA5A5] focus:outline-none"
             />
@@ -2225,7 +2349,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 );
               })}
             </div>
-          ) : (
+          ) : activeTab === 'alumni' ? (
             <div className="flex flex-1 flex-col overflow-hidden">
               {missingDefaultAlumni.length > 0 && (
                 <div className="mb-2.5 rounded-xl border border-[#D9F99D]/40 bg-[#D9F99D]/10 p-3 space-y-2">
@@ -2280,6 +2404,57 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   );
                 })}
               </div>
+            </div>
+          ) : (
+            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
+              {getAllEffectiveMusicTracks(musicDraftStarts)
+                .filter((t) => {
+                  const q = normalizeVietnameseText(musicSearch);
+                  if (!q) return true;
+                  return (
+                    normalizeVietnameseText(t.title).includes(q) ||
+                    normalizeVietnameseText(t.artist).includes(q)
+                  );
+                })
+                .map((track, idx) => {
+                  const active = track.videoId === selectedTrackId;
+                  const defaultSec = getDefaultTrackStartSeconds(track.videoId);
+                  const customized = track.startSeconds !== defaultSec;
+                  return (
+                    <button
+                      key={track.videoId}
+                      type="button"
+                      onClick={() => setSelectedTrackId(track.videoId)}
+                      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#F9A8D4]/16 border border-[#F9A8D4]/50'
+                          : 'border border-transparent hover:bg-white/6'
+                      }`}
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F9A8D4]/18 text-[#F9A8D4] border border-[#F9A8D4]/30">
+                        <Music className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[13.5px] font-bold text-white">
+                            {idx === 0 ? `★ ${track.title}` : track.title}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
+                          <span className="truncate">{track.artist}</span>
+                          <span>·</span>
+                          <span
+                            className={`shrink-0 font-extrabold tabular-nums ${
+                              customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
+                            }`}
+                          >
+                            {formatSecondsToMmSs(track.startSeconds)}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
             </div>
           )}
         </aside>
@@ -3795,6 +3970,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span>Khôi phục &amp; đồng bộ 6 Cựu thành viên gốc</span>
             </button>
           </section>
+        ) : activeTab === 'music' ? (
+          (() => {
+            const effectiveTracks = getAllEffectiveMusicTracks(musicDraftStarts);
+            const selectedTrack =
+              effectiveTracks.find((t) => t.videoId === selectedTrackId) ||
+              effectiveTracks[0];
+            return (
+              <MusicChorusEditor
+                selectedTrack={selectedTrack}
+                draftStarts={musicDraftStarts}
+                isDirty={isMusicDirty}
+                cloudBusy={cloudBusy}
+                statusMsg={statusMsg}
+                statusTone={statusTone}
+                onUpdateTrackStart={handleUpdateMusicTrackStart}
+                onResetTrackDefault={handleResetTrackDefault}
+                onSaveAllMusic={() => void handleSaveMusicChorusSettings()}
+              />
+            );
+          })()
         ) : null}
       </div>
     </div>

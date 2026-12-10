@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlumniProfile, MAX_ALUMNI, MAX_MEMBERS, MemberProfile } from './types';
 import {
   MembersSyncStatus,
@@ -45,7 +45,16 @@ import {
 import { IntroStep, MomentPackPhase, UnicornIntroSting } from './components/UnicornIntroSting';
 import { UnicornLogoSting } from './components/UnicornLogoSting';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { WrappedMusicTrack } from './data/projectTracks';
+import {
+  TrackStartMap,
+  WrappedMusicTrack,
+  getEffectiveMusicPool,
+  getEffectiveThemeTrack,
+  loadMusicTrackStarts,
+  saveMusicSettingsToFirestore,
+  saveMusicTrackStarts,
+  subscribeMusicSettingsFromFirestore,
+} from './data/projectTracks';
 
 type AppRoute = 'home' | 'story' | 'alumni-story' | 'admin';
 
@@ -113,7 +122,19 @@ export default function App() {
   const [introInitialStep, setIntroInitialStep] = useState<IntroStep>('logo');
   const [introPackPhase, setIntroPackPhase] = useState<MomentPackPhase>('sealed');
   const [introThermalVariant, setIntroThermalVariant] = useState<ThermalVariant>('days');
+  const [musicTrackStarts, setMusicTrackStarts] = useState<TrackStartMap>(() =>
+    loadMusicTrackStarts()
+  );
   const musicRef = useRef<MusicPlayerHandle | null>(null);
+
+  const effectiveThemeTrack = useMemo(
+    () => getEffectiveThemeTrack(musicTrackStarts),
+    [musicTrackStarts]
+  );
+  const effectiveMusicPool = useMemo(
+    () => getEffectiveMusicPool(musicTrackStarts),
+    [musicTrackStarts]
+  );
 
   // Real-time Firestore listener (falls back silently to DEFAULT_MEMBERS / localStorage if unconfigured or offline)
   useEffect(() => {
@@ -138,6 +159,14 @@ export default function App() {
         setAlumniSyncStatus(status);
       }
     );
+    return unsubscribe;
+  }, []);
+
+  // Real-time Firestore listener for shared music chorus timestamps
+  useEffect(() => {
+    const unsubscribe = subscribeMusicSettingsFromFirestore((cloudStarts) => {
+      setMusicTrackStarts(cloudStarts);
+    });
     return unsubscribe;
   }, []);
 
@@ -722,6 +751,38 @@ export default function App() {
     }
   }, [alumni]);
 
+  const handleSaveMusicStarts = useCallback(
+    async (nextStarts: TrackStartMap): Promise<CloudWriteResult> => {
+      const localOk = saveMusicTrackStarts(nextStarts);
+      setMusicTrackStarts(nextStarts);
+
+      if (!isFirebaseConfigured) {
+        return { localSaved: localOk, cloudSaved: false };
+      }
+      if (!auth?.currentUser) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message:
+            'Đã lưu điệp khúc tạm trên thiết bị. Hãy đăng nhập Google Admin để đồng bộ lên Firestore cho mọi người.',
+        };
+      }
+
+      try {
+        const synced = await saveMusicSettingsToFirestore(nextStarts);
+        setMusicTrackStarts(synced);
+        return { localSaved: localOk, cloudSaved: true };
+      } catch (err) {
+        return {
+          localSaved: localOk,
+          cloudSaved: false,
+          message: formatCloudErrorMessage(err),
+        };
+      }
+    },
+    []
+  );
+
   return (
     <ErrorBoundary>
       <div className="relative min-h-[100dvh] w-full bg-[#141414] text-white overflow-x-hidden">
@@ -730,6 +791,7 @@ export default function App() {
           ref={musicRef}
           isStoryActive={route === 'story' || route === 'alumni-story'}
           soundEnabled={soundEnabled}
+          themeTrack={effectiveThemeTrack}
           onPlaybackStateChange={setIsMusicPlaying}
         />
 
@@ -785,6 +847,7 @@ export default function App() {
         {route === 'story' && activeMember && !showIntroSting && (
           <StoryStage
             member={activeMember}
+            musicPool={effectiveMusicPool}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeProjectTrack}
@@ -816,6 +879,7 @@ export default function App() {
         {route === 'alumni-story' && activeAlumni && !showAlumniLogoIntro && (
           <AlumniStoryStage
             alumni={activeAlumni}
+            musicPool={effectiveMusicPool}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeAlumniTrack}
@@ -835,6 +899,8 @@ export default function App() {
             syncStatus={syncStatus}
             alumni={alumni}
             alumniSyncStatus={alumniSyncStatus}
+            musicTrackStarts={musicTrackStarts}
+            onSaveMusicStarts={handleSaveMusicStarts}
             onUpsertMember={handleUpsertMember}
             onBatchUpdateMembers={handleBatchUpdateMembers}
             onDeleteMember={handleDeleteMember}
