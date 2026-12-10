@@ -320,6 +320,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [alumni, selectedAlumniId, hasAlumniRemoteUpdate]);
 
+  const compareMembersByRankThenName = (
+    a: MemberProfile,
+    b: MemberProfile
+  ): number => {
+    const rankA = a.rank > 0 ? a.rank : Number.MAX_SAFE_INTEGER;
+    const rankB = b.rank > 0 ? b.rank : Number.MAX_SAFE_INTEGER;
+    if (rankA !== rankB) return rankA - rankB;
+    return a.name.localeCompare(b.name, 'vi');
+  };
+
   const filteredList = useMemo(() => {
     const q = normalizeVietnameseText(search);
     const base = !q
@@ -336,7 +346,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             rankStr.includes(q)
           );
         });
-    return [...base].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    return [...base].sort(compareMembersByRankThenName);
   }, [members, search]);
 
   const filteredAlumniList = useMemo(() => {
@@ -1384,8 +1394,89 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setNewEventTitle('');
     setNewEventPoints(6500);
     setFeedback(
-      `Đã tạo sự kiện "${cleanTitle}". Hãy chọn thành viên tham gia và bấm Lưu sự kiện.`
+      `Đã tạo sự kiện "${cleanTitle}". Hãy chọn thành viên tham gia hoặc bấm Xóa sự kiện nếu tạo nhầm.`
     );
+  };
+
+  const handleDeleteCustomEvent = async (ev: EventCatalogEntry) => {
+    if (!ev.isCustom) return;
+
+    setExtraCustomEvents((prev) => prev.filter((item) => item.key !== ev.key));
+
+    const changedIds: string[] = [];
+    const strippedList = members.map((m) => {
+      const baseActs = normalizeActivities(m.activities);
+      const nextActs = baseActs.filter(
+        (a) =>
+          !(
+            isCustomActivityId(a.id) &&
+            normalizeVietnameseText(a.title || '') === ev.normalizedTitle
+          )
+      );
+      if (nextActs.length === baseActs.length) return m;
+      changedIds.push(m.id);
+      return applyActivitySyncToMember({
+        ...m,
+        activities: nextActs,
+      });
+    });
+
+    const fallbackEvent =
+      eventCatalog.find((item) => item.key !== ev.key) ?? null;
+    if (selectedEvent?.key === ev.key) {
+      setSelectedEventKey(fallbackEvent?.key || UNICORN_ACTIVITIES[0].id);
+      setEventPendingMap({});
+      setEventSelectedToAdd([]);
+      setEventParticipantSearch('');
+      setEventAddSearch('');
+    }
+
+    if (changedIds.length === 0) {
+      setFeedback(`Đã xóa sự kiện "${ev.title}".`);
+      return;
+    }
+
+    const rankedList = rankAndScoreAllMembers(strippedList);
+    const prevById = new Map(members.map((m) => [m.id, m]));
+    const changedSet = new Set(changedIds);
+    for (const m of rankedList) {
+      const prev = prevById.get(m.id);
+      if (
+        !prev ||
+        prev.rank !== m.rank ||
+        prev.topPercent !== m.topPercent ||
+        prev.rankScore !== m.rankScore
+      ) {
+        changedSet.add(m.id);
+      }
+    }
+
+    setCloudBusy(true);
+    try {
+      const res = await onBatchUpdateMembers(rankedList, Array.from(changedSet));
+      if (draft && !isDirtyRef.current) {
+        const updatedDraft = rankedList.find((m) => m.id === draft.id);
+        if (updatedDraft) {
+          setDraft(JSON.parse(JSON.stringify(updatedDraft)) as MemberProfile);
+          lastCloudMemberJsonRef.current = JSON.stringify(updatedDraft);
+          setHasRemoteUpdate(false);
+        }
+      }
+      if (res.cloudSaved) {
+        setFeedback(
+          res.message ||
+            `Đã xóa sự kiện "${ev.title}" và cập nhật lại điểm xếp hạng trên Firestore.`,
+          res.message ? 'warn' : 'ok'
+        );
+      } else {
+        setFeedback(
+          res.message || `Đã xóa sự kiện "${ev.title}".`,
+          isFirebaseConfigured ? 'warn' : 'ok'
+        );
+      }
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   const updateMemberEventDraft = (
@@ -2118,43 +2209,60 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 const count = countParticipantsForEvent(ev);
                 const [c1, c2] = ev.palette;
                 return (
-                  <button
+                  <div
                     key={ev.key}
-                    type="button"
-                    onClick={() => selectEvent(ev)}
-                    className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                    className={`flex w-full items-center gap-2 rounded-xl p-2 transition-colors ${
                       active
                         ? 'bg-[#67E8F9]/16 border border-[#67E8F9]/50'
                         : 'border border-transparent hover:bg-white/6'
                     }`}
                   >
-                    <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[12px] font-extrabold text-[#141414] shadow-sm"
-                      style={{
-                        background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
-                      }}
+                    <button
+                      type="button"
+                      onClick={() => selectEvent(ev)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                     >
-                      {String(idx + 1).padStart(2, '0')}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-bold text-white">
-                        {ev.title}
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[12px] font-extrabold text-[#141414] shadow-sm"
+                        style={{
+                          background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
+                        }}
+                      >
+                        {String(idx + 1).padStart(2, '0')}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-[11px]">
-                        <span
-                          className={`font-extrabold ${
-                            count > 0 ? 'text-[#D9F99D]' : 'text-white/50'
-                          }`}
-                        >
-                          {count} thành viên tham gia
-                        </span>
-                        <span className="text-white/40">·</span>
-                        <span className="text-white/60 tabular-nums">
-                          +{formatScoreNumber(ev.defaultPoints)}đ
-                        </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-bold text-white">
+                          {ev.title}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                          <span
+                            className={`font-extrabold ${
+                              count > 0 ? 'text-[#D9F99D]' : 'text-white/50'
+                            }`}
+                          >
+                            {count} thành viên tham gia
+                          </span>
+                          <span className="text-white/40">·</span>
+                          <span className="text-white/60 tabular-nums">
+                            +{formatScoreNumber(ev.defaultPoints)}đ
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </button>
+                    </button>
+
+                    {ev.isCustom && (
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        title={`Xóa sự kiện "${ev.title}"`}
+                        aria-label={`Xóa sự kiện ${ev.title}`}
+                        onClick={() => void handleDeleteCustomEvent(ev)}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#F87171]/35 bg-[#F87171]/10 text-[#F87171] hover:bg-[#F87171]/22 disabled:opacity-45 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -2900,11 +3008,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 state: getEffectiveMemberEventState(m, selectedEvent),
               }))
               .filter((item) => item.state.participated)
-              .sort((a, b) => a.member.name.localeCompare(b.member.name, 'vi'));
+              .sort((a, b) => compareMembersByRankThenName(a.member, b.member));
 
             const nonParticipants = members
               .filter((m) => !getEffectiveMemberEventState(m, selectedEvent).participated)
-              .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+              .sort(compareMembersByRankThenName);
 
             const pQuery = normalizeVietnameseText(eventParticipantSearch);
             const filteredParticipants = pQuery
@@ -3016,6 +3124,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {selectedEvent.isCustom && (
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => void handleDeleteCustomEvent(selectedEvent)}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#F87171]/40 bg-[#F87171]/12 px-3 text-[12.5px] font-bold text-[#F87171] hover:bg-[#F87171]/22 disabled:opacity-45 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        <span>Xóa sự kiện</span>
+                      </button>
+                    )}
+
                     {isEventDirty && (
                       <button
                         type="button"
