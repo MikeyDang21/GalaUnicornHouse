@@ -2395,8 +2395,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           : 'border border-transparent hover:bg-white/6'
                       }`}
                     >
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
-                        <MemberPortrait member={a} className="h-full w-full" roundedClass="rounded-full" />
+                      <div
+                        className={`h-10 w-10 shrink-0 overflow-hidden ring-1 ring-white/20 ${
+                          isFounder ? 'rounded-xl' : 'rounded-full'
+                        }`}
+                      >
+                        <MemberPortrait
+                          member={a}
+                          className="h-full w-full"
+                          roundedClass={isFounder ? 'rounded-xl' : 'rounded-full'}
+                          fit={isFounder ? 'contain' : 'cover'}
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -3684,8 +3693,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Portrait Upload */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25">
-                <MemberPortrait member={alumniDraft} className="h-full w-full" roundedClass="rounded-full" />
+              <div
+                className={`shrink-0 overflow-hidden ring-2 ring-white/25 ${
+                  isFounderAlumni(alumniDraft)
+                    ? 'h-24 w-32 rounded-xl'
+                    : 'h-24 w-24 rounded-full'
+                }`}
+              >
+                <MemberPortrait
+                  member={alumniDraft}
+                  className="h-full w-full"
+                  roundedClass={isFounderAlumni(alumniDraft) ? 'rounded-xl' : 'rounded-full'}
+                  fit={isFounderAlumni(alumniDraft) ? 'contain' : 'cover'}
+                />
               </div>
 
               <div className="flex-1 space-y-2">
@@ -3934,7 +3954,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
                     <FieldInput
-                      label={`Số phút đồng hành (~ ${formatAlumniNumber(alumniDraft.minutesTogether)} phút)`}
+                      label={`Số phút đồng hành (${formatAlumniNumber(alumniDraft.minutesTogether)} phút)`}
                       type="number"
                       value={String(alumniDraft.minutesTogether)}
                       onChange={(v) =>
