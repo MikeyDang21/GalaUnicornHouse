@@ -132,13 +132,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onPreviewAlumni,
   onBackHome,
 }) => {
-  const [unlocked, setUnlocked] = useState(false);
+  const [pinUnlocked, setPinUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('unicorn_admin_pin_unlocked') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
   const [authUser, setAuthUser] = useState<User | null>(() => auth?.currentUser ?? null);
+  const [authChecking, setAuthChecking] = useState<boolean>(() =>
+    Boolean(isFirebaseConfigured && auth && !auth.currentUser)
+  );
   const [authBusy, setAuthBusy] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
+
+  const isAuthorizedGoogleAdmin = Boolean(
+    authUser && isAuthorizedAdminEmail(authUser.email)
+  );
+  const unlocked = pinUnlocked || isAuthorizedGoogleAdmin;
 
   const [activeTab, setActiveTab] = useState<'members' | 'alumni'>('members');
   const [selectedId, setSelectedId] = useState<string>(members[0]?.id || '');
@@ -173,9 +187,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   >({});
 
   useEffect(() => {
-    if (!auth) return;
+    if (!auth) {
+      setAuthChecking(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
+      setAuthChecking(false);
     });
     return unsubscribe;
   }, []);
@@ -318,7 +336,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.trim().toUpperCase() === ADMIN_PIN) {
-      setUnlocked(true);
+      setPinUnlocked(true);
+      try {
+        sessionStorage.setItem('unicorn_admin_pin_unlocked', '1');
+      } catch {
+        // ignore storage errors
+      }
       setPinError('');
     } else {
       setPinError('Mã PIN không chính xác. Vui lòng thử lại.');
@@ -328,14 +351,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleGoogleSignIn = async () => {
     if (!auth) return;
     setAuthBusy(true);
+    setPinError('');
     try {
-      await signInWithPopup(auth, googleProvider);
-      setFeedback('Đã kết nối tài khoản Google Admin để đồng bộ Firestore.');
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (isAuthorizedAdminEmail(cred.user?.email)) {
+        setFeedback('Đã đăng nhập tài khoản Google Admin & đồng bộ Firestore.');
+      } else {
+        setFeedback(
+          `Tài khoản ${cred.user?.email || ''} chưa có trong danh sách ADMIN_EMAILS.`,
+          'warn'
+        );
+      }
     } catch {
-      setFeedback(
-        'Đăng nhập Google chưa hoàn tất. Vui lòng cho phép popup và thử lại.',
-        'warn'
-      );
+      const msg =
+        'Đăng nhập Google chưa hoàn tất. Vui lòng cho phép popup và thử lại.';
+      setPinError(msg);
+      setFeedback(msg, 'warn');
     } finally {
       setAuthBusy(false);
     }
@@ -968,6 +999,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   if (!unlocked) {
+    if (authChecking) {
+      return (
+        <div className="relative z-20 flex min-h-[100dvh] w-full items-center justify-center px-5">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-black/65 p-7 text-center backdrop-blur-xl shadow-2xl">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
+              <UnicornMark className="h-9 w-9" />
+            </div>
+            <p className="text-[13.5px] font-semibold text-white/80">
+              Đang kiểm tra phiên đăng nhập Google Admin...
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="relative z-20 flex min-h-[100dvh] w-full items-center justify-center px-5">
         <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-black/65 p-7 backdrop-blur-xl shadow-2xl">
@@ -995,16 +1041,50 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             Quản lý 50 thành viên
           </h1>
           <p className="mt-1.5 text-[13px] text-white/70">
-            Nhập mã PIN quản trị viên để chỉnh sửa hồ sơ và tải ảnh chân dung.
+            Đăng nhập bằng Google Admin hoặc nhập mã PIN để chỉnh sửa hồ sơ và tải ảnh.
           </p>
 
-          <form onSubmit={handlePinSubmit} className="mt-5 space-y-3.5">
+          {isFirebaseConfigured && (
+            <div className="mt-5 space-y-2.5">
+              {authUser && !isAuthorizedGoogleAdmin && (
+                <div className="rounded-xl border border-[#FBBF24]/40 bg-[#FBBF24]/12 px-3.5 py-2.5 text-[12px] font-semibold text-[#FDE68A]">
+                  Tài khoản <span className="font-bold">{authUser.email}</span> chưa có quyền Admin. Hãy đổi tài khoản Google khác hoặc nhập mã PIN bên dưới.
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={authUser ? handleGoogleSignOut : handleGoogleSignIn}
+                disabled={authBusy}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white text-[13.5px] font-extrabold text-[#141414] transition-colors hover:bg-white/90 disabled:opacity-55 cursor-pointer"
+              >
+                {authUser ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+                <span>
+                  {authBusy
+                    ? 'Đang kết nối...'
+                    : authUser
+                      ? 'Đổi tài khoản Google Admin'
+                      : 'Đăng nhập bằng Google Admin'}
+                </span>
+              </button>
+
+              <div className="flex items-center gap-3 py-1">
+                <div className="h-px flex-1 bg-white/12" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white/40">
+                  hoặc mã PIN
+                </span>
+                <div className="h-px flex-1 bg-white/12" />
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handlePinSubmit} className="mt-3 space-y-3.5">
             <input
               type="password"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder="Nhập mã PIN (UNICORN2026)"
-              autoFocus
+              autoFocus={!isFirebaseConfigured}
               className="h-12 w-full rounded-xl border border-white/15 bg-white/8 px-4 text-[14px] font-bold tracking-widest text-white placeholder:tracking-normal placeholder:font-normal placeholder:text-white/40 focus:border-[#FCA5A5] focus:outline-none"
             />
 
@@ -1016,7 +1096,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               type="submit"
               className="h-12 w-full rounded-xl bg-[#FCA5A5] text-[14px] font-extrabold text-[#141414] transition-colors hover:bg-[#FECACA] cursor-pointer"
             >
-              Mở khóa trang quản trị
+              Mở khóa bằng mã PIN
             </button>
           </form>
         </div>
