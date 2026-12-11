@@ -1423,7 +1423,7 @@ async function renderSlide5RankCard(
     ctx.fillText(member.name, contentX, nameStartY);
     ctx.restore();
 
-    // Full "Thành viên Nhà Unicorn · Unicorn House 2026"
+    // Full "Thành viên trong nhà · Unicorn House 2026"
     const afterNameY = nameStartY;
     ctx.fillStyle = '#FBCFE8';
     ctx.font = '600 28px "Be Vietnam Pro", sans-serif';

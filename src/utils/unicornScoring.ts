@@ -380,7 +380,7 @@ export interface ActivityCalculationResult {
   projects: ProjectItem[];
 }
 
-export const DEFAULT_UNICORN_ROLE = 'Thành viên Nhà Unicorn';
+export const DEFAULT_UNICORN_ROLE = 'Thành viên trong nhà';
 export const DEFAULT_UNICORN_GROUP = 'Unicorn House 2026';
 
 const LEGACY_CORPORATE_ROLES = new Set([
@@ -415,7 +415,7 @@ export function deriveUnicornTitle(rawActivities?: UnicornActivityEntry[]): stri
   if (nhay?.participated) return 'Dancer 10 Năm B&S';
 
   const tiengAnh = byId.get('on-thi-tieng-anh');
-  if (tiengAnh?.participated) return 'Mentor Nhà Unicorn';
+  if (tiengAnh?.participated) return 'Mentor trong nhà';
 
   if (coc?.participated) return 'Chiến sĩ Cóc Nhập Ngũ';
 
@@ -450,8 +450,13 @@ export function sanitizeUnicornIdentity(
   const needsDeptUpgrade =
     !deptStr || LEGACY_CORPORATE_GROUPS.has(deptStr.toLowerCase());
 
+  const normalizedRole = roleStr
+    .replace(/nhà\s+unicorn/gi, 'trong nhà')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
   return {
-    role: needsRoleUpgrade ? deriveUnicornTitle(activities) : roleStr,
+    role: needsRoleUpgrade ? deriveUnicornTitle(activities) : normalizedRole,
     department: needsDeptUpgrade ? DEFAULT_UNICORN_GROUP : deptStr,
   };
 }
