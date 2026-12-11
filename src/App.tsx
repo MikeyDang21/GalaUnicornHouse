@@ -548,23 +548,6 @@ export default function App() {
     window.history.pushState({}, '', '/');
   }, []);
 
-  const handlePlayDemo = useCallback(() => {
-    const demoMember = members[0];
-    if (!demoMember) return;
-    setActiveProjectTrack(null);
-    setActiveAlumniTrack(null);
-    musicRef.current?.playWithFadeIn();
-    setSoundEnabled(true);
-    setActiveMemberId(demoMember.id);
-    setThermalVariant('globe');
-    setIntroInitialStep('logo');
-    setIntroPackPhase('sealed');
-    setIntroThermalVariant('days');
-    setShowIntroSting(true);
-    setRoute('story');
-    window.history.pushState({}, '', `/?member=${encodeURIComponent(demoMember.id)}`);
-  }, [members]);
-
   const handleToggleSound = useCallback(() => {
     const currentlyPlaying = soundEnabled && isMusicPlaying;
     if (currentlyPlaying) {
@@ -1049,7 +1032,6 @@ export default function App() {
             alumni={alumni}
             onSelectMember={handleSelectMember}
             onSelectAlumni={handleSelectAlumni}
-            onPlayDemo={handlePlayDemo}
           />
         )}
 

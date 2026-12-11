@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Play } from 'lucide-react';
 import { AlumniProfile, MemberProfile } from '../types';
 import { lookupWrappedEntry } from '../data/alumni';
 import { UnicornMark } from './UnicornMark';
@@ -10,7 +9,6 @@ interface HomeEntryProps {
   alumni: AlumniProfile[];
   onSelectMember: (member: MemberProfile) => void;
   onSelectAlumni: (alumni: AlumniProfile) => void;
-  onPlayDemo: () => void;
 }
 
 export const HomeEntry: React.FC<HomeEntryProps> = ({
@@ -18,7 +16,6 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
   alumni,
   onSelectMember,
   onSelectAlumni,
-  onPlayDemo,
 }) => {
   const [fullName, setFullName] = useState('');
   const [mssv, setMssv] = useState('');
@@ -64,7 +61,7 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
       );
     } else {
       setFeedback(
-        'Chưa tìm thấy tên bạn trong danh sách. Hãy kiểm tra chính tả hoặc bấm "Xem Demo Wrapped" bên dưới.'
+        'Chưa tìm thấy tên bạn trong danh sách. Vui lòng kiểm tra lại chính tả Họ và tên.'
       );
     }
   };
@@ -171,22 +168,6 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
             Mở Wrapped của tôi
           </button>
         </form>
-
-        {/* Secondary Demo CTA */}
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={onPlayDemo}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-            }}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-[13.5px] font-bold text-[#F4F4F5] backdrop-blur-md transition-colors hover:bg-white/15 active:scale-[0.98] cursor-pointer"
-          >
-            <Play className="h-3.5 w-3.5 fill-current text-[#D9F99D]" />
-            <span>Xem Demo Wrapped</span>
-          </button>
-        </div>
       </motion.div>
     </div>
   );
