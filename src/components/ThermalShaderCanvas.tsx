@@ -486,8 +486,8 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
 
     const resize = () => {
       const mobile = isMobileViewport();
-      // Smooth thermal contours scale cleanly via GPU bilinear filtering at 0.55 DPR on mobile (~70% less fragment shading)
-      const maxDpr = mobile ? 0.55 : 1.25;
+      // Smooth thermal contours scale cleanly via GPU bilinear filtering at 0.50 DPR on mobile (~75% less fragment shading)
+      const maxDpr = mobile ? 0.5 : 1.25;
       const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -545,11 +545,11 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
 
       const mobile = isMobileViewport();
       const isTransitioning = transitionRef.current.mix < 1;
-      // 18fps steady / 26fps during transitions on mobile keeps phone cool while smooth
+      // 15fps steady / 24fps during transitions on mobile keeps phone cool alongside animated overlay grain
       const frameIntervalMs = mobile
         ? isTransitioning
-          ? 1000 / 26
-          : 1000 / 18
+          ? 1000 / 24
+          : 1000 / 15
         : isTransitioning
           ? 1000 / 36
           : 1000 / 30;
