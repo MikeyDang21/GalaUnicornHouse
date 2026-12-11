@@ -178,7 +178,7 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
               Thời Gian Đồng Hành
             </div>
             <div className="mt-1 font-display-wrapped tabular-nums text-[clamp(20px,3.1dvh,24px)] leading-none font-extrabold text-white whitespace-nowrap">
-              ~ {formatMemberNumber(getMemberMinutes(member))}{' '}
+              {formatMemberNumber(getMemberMinutes(member))}{' '}
               <span className="text-[13.5px] font-bold text-white/75">phút</span>
             </div>
           </div>

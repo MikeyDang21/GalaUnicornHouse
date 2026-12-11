@@ -90,7 +90,7 @@ export const Slide2Days: React.FC<Slide2DaysProps> = ({
         className="font-display-wrapped max-w-full whitespace-nowrap bg-gradient-to-b from-[#FFFFFF] to-[#A5B4FC] bg-clip-text py-1 tabular-nums text-[clamp(44px,8.5dvh,74px)] leading-[1.04] font-extrabold tracking-[-0.04em] text-transparent select-none"
         style={{ filter: 'drop-shadow(0 0 28px rgba(165, 180, 252, 0.45))' }}
       >
-        ~ {formatMemberNumber(displayCount)}
+        {formatMemberNumber(displayCount)}
       </motion.div>
 
       <motion.p

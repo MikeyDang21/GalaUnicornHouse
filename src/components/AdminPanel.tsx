@@ -84,6 +84,8 @@ import {
   DEFAULT_THEME_TRACK,
   FOUNDER_SLIDE_LABELS,
   FOUNDER_SLIDE_TRACKS,
+  MEMBER_SLIDE_LABELS,
+  MEMBER_SLIDE_TRACKS,
   SHARED_SLIDE_LABELS,
   SHARED_SLIDE_TRACKS,
   TrackStartMap,
@@ -91,6 +93,7 @@ import {
   getAllEffectiveMusicTracks,
   getDefaultTrackStartSeconds,
   getEffectiveFounderSlideTracks,
+  getEffectiveMemberSlideTracks,
   sanitizeTrackStartMap,
   sanitizeTrackStartSeconds,
 } from '../data/projectTracks';
@@ -669,13 +672,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (res.cloudSaved) {
         setFeedback(
           res.message ||
-            `Đã đặt toàn bộ ${nextList.length} thành viên về ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút và đồng bộ Firestore.`,
+            `Đã đặt toàn bộ ${nextList.length} thành viên về ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút và đồng bộ Firestore.`,
           res.message ? 'warn' : 'ok'
         );
       } else {
         setFeedback(
           res.message ||
-            `Đã cập nhật ~ ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút cho ${nextList.length} thành viên.`,
+            `Đã cập nhật ${formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút cho ${nextList.length} thành viên.`,
           isFirebaseConfigured ? 'warn' : 'ok'
         );
       }
@@ -2264,7 +2267,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => void handleApplyDefaultMinutesAll()}
                   className="font-bold text-[#A5B4FC] hover:text-white disabled:opacity-45 cursor-pointer"
                 >
-                  Đặt tất cả ~ {formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút
+                  Đặt tất cả {formatMemberNumber(DEFAULT_MEMBER_MINUTES)} phút
                 </button>
               </div>
               <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 max-h-[320px] lg:max-h-none">
@@ -2289,7 +2292,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {m.name}
                         </div>
                         <div className="truncate text-[11.5px] text-white/60">
-                          {m.role} · ~ {formatMemberNumber(getMemberMinutes(m))} phút
+                          {m.role} · {formatMemberNumber(getMemberMinutes(m))} phút
                         </div>
                       </div>
                     </button>
@@ -2454,6 +2457,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     matchesQuery(track.title, track.artist, `${slideLabel} le thanh phuong ha`)
                   );
 
+                const memberTracks = getEffectiveMemberSlideTracks(musicDraftStarts)
+                  .map((track, idx) => ({
+                    track,
+                    slideLabel: MEMBER_SLIDE_LABELS[idx] || `Slide ${idx + 1}`,
+                  }))
+                  .filter(({ track, slideLabel }) =>
+                    matchesQuery(track.title, track.artist, `${slideLabel} thanh vien`)
+                  );
+
                 const slidePool = getAllEffectiveMusicTracks(musicDraftStarts);
                 const themeTrack = slidePool.find(
                   (t) => t.videoId === DEFAULT_THEME_TRACK.videoId
@@ -2469,7 +2481,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   matchesQuery(
                     track.title,
                     track.artist,
-                    `${slideLabel} thanh vien khach moi`
+                    `${slideLabel} cuu thanh vien khach moi`
                   )
                 );
 
@@ -2483,8 +2495,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 return (
                   <>
-                    {founderTracks.length > 0 && (
+                    {memberTracks.length > 0 && (
                       <div className="space-y-1.5">
+                        <div className="px-1 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#A5B4FC]">
+                          Nhạc theo slide · Thành viên ({memberTracks.length})
+                        </div>
+                        {memberTracks.map(({ track, slideLabel }) => {
+                          const active = track.videoId === selectedTrackId;
+                          const defaultSec = getDefaultTrackStartSeconds(track.videoId);
+                          const customized = track.startSeconds !== defaultSec;
+                          return (
+                            <button
+                              key={`member-${track.videoId}`}
+                              type="button"
+                              onClick={() => setSelectedTrackId(track.videoId)}
+                              className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#A5B4FC]/18 border border-[#A5B4FC]/55'
+                                  : 'border border-transparent hover:bg-white/6'
+                              }`}
+                            >
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#A5B4FC]/16 text-[#A5B4FC] border border-[#A5B4FC]/35">
+                                <Music className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#A5B4FC]">
+                                  {slideLabel}
+                                </div>
+                                <div className="truncate text-[13.5px] font-bold text-white">
+                                  {track.title}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/60">
+                                  <span className="truncate">{track.artist}</span>
+                                  <span>·</span>
+                                  <span
+                                    className={`shrink-0 font-extrabold tabular-nums ${
+                                      customized ? 'text-[#D9F99D]' : 'text-[#F9A8D4]'
+                                    }`}
+                                  >
+                                    {formatSecondsToMmSs(track.startSeconds)}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {founderTracks.length > 0 && (
+                      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
                         <div className="px-1 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#FF79C6]">
                           Nhạc riêng · Chị Lê Thanh Phương Hà ({founderTracks.length})
                         </div>
@@ -2494,7 +2554,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           const customized = track.startSeconds !== defaultSec;
                           return (
                             <button
-                              key={track.videoId}
+                              key={`founder-${track.videoId}`}
                               type="button"
                               onClick={() => setSelectedTrackId(track.videoId)}
                               className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
@@ -2534,7 +2594,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {sharedTracks.length > 0 && (
                       <div className="space-y-1.5 border-t border-white/10 pt-2.5">
                         <div className="px-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#D9F99D]">
-                          Nhạc theo slide · Thành viên &amp; Khách mời ({sharedTracks.length})
+                          Nhạc theo slide · Cựu thành viên ({sharedTracks.length})
                         </div>
                         {sharedTracks.map(({ track, slideLabel }) => {
                           const active = track.videoId === selectedTrackId;
@@ -2542,7 +2602,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           const customized = track.startSeconds !== defaultSec;
                           return (
                             <button
-                              key={track.videoId}
+                              key={`shared-${track.videoId}`}
                               type="button"
                               onClick={() => setSelectedTrackId(track.videoId)}
                               className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors cursor-pointer ${
@@ -2793,7 +2853,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
 
                   <FieldInput
-                    label={`Số phút đồng hành (~ ${formatMemberNumber(currentMinutes)} phút)`}
+                    label={`Số phút đồng hành (${formatMemberNumber(currentMinutes)} phút)`}
                     type="number"
                     value={String(currentMinutes)}
                     onChange={(v) => {
@@ -4162,12 +4222,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </section>
         ) : activeTab === 'music' ? (
           (() => {
+            const effectiveMember = getEffectiveMemberSlideTracks(musicDraftStarts);
             const effectiveFounder = getEffectiveFounderSlideTracks(musicDraftStarts);
             const effectiveGeneral = getAllEffectiveMusicTracks(musicDraftStarts);
-            const allEffective = [...effectiveFounder, ...effectiveGeneral];
+            const allEffective = [...effectiveMember, ...effectiveFounder, ...effectiveGeneral];
             const selectedTrack =
               allEffective.find((t) => t.videoId === selectedTrackId) ||
+              effectiveMember[0] ||
               effectiveGeneral[0];
+            const memberIdx = MEMBER_SLIDE_TRACKS.findIndex(
+              (t) => t.videoId === selectedTrack.videoId
+            );
             const founderIdx = FOUNDER_SLIDE_TRACKS.findIndex(
               (t) => t.videoId === selectedTrack.videoId
             );
@@ -4175,11 +4240,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               (t) => t.videoId === selectedTrack.videoId
             );
             const slideRoleLabel =
-              founderIdx >= 0
-                ? `Nhạc riêng Chị Phương Hà · ${FOUNDER_SLIDE_LABELS[founderIdx]}`
-                : sharedIdx >= 0
-                  ? `Thành viên & Khách mời · ${SHARED_SLIDE_LABELS[sharedIdx]}`
-                  : undefined;
+              memberIdx >= 0
+                ? `Thành viên · ${MEMBER_SLIDE_LABELS[memberIdx]}`
+                : founderIdx >= 0
+                  ? `Nhạc riêng Chị Phương Hà · ${FOUNDER_SLIDE_LABELS[founderIdx]}`
+                  : sharedIdx >= 0
+                    ? `Cựu thành viên · ${SHARED_SLIDE_LABELS[sharedIdx]}`
+                    : undefined;
             return (
               <MusicChorusEditor
                 selectedTrack={selectedTrack}

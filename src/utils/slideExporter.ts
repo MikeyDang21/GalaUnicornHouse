@@ -771,7 +771,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   ctx.fillText('Đỉnh nóc kịch trần', W / 2, 668);
 
   const formattedMinutes = formatMemberNumber(getMemberMinutes(member));
-  const minuteText = `~ ${formattedMinutes}`;
+  const minuteText = `${formattedMinutes}`;
   let numFontSize = 188;
   ctx.font = `800 ${numFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   while (numFontSize > 104 && ctx.measureText(minuteText).width > 900) {
@@ -815,7 +815,7 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
     ctx.fillText(line, W / 2, 1170 + i * 52);
   });
 
-  await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ~ ${formattedMinutes} PHÚT`);
+  await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${formattedMinutes} PHÚT`);
 }
 
 async function renderSlide3Personality(
@@ -1447,7 +1447,7 @@ async function renderSlide5RankCard(
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 50px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    ctx.fillText(`~ ${formatMemberNumber(getMemberMinutes(member))} phút`, contentX, divY + 132);
+    ctx.fillText(`${formatMemberNumber(getMemberMinutes(member))} phút`, contentX, divY + 132);
   } else {
     // BACK FACE (Danh sách dự án & vai trò)
     ctx.textAlign = 'left';
@@ -1514,7 +1514,7 @@ async function renderSlide5RankCard(
       });
     });
 
-    const formattedBackMins = `~ ${formatMemberNumber(getMemberMinutes(member))} phút`;
+    const formattedBackMins = `${formatMemberNumber(getMemberMinutes(member))} phút`;
     ctx.font = '700 25px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const minsW = ctx.measureText(formattedBackMins).width;
     ctx.textAlign = 'right';

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Download, Share2 } from 'lucide-react';
 import { MemberProfile } from '../types';
-import { SHARED_SLIDE_TRACKS, WrappedMusicTrack } from '../data/projectTracks';
+import { MEMBER_SLIDE_TRACKS, WrappedMusicTrack } from '../data/projectTracks';
 import { ShaderInteraction, ThermalVariant } from './ThermalShaderCanvas';
 import { UnicornMark } from './UnicornMark';
 import { ShareInitialPayload, ShareSlideModal } from './ShareSlideModal';
@@ -89,7 +89,7 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 }) => {
   const waveActive = isMusicPlaying ?? soundEnabled;
   const slideTracks = useMemo(
-    () => (musicPool && musicPool.length > 0 ? musicPool : SHARED_SLIDE_TRACKS),
+    () => (musicPool && musicPool.length > 0 ? musicPool : MEMBER_SLIDE_TRACKS),
     [musicPool]
   );
   const [{ index: slideIndex, dir }, setSlideState] = useState({ index: 0, dir: 1 });

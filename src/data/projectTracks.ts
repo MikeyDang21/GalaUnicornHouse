@@ -31,12 +31,60 @@ export const DEFAULT_THEME_TRACK: WrappedMusicTrack = {
   startSeconds: 0,
 };
 
+export const MEMBER_SLIDE_LABELS: string[] = [
+  'Slide 1 · Giữa cả thế giới',
+  'Slide 2 · Khoảnh khắc đầu',
+  'Slide 3 · Phút đồng hành',
+  'Slide 4 · Thẻ tính cách',
+  'Slide 5 · Dự án góp sức',
+  'Slide 6 & 7 · Thẻ Tên & Poster',
+];
+
+export const MEMBER_SLIDE_TRACKS: WrappedMusicTrack[] = [
+  {
+    videoId: 'HhcTaxixdSI',
+    title: 'Phép Màu (Đàn Cá Gỗ OST)',
+    artist: 'MAYDAYs ft. Minh Tốc',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'vciMg0s-Gos',
+    title: 'Xuân Thì',
+    artist: 'Phan Mạnh Quỳnh',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'eP4lquNW3So',
+    title: 'Một Thời',
+    artist: 'Truant Fu',
+    startSeconds: 0,
+  },
+  {
+    videoId: '8octOoTbQE8',
+    title: 'Tỏa Sáng Như Những Vì Sao',
+    artist: 'LyLy',
+    startSeconds: 0,
+  },
+  {
+    videoId: 'd3hXxAAuP2U',
+    title: 'Vỗ Tay',
+    artist: 'Phương Ly',
+    startSeconds: 0,
+  },
+  {
+    videoId: '0MmOHdJddyE',
+    title: 'Say Hi Never Say Goodbye',
+    artist: '30 Anh Trai',
+    startSeconds: 0,
+  },
+];
+
 export const SHARED_SLIDE_LABELS: string[] = [
   'Slide 1 · Mở màn / Chào mừng',
   'Slide 2 · Khởi đầu / Ký ức',
-  'Slide 3 · Phút đồng hành / Bộ ảnh',
-  'Slide 4 · Tính cách / Thời gian',
-  'Slide 5 · Dự án góp sức (Thành viên)',
+  'Slide 3 · Bộ ảnh kỷ niệm',
+  'Slide 4 · Thời gian đồng hành',
+  'Slide 5 · Dự án góp sức',
   'Thẻ Tên Vinh Danh (Điệp khúc)',
 ];
 
@@ -122,11 +170,23 @@ export const FOUNDER_SLIDE_TRACKS: WrappedMusicTrack[] = [
   },
 ];
 
-export const ALL_DEFAULT_MUSIC_TRACKS: WrappedMusicTrack[] = [
+function dedupeTracksByVideoId(tracks: WrappedMusicTrack[]): WrappedMusicTrack[] {
+  const seen = new Set<string>();
+  const out: WrappedMusicTrack[] = [];
+  for (const t of tracks) {
+    if (seen.has(t.videoId)) continue;
+    seen.add(t.videoId);
+    out.push(t);
+  }
+  return out;
+}
+
+export const ALL_DEFAULT_MUSIC_TRACKS: WrappedMusicTrack[] = dedupeTracksByVideoId([
   DEFAULT_THEME_TRACK,
+  ...MEMBER_SLIDE_TRACKS,
   ...SHARED_SLIDE_TRACKS,
   ...FOUNDER_SLIDE_TRACKS,
-];
+]);
 
 export function sanitizeTrackStartSeconds(val: unknown): number {
   const num = Number(val);
@@ -223,6 +283,21 @@ export function getEffectiveMusicPool(starts: TrackStartMap): WrappedMusicTrack[
 
 export function getAllEffectiveMusicTracks(starts: TrackStartMap): WrappedMusicTrack[] {
   return [getEffectiveThemeTrack(starts), ...getEffectiveMusicPool(starts)];
+}
+
+export function getEffectiveMemberSlideTracks(
+  starts: TrackStartMap
+): WrappedMusicTrack[] {
+  return MEMBER_SLIDE_TRACKS.map((track) => {
+    const override = starts[track.videoId];
+    return {
+      ...track,
+      startSeconds:
+        typeof override === 'number'
+          ? sanitizeTrackStartSeconds(override)
+          : track.startSeconds,
+    };
+  });
 }
 
 export function getEffectiveFounderSlideTracks(

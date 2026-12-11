@@ -636,7 +636,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                               THỜI GIAN ĐỒNG HÀNH
                             </div>
                             <div className="mt-1 font-condensed-wrapped tabular-nums text-[24px] leading-none font-extrabold text-white">
-                              ~ {formatMemberNumber(getMemberMinutes(member))} phút
+                              {formatMemberNumber(getMemberMinutes(member))} phút
                             </div>
                           </div>
                         </div>
@@ -755,7 +755,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         <div className="flex items-center justify-between gap-2 text-[12px] leading-[1.35] font-extrabold text-[#FDE68A] drop-shadow-[0_1px_4px_rgba(15,23,42,0.45)]">
                           <span className="truncate leading-[1.35]">{member.personality.archetype}</span>
                           <span className="shrink-0 tabular-nums text-white">
-                            ~ {formatMemberNumber(getMemberMinutes(member))} phút
+                            {formatMemberNumber(getMemberMinutes(member))} phút
                           </span>
                         </div>
                       </div>

@@ -55,6 +55,7 @@ import {
   TrackStartMap,
   WrappedMusicTrack,
   getEffectiveFounderSlideTracks,
+  getEffectiveMemberSlideTracks,
   getEffectiveMusicPool,
   getEffectiveThemeTrack,
   loadMusicSettingsOnceFromFirestore,
@@ -142,6 +143,10 @@ export default function App() {
   );
   const effectiveMusicPool = useMemo(
     () => getEffectiveMusicPool(musicTrackStarts),
+    [musicTrackStarts]
+  );
+  const effectiveMemberTracks = useMemo(
+    () => getEffectiveMemberSlideTracks(musicTrackStarts),
     [musicTrackStarts]
   );
   const effectiveFounderTracks = useMemo(
@@ -877,7 +882,7 @@ export default function App() {
         {route === 'story' && activeMember && !showIntroSting && (
           <StoryStage
             member={activeMember}
-            musicPool={effectiveMusicPool}
+            musicPool={effectiveMemberTracks}
             soundEnabled={soundEnabled}
             isMusicPlaying={soundEnabled && isMusicPlaying}
             activeTrack={activeProjectTrack}

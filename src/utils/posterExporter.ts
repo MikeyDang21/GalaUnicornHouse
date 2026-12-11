@@ -446,7 +446,7 @@ export async function exportRecapPosterBlob(member: MemberProfile): Promise<Blob
   ctx.fillText('Hoạt Động Tham Gia', colRightX, kpiTopY + 56);
 
   const formattedMinutes = formatMemberNumber(getMemberMinutes(member));
-  const minNumText = `~ ${formattedMinutes} `;
+  const minNumText = `${formattedMinutes} `;
   let minSize = 54;
   ctx.font = `800 ${minSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   let unitSize = 34;
