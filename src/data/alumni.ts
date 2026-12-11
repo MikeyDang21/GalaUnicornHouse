@@ -3,6 +3,8 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -19,6 +21,11 @@ import {
   MAX_ALUMNI_CUSTOM_PHOTOS,
   MemberProfile,
 } from '../types';
+import {
+  deleteIdbCache,
+  readIdbCache,
+  writeIdbCache,
+} from '../utils/idbCache';
 import {
   OperationType,
   buildFirestoreErrorInfo,
@@ -278,19 +285,37 @@ export function loadAlumni(): AlumniProfile[] {
   }
 }
 
+export async function loadAlumniFromIdbCache(): Promise<AlumniProfile[] | null> {
+  const cached = await readIdbCache<AlumniProfile[]>(ALUMNI_STORAGE_KEY);
+  if (!Array.isArray(cached) || cached.length === 0) return null;
+  return cached.slice(0, MAX_ALUMNI).map((a) => normalizeAlumniProfile(a));
+}
+
 export function saveAlumni(list: AlumniProfile[]): boolean {
+  const bounded = list.slice(0, MAX_ALUMNI);
+  void writeIdbCache(ALUMNI_STORAGE_KEY, bounded);
   try {
-    localStorage.setItem(
-      ALUMNI_STORAGE_KEY,
-      JSON.stringify(list.slice(0, MAX_ALUMNI))
-    );
+    localStorage.setItem(ALUMNI_STORAGE_KEY, JSON.stringify(bounded));
     return true;
   } catch {
-    return false;
+    try {
+      const withPortraitsOnly = bounded.map((a) => ({
+        ...a,
+        customPhotos: [],
+      }));
+      localStorage.setItem(
+        ALUMNI_STORAGE_KEY,
+        JSON.stringify(withPortraitsOnly)
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
 export function resetAlumniToDefault(): AlumniProfile[] {
+  void deleteIdbCache(ALUMNI_STORAGE_KEY);
   try {
     localStorage.removeItem(ALUMNI_STORAGE_KEY);
   } catch {
@@ -471,6 +496,30 @@ export function subscribeAlumniFromFirestore(
   );
 
   return unsubscribe;
+}
+
+export async function fetchAlumniByIdFromFirestore(
+  alumniId: string
+): Promise<AlumniProfile | null> {
+  if (!db) return null;
+  const cleanId = sanitizeAlumniId(alumniId);
+  const ref = doc(db, 'alumni', cleanId);
+  try {
+    let snap;
+    try {
+      snap = await getDocFromServer(ref);
+    } catch {
+      snap = await getDoc(ref);
+    }
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (!data || data.visibility !== 'public') return null;
+    return fromFirestoreAlumniDoc(data, snap.id);
+  } catch (error) {
+    const info = buildFirestoreErrorInfo(error, OperationType.GET, `alumni/${cleanId}`);
+    console.warn('Firestore single alumni fetch fallback active:', JSON.stringify(info));
+    return null;
+  }
 }
 
 export async function loadPublicAlumniOnceFromFirestore(): Promise<{

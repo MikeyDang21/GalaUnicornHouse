@@ -26,6 +26,7 @@ export const MemberPortrait: React.FC<MemberPortraitProps> = ({
   fit = 'cover',
   alt,
 }) => {
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   const [c1, c2, c3] = member.avatarPalette;
   const initials = member.name
     .split(' ')
@@ -34,7 +35,9 @@ export const MemberPortrait: React.FC<MemberPortraitProps> = ({
     .map((w) => w[0]?.toUpperCase() || '')
     .join('');
 
-  if (member.portraitUrl) {
+  const showImage = Boolean(member.portraitUrl) && failedUrl !== member.portraitUrl;
+
+  if (showImage) {
     return (
       <div
         className={`relative overflow-hidden ${
@@ -45,6 +48,8 @@ export const MemberPortrait: React.FC<MemberPortraitProps> = ({
           src={member.portraitUrl}
           alt={alt || member.name}
           referrerPolicy="no-referrer"
+          decoding="async"
+          onError={() => setFailedUrl(member.portraitUrl)}
           className={
             fit === 'contain'
               ? 'h-full w-full object-contain'

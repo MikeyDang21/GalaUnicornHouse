@@ -3,7 +3,9 @@ import { AlumniProfile, MAX_ALUMNI, MAX_MEMBERS, MemberProfile } from './types';
 import {
   MembersSyncStatus,
   deleteMemberFromFirestore,
+  fetchMemberByIdFromFirestore,
   loadMembers,
+  loadMembersFromIdbCache,
   loadPublicMembersOnceFromFirestore,
   normalizeMemberProfile,
   resetMembersInFirestore,
@@ -19,9 +21,11 @@ import {
   FOUNDER_ALUMNI_PROFILE,
   buildRestoredAlumniList,
   deleteAlumniFromFirestore,
+  fetchAlumniByIdFromFirestore,
   getAlumniDisplayName,
   isFounderAlumni,
   loadAlumni,
+  loadAlumniFromIdbCache,
   loadPublicAlumniOnceFromFirestore,
   normalizeAlumniProfile,
   resetAlumniInFirestore,
@@ -134,7 +138,11 @@ export default function App() {
     loadMusicTrackStarts()
   );
   const musicRef = useRef<MusicPlayerHandle | null>(null);
-  const hasSyncedCloudOnceRef = useRef(false);
+  const cloudMembersSyncedRef = useRef(false);
+  const cloudAlumniSyncedRef = useRef(false);
+  const cloudMusicSyncedRef = useRef(false);
+  const fetchedMemberIdsRef = useRef<Set<string>>(new Set());
+  const fetchedAlumniIdsRef = useRef<Set<string>>(new Set());
 
   const effectiveThemeTrack = useMemo(
     () => getEffectiveThemeTrack(musicTrackStarts),
@@ -153,11 +161,40 @@ export default function App() {
     [musicTrackStarts]
   );
 
+  const upsertSingleMemberInState = useCallback((fresh: MemberProfile) => {
+    setMembers((prev) => {
+      const idx = prev.findIndex((m) => m.id === fresh.id);
+      const next =
+        idx >= 0
+          ? prev.map((m, i) => (i === idx ? fresh : m))
+          : [...prev, fresh].slice(0, MAX_MEMBERS);
+      saveMembers(next);
+      return next;
+    });
+  }, []);
+
+  const upsertSingleAlumniInState = useCallback((fresh: AlumniProfile) => {
+    setAlumni((prev) => {
+      const idx = prev.findIndex((a) => a.id === fresh.id);
+      const next =
+        idx >= 0
+          ? prev.map((a, i) => (i === idx ? fresh : a))
+          : [...prev, fresh].slice(0, MAX_ALUMNI);
+      saveAlumni(next);
+      return next;
+    });
+  }, []);
+
   // Use live onSnapshot listeners in Admin for real-time collaboration;
-  // use fast one-time getDocs/getDoc reads on public Wrapped views to avoid Watch stream timeouts.
+  // on public Wrapped views, hydrate IndexedDB immediately and load Alumni, Members,
+  // and Music independently (never block Alumni behind 50 heavy Member documents).
   useEffect(() => {
     if (route === 'admin') {
-      hasSyncedCloudOnceRef.current = true;
+      cloudMembersSyncedRef.current = true;
+      cloudAlumniSyncedRef.current = true;
+      cloudMusicSyncedRef.current = true;
+      fetchedMemberIdsRef.current.clear();
+      fetchedAlumniIdsRef.current.clear();
       const unsubMembers = subscribeMembersFromFirestore(
         (cloudMembers) => {
           setMembers(cloudMembers);
@@ -185,37 +222,191 @@ export default function App() {
       };
     }
 
-    if (hasSyncedCloudOnceRef.current) {
-      return;
-    }
-    hasSyncedCloudOnceRef.current = true;
     let cancelled = false;
+    let retryTimer: number | null = null;
+    let retryCount = 0;
 
-    void Promise.all([
-      loadPublicMembersOnceFromFirestore(),
-      loadPublicAlumniOnceFromFirestore(),
-      loadMusicSettingsOnceFromFirestore(),
-    ]).then(([membersRes, alumniRes, musicStarts]) => {
-      if (cancelled) return;
-      if (membersRes.members) {
-        setMembers(membersRes.members);
-      }
-      setSyncStatus(membersRes.status);
-
-      if (alumniRes.alumni) {
-        setAlumni(alumniRes.alumni);
-      }
-      setAlumniSyncStatus(alumniRes.status);
-
-      if (musicStarts) {
-        setMusicTrackStarts(musicStarts);
-      }
+    // 1. Hydrate full portraits from IndexedDB immediately if localStorage overflowed earlier
+    void loadMembersFromIdbCache().then((cachedMembers) => {
+      if (cancelled || cloudMembersSyncedRef.current || !cachedMembers) return;
+      setMembers((prev) => {
+        const prevMap = new Map(prev.map((m) => [m.id, m]));
+        return cachedMembers.map((cm) => {
+          const existing = prevMap.get(cm.id);
+          if (existing?.portraitUrl && !cm.portraitUrl) {
+            return { ...cm, portraitUrl: existing.portraitUrl };
+          }
+          return cm;
+        });
+      });
     });
+
+    void loadAlumniFromIdbCache().then((cachedAlumni) => {
+      if (cancelled || cloudAlumniSyncedRef.current || !cachedAlumni) return;
+      setAlumni((prev) => {
+        const prevMap = new Map(prev.map((a) => [a.id, a]));
+        return cachedAlumni.map((ca) => {
+          const existing = prevMap.get(ca.id);
+          if (existing?.portraitUrl && !ca.portraitUrl) {
+            return { ...ca, portraitUrl: existing.portraitUrl };
+          }
+          return ca;
+        });
+      });
+    });
+
+    // 2. Fire independent non-blocking cloud reads with automatic retry on transient failures
+    const runPublicSync = () => {
+      if (cancelled) return;
+
+      if (!cloudAlumniSyncedRef.current) {
+        void loadPublicAlumniOnceFromFirestore().then((alumniRes) => {
+          if (cancelled) return;
+          if (alumniRes.alumni) {
+            cloudAlumniSyncedRef.current = true;
+            setAlumni((prev) => {
+              const prevById = new Map(prev.map((a) => [a.id, a]));
+              return alumniRes.alumni!.map((ca) => {
+                const singleFetched =
+                  fetchedAlumniIdsRef.current.has(ca.id) ? prevById.get(ca.id) : undefined;
+                if (singleFetched?.portraitUrl && !ca.portraitUrl) {
+                  return singleFetched;
+                }
+                return ca;
+              });
+            });
+          } else if (alumniRes.status === 'cloud-empty') {
+            cloudAlumniSyncedRef.current = true;
+          } else {
+            scheduleRetry();
+          }
+          setAlumniSyncStatus(alumniRes.status);
+        });
+      }
+
+      if (!cloudMembersSyncedRef.current) {
+        void loadPublicMembersOnceFromFirestore().then((membersRes) => {
+          if (cancelled) return;
+          if (membersRes.members) {
+            cloudMembersSyncedRef.current = true;
+            setMembers((prev) => {
+              const prevById = new Map(prev.map((m) => [m.id, m]));
+              return membersRes.members!.map((cm) => {
+                const singleFetched =
+                  fetchedMemberIdsRef.current.has(cm.id) ? prevById.get(cm.id) : undefined;
+                if (singleFetched?.portraitUrl && !cm.portraitUrl) {
+                  return singleFetched;
+                }
+                return cm;
+              });
+            });
+          } else if (membersRes.status === 'cloud-empty') {
+            cloudMembersSyncedRef.current = true;
+          } else {
+            scheduleRetry();
+          }
+          setSyncStatus(membersRes.status);
+        });
+      }
+
+      if (!cloudMusicSyncedRef.current) {
+        void loadMusicSettingsOnceFromFirestore().then((musicStarts) => {
+          if (cancelled) return;
+          if (musicStarts) {
+            cloudMusicSyncedRef.current = true;
+            setMusicTrackStarts(musicStarts);
+          }
+        });
+      }
+    };
+
+    const scheduleRetry = () => {
+      if (cancelled || retryTimer !== null || retryCount >= 3) return;
+      retryCount += 1;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        runPublicSync();
+      }, 2200 * retryCount);
+    };
+
+    const handleResumeSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!cloudAlumniSyncedRef.current || !cloudMembersSyncedRef.current) {
+        runPublicSync();
+      }
+    };
+
+    runPublicSync();
+    window.addEventListener('online', handleResumeSync);
+    document.addEventListener('visibilitychange', handleResumeSync);
 
     return () => {
       cancelled = true;
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+      }
+      window.removeEventListener('online', handleResumeSync);
+      document.removeEventListener('visibilitychange', handleResumeSync);
     };
   }, [route]);
+
+  // Priority single-document fetch for the currently opened Member or Alumni
+  // so their portrait loads in ~150ms even if the 50-doc collection sync is still in flight
+  useEffect(() => {
+    if (route === 'story' && activeMemberId) {
+      if (fetchedMemberIdsRef.current.has(activeMemberId)) return;
+      let cancelled = false;
+      let retryTimer: number | null = null;
+
+      const fetchSingle = (attempt: number) => {
+        void fetchMemberByIdFromFirestore(activeMemberId).then((fresh) => {
+          if (cancelled) return;
+          if (fresh) {
+            fetchedMemberIdsRef.current.add(activeMemberId);
+            upsertSingleMemberInState(fresh);
+          } else if (attempt < 2 && navigator.onLine !== false) {
+            retryTimer = window.setTimeout(() => fetchSingle(attempt + 1), 1500);
+          }
+        });
+      };
+
+      fetchSingle(0);
+      return () => {
+        cancelled = true;
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+      };
+    }
+
+    if (route === 'alumni-story' && activeAlumniId) {
+      if (fetchedAlumniIdsRef.current.has(activeAlumniId)) return;
+      let cancelled = false;
+      let retryTimer: number | null = null;
+
+      const fetchSingle = (attempt: number) => {
+        void fetchAlumniByIdFromFirestore(activeAlumniId).then((fresh) => {
+          if (cancelled) return;
+          if (fresh) {
+            fetchedAlumniIdsRef.current.add(activeAlumniId);
+            upsertSingleAlumniInState(fresh);
+          } else if (attempt < 2 && navigator.onLine !== false) {
+            retryTimer = window.setTimeout(() => fetchSingle(attempt + 1), 1500);
+          }
+        });
+      };
+
+      fetchSingle(0);
+      return () => {
+        cancelled = true;
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+      };
+    }
+  }, [
+    activeAlumniId,
+    activeMemberId,
+    route,
+    upsertSingleAlumniInState,
+    upsertSingleMemberInState,
+  ]);
 
   // Auto-enter story if ?member=id or ?alumni=id query param matches
   useEffect(() => {

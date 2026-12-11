@@ -3,6 +3,8 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   onSnapshot,
@@ -17,6 +19,11 @@ import {
   MemberProfile,
   ProjectItem,
 } from '../types';
+import {
+  deleteIdbCache,
+  readIdbCache,
+  writeIdbCache,
+} from '../utils/idbCache';
 import {
   OperationType,
   buildFirestoreErrorInfo,
@@ -290,16 +297,36 @@ export function loadMembers(): MemberProfile[] {
   }
 }
 
+export async function loadMembersFromIdbCache(): Promise<MemberProfile[] | null> {
+  const cached = await readIdbCache<MemberProfile[]>(STORAGE_KEY);
+  if (!Array.isArray(cached) || cached.length === 0) return null;
+  return cached.slice(0, MAX_MEMBERS).map((m) => normalizeMemberProfile(m));
+}
+
 export function saveMembers(members: MemberProfile[]): boolean {
+  const bounded = members.slice(0, MAX_MEMBERS);
+  void writeIdbCache(STORAGE_KEY, bounded);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(members.slice(0, MAX_MEMBERS)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bounded));
     return true;
   } catch {
+    try {
+      const compact = bounded.map((m) => ({
+        ...m,
+        portraitUrl: '',
+        projects: m.projects.map(({ imageUrl: _img, ...rest }) => rest),
+        activities: m.activities?.map(({ imageUrl: _img, ...rest }) => rest),
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch {
+      // ignore localStorage fallback errors; IndexedDB retains full portraits
+    }
     return false;
   }
 }
 
 export function resetMembersToDefault(): MemberProfile[] {
+  void deleteIdbCache(STORAGE_KEY);
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -857,6 +884,31 @@ function isSuongCandidate(name: string): boolean {
   if (norm === 'suong') return true;
   const tokens = norm.split(' ');
   return tokens.includes('suong');
+}
+
+export async function fetchMemberByIdFromFirestore(
+  memberId: string
+): Promise<MemberProfile | null> {
+  if (!db) return null;
+  const cleanId = sanitizeId(memberId);
+  const ref = doc(db, 'members', cleanId);
+  try {
+    let snap;
+    try {
+      snap = await getDocFromServer(ref);
+    } catch {
+      snap = await getDoc(ref);
+    }
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (!data || data.visibility !== 'public') return null;
+    const localById = new Map(loadMembers().map((m) => [m.id, m]));
+    return fromFirestoreMemberDoc(data, snap.id, localById);
+  } catch (error) {
+    const info = buildFirestoreErrorInfo(error, OperationType.GET, `members/${cleanId}`);
+    console.warn('Firestore single member fetch fallback active:', JSON.stringify(info));
+    return null;
+  }
 }
 
 export async function fetchMembersSnapshotFromFirestore(): Promise<MemberProfile[]> {

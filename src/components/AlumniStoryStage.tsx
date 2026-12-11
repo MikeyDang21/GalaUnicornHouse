@@ -155,6 +155,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
   const [minutesCount, setMinutesCount] = useState(alumni.minutesTogether);
 
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [failedFounderUrl, setFailedFounderUrl] = useState<string | null>(null);
   const [shareInitialPayload, setShareInitialPayload] =
     useState<ShareInitialPayload | null>(null);
   const [downloadState, setDownloadState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -826,7 +827,7 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                 <PrismSparklesLayer layer="background" />
 
                 {isFounder ? (
-                  alumni.portraitUrl ? (
+                  alumni.portraitUrl && failedFounderUrl !== alumni.portraitUrl ? (
                     <motion.div
                       initial={{ opacity: 0, scale: 0.92, y: 18 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -837,6 +838,8 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         src={alumni.portraitUrl}
                         alt={founderDisplayName}
                         referrerPolicy="no-referrer"
+                        decoding="async"
+                        onError={() => setFailedFounderUrl(alumni.portraitUrl)}
                         className="block h-auto w-auto max-h-[clamp(172px,25dvh,240px)] max-w-full object-contain"
                       />
                     </motion.div>
@@ -1700,12 +1703,14 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         }`}
                       >
                         {isFounder ? (
-                          alumni.portraitUrl ? (
+                          alumni.portraitUrl && failedFounderUrl !== alumni.portraitUrl ? (
                             <div className="relative flex max-h-[clamp(74px,11dvh,104px)] max-w-[196px] items-center justify-center overflow-hidden rounded-xl border-2 border-[#F9A8D4]/75 bg-[#0F172A]/40 shadow-[0_12px_28px_rgba(15,23,42,0.42)]">
                               <img
                                 src={alumni.portraitUrl}
                                 alt={founderDisplayName}
                                 referrerPolicy="no-referrer"
+                                decoding="async"
+                                onError={() => setFailedFounderUrl(alumni.portraitUrl)}
                                 className="block h-auto w-auto max-h-[clamp(70px,10.5dvh,100px)] max-w-[192px] object-contain"
                               />
                             </div>
