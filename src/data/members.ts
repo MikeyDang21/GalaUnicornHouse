@@ -38,9 +38,10 @@ import {
 
 const STORAGE_KEY = 'unicorn_wrapped_2026_members_v1';
 export const UNRANKED_TOP_PERCENT = 'Chưa xếp';
-export const DEFAULT_MEMBER_DAYS = 165;
-export const DEFAULT_MEMBER_MINUTES = 237_600;
-const LEGACY_DEFAULT_DAYS = new Set([120, 132, 148, 162, 186, 195, 214]);
+export const DEFAULT_MEMBER_DAYS = 168;
+export const DEFAULT_MEMBER_MINUTES = 241_920;
+const PREVIOUS_DEFAULT_MINUTES = 237_600;
+const LEGACY_DEFAULT_DAYS = new Set([120, 132, 148, 162, 165, 186, 195, 214]);
 
 export function formatMemberNumber(value: number): string {
   return Math.max(0, Math.round(value)).toLocaleString('vi-VN');
@@ -50,10 +51,17 @@ export function getMemberMinutes(
   member: Pick<MemberProfile, 'daysTogether' | 'minutesTogether'>
 ): number {
   const rawMinutes = Number(member.minutesTogether);
-  if (Number.isFinite(rawMinutes) && rawMinutes >= 0) {
-    return Math.min(52_704_000, Math.round(rawMinutes));
-  }
   const safeDays = Math.min(3660, Math.max(0, Math.round(Number(member.daysTogether) || 0)));
+  if (Number.isFinite(rawMinutes) && rawMinutes >= 0) {
+    const rounded = Math.round(rawMinutes);
+    if (
+      rounded === PREVIOUS_DEFAULT_MINUTES &&
+      (safeDays === 0 || LEGACY_DEFAULT_DAYS.has(safeDays))
+    ) {
+      return DEFAULT_MEMBER_MINUTES;
+    }
+    return Math.min(52_704_000, rounded);
+  }
   if (safeDays === 0 || LEGACY_DEFAULT_DAYS.has(safeDays)) {
     return DEFAULT_MEMBER_MINUTES;
   }
@@ -313,8 +321,8 @@ export function createBlankMember(existingCount: number): MemberProfile {
     avatarPalette: ['#FCA5A5', '#3B82F6', '#FBBF24'],
     introHeadline: '2026 là hành trình đáng nhớ cùng Unicorn',
     introSubline: 'Mỗi ngày đồng hành đều góp phần tạo nên dấu ấn rực rỡ.',
-    daysTogether: 165,
-    minutesTogether: 237_600,
+    daysTogether: DEFAULT_MEMBER_DAYS,
+    minutesTogether: DEFAULT_MEMBER_MINUTES,
     daysSubline: 'Cùng đội ngũ chinh phục những cột mốc mới.',
     personality: {
       archetype: 'Chiến Binh Bền Bỉ',
@@ -492,13 +500,20 @@ export function normalizeMemberProfile(member: MemberProfile): MemberProfile {
     Number.isFinite(rawMinutes) &&
     rawMinutes >= 0;
   const isLegacyDefaultDay = rawDays === 0 || LEGACY_DEFAULT_DAYS.has(rawDays);
+  const isPreviousDefaultMinutes =
+    hasExplicitMinutes &&
+    Math.round(rawMinutes) === PREVIOUS_DEFAULT_MINUTES &&
+    isLegacyDefaultDay;
   const safeDaysTogether =
-    !hasExplicitMinutes && isLegacyDefaultDay ? DEFAULT_MEMBER_DAYS : rawDays;
-  const safeMinutesTogether = hasExplicitMinutes
-    ? Math.min(52_704_000, Math.round(rawMinutes))
-    : isLegacyDefaultDay
-      ? DEFAULT_MEMBER_MINUTES
-      : safeDaysTogether * 1440;
+    (!hasExplicitMinutes || isPreviousDefaultMinutes) && isLegacyDefaultDay
+      ? DEFAULT_MEMBER_DAYS
+      : rawDays;
+  const safeMinutesTogether =
+    hasExplicitMinutes && !isPreviousDefaultMinutes
+      ? Math.min(52_704_000, Math.round(rawMinutes))
+      : isLegacyDefaultDay
+        ? DEFAULT_MEMBER_MINUTES
+        : safeDaysTogether * 1440;
 
   return {
     id: safeId,
