@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Crown } from 'lucide-react';
 import { MemberProfile } from '../../types';
 import { MemberPortrait } from '../MemberPortrait';
 import { UnicornMark } from '../UnicornMark';
@@ -8,7 +9,7 @@ import { ShaderInteraction } from '../ThermalShaderCanvas';
 import { PrismSparklesLayer } from '../PrismSparklesLayer';
 import { playCardFlip, playFoilRustle, triggerMobileHaptic, unlockAudioContext } from '../../utils/soundEffects';
 import { formatMemberNumber, getMemberMinutes } from '../../data/members';
-import { stripScoreImpact } from '../../utils/unicornScoring';
+import { isSuongLeader, stripScoreImpact } from '../../utils/unicornScoring';
 
 interface Slide5FoilPackProps {
   member: MemberProfile;
@@ -34,6 +35,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const packRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const isLeader = isSuongLeader(member);
 
   const isMobile =
     typeof window !== 'undefined' &&
@@ -455,8 +457,15 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
             className="relative z-10 flex h-full w-full flex-col items-center justify-center"
           >
             <div className="flex w-full flex-col items-center">
-              <p className="mb-2 text-[15px] font-extrabold tracking-[-0.02em] text-[#A5B4FC]">
-                Thẻ Vinh Danh 2026 của bạn
+              <p
+                className={`mb-2 inline-flex items-center gap-1.5 text-[15px] font-extrabold tracking-[-0.02em] ${
+                  isLeader ? 'text-[#FDE68A]' : 'text-[#A5B4FC]'
+                }`}
+              >
+                {isLeader && <Crown className="h-4 w-4 shrink-0 text-[#FEF08A]" aria-hidden="true" />}
+                <span>
+                  {isLeader ? 'Thẻ Vinh Danh Thủ Lĩnh · 2026' : 'Thẻ Vinh Danh 2026 của bạn'}
+                </span>
               </p>
 
               {/* 3D Interactive Perspective Container for Asymmetric Honor Card */}
@@ -506,7 +515,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       borderBottomLeftRadius: '14px',
                     }}
                   >
-                    {/* FRONT FACE: Iridescent Gold-Aqua to Deep Violet-Indigo Card */}
+                    {/* FRONT FACE: Iridescent Card (Royal Gold Leader Edition for chị Sương) */}
                     <div
                       aria-hidden={isFlipped}
                       className="backface-hidden absolute inset-0"
@@ -518,9 +527,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
-                        border: '1px solid rgba(255, 255, 255, 0.35)',
-                        background:
-                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                        border: isLeader
+                          ? '1.5px solid rgba(254, 240, 138, 0.78)'
+                          : '1px solid rgba(255, 255, 255, 0.35)',
+                        background: isLeader
+                          ? 'linear-gradient(150deg, #FEF9C3 0%, #FDE047 16%, #F9A8D4 42%, #9333EA 74%, #3B0764 100%)'
+                          : 'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                         opacity: isFlipped ? 0 : 1,
                         visibility: isFlipped ? 'hidden' : 'visible',
                         pointerEvents: isFlipped ? 'none' : 'auto',
@@ -530,12 +542,25 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                           : 'opacity 140ms ease 90ms, visibility 0ms linear 90ms',
                       }}
                     >
+                      {isLeader && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            backgroundImage:
+                              'repeating-linear-gradient(125deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 1px, transparent 1px, transparent 11px)',
+                          }}
+                        />
+                      )}
+
                       {/* Dynamic specular sheen strictly contained inside clipped frame */}
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
+                          background: isLeader
+                            ? `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(254,249,195,0.58) 0%, rgba(249,168,212,0.2) 34%, transparent 62%)`
+                            : `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
                       />
 
@@ -544,7 +569,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         {cardGlitter.map((dot, idx) => (
                           <span
                             key={idx}
-                            className="glitter-twinkle absolute rounded-full bg-white"
+                            className={`glitter-twinkle absolute rounded-full ${
+                              isLeader && idx % 2 === 0 ? 'bg-[#FEF08A]' : 'bg-white'
+                            }`}
                             style={
                               {
                                 left: `${dot.x}%`,
@@ -553,7 +580,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                                 height: `${dot.size}px`,
                                 boxShadow:
                                   !isMobile && dot.size > 2
-                                    ? '0 0 6px rgba(255,255,255,0.9)'
+                                    ? isLeader && idx % 2 === 0
+                                      ? '0 0 7px rgba(254,240,138,0.95)'
+                                      : '0 0 6px rgba(255,255,255,0.9)'
                                     : 'none',
                                 animationDuration: `${2.1 + (idx % 4) * 0.45}s`,
                                 animationDelay: `${-dot.delay}s`,
@@ -566,26 +595,36 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       </div>
 
                       {/* Distinct Vertical Right-Side Strip: Single-Line 2026 WRAPPED */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                      <div
+                        className={`absolute top-0 right-0 bottom-0 w-[48px] flex flex-col items-center justify-between py-3 text-[#0A0A0A] ${
+                          isLeader
+                            ? 'bg-[#FEF9C3]/42 border-l border-[#FEF08A]/55'
+                            : 'bg-white/28 border-l border-white/25'
+                        }`}
+                      >
+                        <div className="flex flex-col items-center gap-1.5 shrink-0">
+                          <UnicornMark
+                            className={`w-9 h-9 shadow-sm ${
+                              isLeader ? 'ring-2 ring-[#854D0E]/45' : 'ring-1 ring-[#0A0A0A]/35'
+                            }`}
+                          />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[15.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
                           </div>
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#0A0A0A]/25" />
                         <div
-                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap shrink-0 text-[9px] font-extrabold tracking-[0.1em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          NHÀ UNICORN
+                          {isLeader ? 'THỦ LĨNH' : 'NHÀ UNICORN'}
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[11px] font-extrabold tracking-[0.14em] uppercase"
+                          className="whitespace-nowrap shrink-0 text-[10px] font-extrabold tracking-[0.11em] uppercase"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           VINH DANH
@@ -595,7 +634,21 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                       {/* Card Inner Content */}
                       <div className="relative flex h-full flex-col justify-between pr-[58px] pl-5 pt-5 pb-5 text-white">
                         {/* Large Circular Portrait with Crisp Metallic Rim */}
-                        <div className="relative w-[clamp(126px,19dvh,176px)] h-[clamp(126px,19dvh,176px)] rounded-full p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                        <div
+                          className={`relative w-[clamp(126px,19dvh,176px)] h-[clamp(126px,19dvh,176px)] rounded-full ${
+                            isLeader
+                              ? 'p-[3.5px] bg-gradient-to-br from-[#FEF9C3] via-[#FDE047] to-[#F472B6] ring-2 ring-[#FEF08A]/55 shadow-[0_14px_34px_rgba(59,7,100,0.42)]'
+                              : 'p-[3px] bg-gradient-to-br from-white via-[#CFFAFE] to-[#FDE68A] shadow-[0_14px_34px_rgba(15,23,42,0.38)]'
+                          }`}
+                        >
+                          {isLeader && (
+                            <div
+                              aria-hidden="true"
+                              className="absolute -top-2.5 left-1/2 z-20 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full border border-[#FFFBEB] bg-gradient-to-br from-[#FEF08A] via-[#FACC15] to-[#F59E0B] shadow-md"
+                            >
+                              <Crown className="h-3.5 w-3.5 text-[#3B0764]" strokeWidth={2.5} />
+                            </div>
+                          )}
                           <MemberPortrait
                             member={member}
                             className="h-full w-full"
@@ -605,6 +658,15 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         </div>
 
                         <div>
+                          {isLeader && (
+                            <div
+                              className="mb-1 inline-flex items-center gap-1 text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#FEF08A]"
+                              style={{ textShadow: '0 1px 6px rgba(46,16,101,0.75)' }}
+                            >
+                              <Crown className="h-3 w-3 text-[#FEF08A]" aria-hidden="true" />
+                              <span>NGƯỜI ĐỨNG ĐẦU NHÀ UNICORN</span>
+                            </div>
+                          )}
                           {(() => {
                             const nameLen = member.name.trim().length;
                             const cardNameSize =
@@ -617,22 +679,33 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                                     : 'clamp(1.24rem, 4.8vw, 1.56rem)';
                             return (
                               <h3
-                                className="font-condensed-wrapped whitespace-nowrap font-extrabold text-[#FF79C6] leading-[1.16] pb-0.5"
+                                className={`font-condensed-wrapped whitespace-nowrap font-extrabold leading-[1.16] pb-0.5 ${
+                                  isLeader ? 'text-[#FEF08A]' : 'text-[#FF79C6]'
+                                }`}
                                 style={{
                                   fontSize: cardNameSize,
-                                  textShadow:
-                                    '0 2px 10px rgba(15, 23, 42, 0.52), 0 0 18px rgba(244, 114, 182, 0.55)',
+                                  textShadow: isLeader
+                                    ? '0 2px 10px rgba(46, 16, 101, 0.65), 0 0 18px rgba(254, 240, 138, 0.48)'
+                                    : '0 2px 10px rgba(15, 23, 42, 0.52), 0 0 18px rgba(244, 114, 182, 0.55)',
                                 }}
                               >
                                 {member.name}
                               </h3>
                             );
                           })()}
-                          <p className="mt-0.5 text-[12.5px] leading-[1.38] pb-0.5 font-semibold text-[#FBCFE8] line-clamp-2">
+                          <p
+                            className={`mt-0.5 text-[12.5px] leading-[1.38] pb-0.5 font-semibold line-clamp-2 ${
+                              isLeader ? 'text-white/95' : 'text-[#FBCFE8]'
+                            }`}
+                          >
                             {member.role} · {member.department}
                           </p>
 
-                          <div className="my-2.5 h-[1px] w-full bg-white/50" />
+                          <div
+                            className={`my-2.5 h-[1px] w-full ${
+                              isLeader ? 'bg-[#FEF08A]/55' : 'bg-white/50'
+                            }`}
+                          />
 
                           <div>
                             <div className="text-[10px] font-bold tracking-[0.06em] uppercase text-white/80">
@@ -658,9 +731,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
-                        border: '1px solid rgba(255, 255, 255, 0.35)',
-                        background:
-                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                        border: isLeader
+                          ? '1.5px solid rgba(254, 240, 138, 0.78)'
+                          : '1px solid rgba(255, 255, 255, 0.35)',
+                        background: isLeader
+                          ? 'linear-gradient(150deg, #FEF9C3 0%, #FDE047 16%, #F9A8D4 42%, #9333EA 74%, #3B0764 100%)'
+                          : 'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                         opacity: isFlipped ? 1 : 0,
                         visibility: isFlipped ? 'visible' : 'hidden',
                         pointerEvents: isFlipped ? 'auto' : 'none',
@@ -675,30 +751,42 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          background: `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
+                          background: isLeader
+                            ? `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(254,249,195,0.58) 0%, rgba(249,168,212,0.2) 34%, transparent 62%)`
+                            : `radial-gradient(circle at ${100 - cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
                       />
 
-                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/28 border-l border-white/25 flex flex-col items-center justify-between py-4 text-[#0A0A0A]">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-10 h-10 ring-1 ring-[#0A0A0A]/35 shadow-sm" />
+                      <div
+                        className={`absolute top-0 right-0 bottom-0 w-[48px] flex flex-col items-center justify-between py-3 text-[#0A0A0A] ${
+                          isLeader
+                            ? 'bg-[#FEF9C3]/42 border-l border-[#FEF08A]/55'
+                            : 'bg-white/28 border-l border-white/25'
+                        }`}
+                      >
+                        <div className="flex flex-col items-center gap-1.5 shrink-0">
+                          <UnicornMark
+                            className={`w-9 h-9 shadow-sm ${
+                              isLeader ? 'ring-2 ring-[#854D0E]/45' : 'ring-1 ring-[#0A0A0A]/35'
+                            }`}
+                          />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
+                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[15.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
                           </div>
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#0A0A0A]/25" />
                         <div
-                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#0A0A0A]/85"
+                          className="whitespace-nowrap shrink-0 text-[9px] font-extrabold tracking-[0.1em] uppercase text-[#0A0A0A]/85"
                           style={{ writingMode: 'vertical-rl' }}
                         >
-                          NHÀ UNICORN
+                          {isLeader ? 'THỦ LĨNH' : 'NHÀ UNICORN'}
                         </div>
-                        <div className="w-5 h-[1px] bg-[#0A0A0A]/25" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#0A0A0A]/25" />
                         <div
-                          className="text-[11px] font-extrabold tracking-[0.14em] uppercase"
+                          className="whitespace-nowrap shrink-0 text-[10px] font-extrabold tracking-[0.11em] uppercase"
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           VINH DANH
@@ -719,7 +807,9 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                                     : 'clamp(1.22rem, 4.7vw, 1.52rem)';
                             return (
                               <h3
-                                className="font-condensed-wrapped whitespace-nowrap font-extrabold text-[#BE185D] leading-[1.22] pb-0.5"
+                                className={`font-condensed-wrapped whitespace-nowrap font-extrabold leading-[1.22] pb-0.5 ${
+                                  isLeader ? 'text-[#422006]' : 'text-[#BE185D]'
+                                }`}
                                 style={{ fontSize: backNameSize }}
                               >
                                 {member.name}
@@ -727,7 +817,13 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                             );
                           })()}
 
-                          <div className="mt-2.5 divide-y divide-white/15 rounded-2xl border border-white/25 bg-[#0F172A]/60 px-3.5 py-0.5 backdrop-blur-md">
+                          <div
+                            className={`mt-2.5 divide-y divide-white/15 rounded-2xl border px-3.5 py-0.5 backdrop-blur-md ${
+                              isLeader
+                                ? 'border-[#FEF08A]/40 bg-[#1E0B36]/68'
+                                : 'border-white/25 bg-[#0F172A]/60'
+                            }`}
+                          >
                             {member.projects.slice(0, 5).map((proj, idx) => {
                               const cleanRole = stripScoreImpact(proj.role);
                               const cleanImpact = stripScoreImpact(proj.impact);

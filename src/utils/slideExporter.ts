@@ -13,6 +13,7 @@ import {
 import {
   getAllParticipatedProjects,
   getVibrantProjectTileColors,
+  isSuongLeader,
   stripScoreImpact,
 } from './unicornScoring';
 import {
@@ -818,11 +819,70 @@ async function renderSlide2Days(ctx: CanvasRenderingContext2D, member: MemberPro
   await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${formattedMinutes} PHÚT`);
 }
 
+function drawLeaderCrownBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  const bg = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+  bg.addColorStop(0, '#FEF08A');
+  bg.addColorStop(0.5, '#FACC15');
+  bg.addColorStop(1, '#F59E0B');
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.strokeStyle = '#FFFBEB';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Crisp 3-peak crown silhouette inside badge
+  const w = radius * 1.05;
+  const h = radius * 0.78;
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.5, cy + h * 0.42);
+  ctx.lineTo(cx - w * 0.56, cy - h * 0.25);
+  ctx.lineTo(cx - w * 0.22, cy + h * 0.05);
+  ctx.lineTo(cx, cy - h * 0.52);
+  ctx.lineTo(cx + w * 0.22, cy + h * 0.05);
+  ctx.lineTo(cx + w * 0.56, cy - h * 0.25);
+  ctx.lineTo(cx + w * 0.5, cy + h * 0.42);
+  ctx.closePath();
+  ctx.fillStyle = '#3B0764';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLeaderCardFoilOverlay(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  cw: number,
+  ch: number,
+  tlRadius: number,
+  otherRadius: number
+) {
+  // Subtle diagonal guilloché foil lines
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.075)';
+  ctx.lineWidth = 2;
+  for (let offset = -ch; offset < cw + ch; offset += 22) {
+    ctx.beginPath();
+    ctx.moveTo(cx + offset, cy);
+    ctx.lineTo(cx + offset - ch * 0.7, cy + ch);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 async function renderSlide3Personality(
   ctx: CanvasRenderingContext2D,
   member: MemberProfile,
   flipped = false
 ) {
+  const isLeader = isSuongLeader(member);
   ctx.fillStyle = '#151422';
   ctx.fillRect(0, 0, W, H);
   drawLiveThermalBackdrop(ctx, 'personality', W, H);
@@ -833,9 +893,13 @@ async function renderSlide3Personality(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#A5B4FC';
+  ctx.fillStyle = isLeader ? '#FDE68A' : '#A5B4FC';
   ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Thẻ tính cách 2026 của bạn', W / 2, 204);
+  ctx.fillText(
+    isLeader ? 'Thẻ Thủ Lĩnh Nhà Unicorn · 2026' : 'Thẻ tính cách 2026 của bạn',
+    W / 2,
+    204
+  );
 
   // Centered asymmetric card (no outer blurry box-shadow)
   const cw = 780;
@@ -846,14 +910,26 @@ async function renderSlide3Personality(
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-  cardGrad.addColorStop(0, '#FDE68A');
-  cardGrad.addColorStop(0.24, '#BAE6FD');
-  cardGrad.addColorStop(0.56, '#818CF8');
-  cardGrad.addColorStop(0.82, '#4F46E5');
-  cardGrad.addColorStop(1, '#312E81');
+  if (isLeader) {
+    cardGrad.addColorStop(0, '#FEF9C3');
+    cardGrad.addColorStop(0.16, '#FDE047');
+    cardGrad.addColorStop(0.42, '#F9A8D4');
+    cardGrad.addColorStop(0.74, '#9333EA');
+    cardGrad.addColorStop(1, '#3B0764');
+  } else {
+    cardGrad.addColorStop(0, '#FDE68A');
+    cardGrad.addColorStop(0.24, '#BAE6FD');
+    cardGrad.addColorStop(0.56, '#818CF8');
+    cardGrad.addColorStop(0.82, '#4F46E5');
+    cardGrad.addColorStop(1, '#312E81');
+  }
   ctx.fillStyle = cardGrad;
   ctx.fill();
   ctx.clip();
+
+  if (isLeader) {
+    drawLeaderCardFoilOverlay(ctx, cx, cy, cw, ch, 190, 32);
+  }
 
   // Contained subtle diagonal metallic sheen inside card frame
   const sheen = ctx.createLinearGradient(cx, cy, cx + cw * 0.85, cy + ch * 0.65);
@@ -867,16 +943,22 @@ async function renderSlide3Personality(
 
   // Right vertical strip
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.26)';
+  ctx.fillStyle = isLeader ? 'rgba(254,249,195,0.42)' : 'rgba(255,255,255,0.26)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.55)' : 'rgba(255,255,255,0.28)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx + cw - stripW, cy);
   ctx.lineTo(cx + cw - stripW, cy + ch);
   ctx.stroke();
 
-  await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(10,10,10,0.35)');
+  await drawUnicornBadge(
+    ctx,
+    cx + cw - stripW / 2,
+    cy + 84,
+    40,
+    isLeader ? 'rgba(133,77,14,0.48)' : 'rgba(10,10,10,0.35)'
+  );
 
   ctx.save();
   ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
@@ -887,8 +969,12 @@ async function renderSlide3Personality(
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(
     flipped
-      ? 'EDITION 2026  ·  UNICORN'
-      : '2026 WRAPPED  ·  TÍNH CÁCH',
+      ? isLeader
+        ? 'THỦ LĨNH · EDITION 2026'
+        : 'EDITION 2026  ·  UNICORN'
+      : isLeader
+        ? '2026 WRAPPED   ·   THỦ LĨNH'
+        : '2026 WRAPPED  ·  TÍNH CÁCH',
     0,
     0
   );
@@ -904,14 +990,37 @@ async function renderSlide3Personality(
     const py = cy + 68;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 6, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + (isLeader ? 10 : 6), 0, Math.PI * 2);
+    if (isLeader) {
+      const haloGrad = ctx.createLinearGradient(px, py, px + pSize, py + pSize);
+      haloGrad.addColorStop(0, '#FEF9C3');
+      haloGrad.addColorStop(0.5, '#FDE047');
+      haloGrad.addColorStop(1, '#F472B6');
+      ctx.fillStyle = haloGrad;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    }
     ctx.fill();
+    if (isLeader) {
+      ctx.beginPath();
+      ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 20, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.58)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
     ctx.restore();
     await drawMemberPortrait(ctx, member, px, py, pSize, true);
+    if (isLeader) {
+      drawLeaderCrownBadge(ctx, px + pSize / 2, py - 4, 34);
+    }
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
+    if (isLeader) {
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = '800 22px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('NGƯỜI ĐỨNG ĐẦU NHÀ UNICORN', contentX, cy + 564);
+    }
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 58px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     const archLines = wrapLines(ctx, member.personality.archetype, contentMaxW, 2);
@@ -920,7 +1029,7 @@ async function renderSlide3Personality(
     });
 
     const tagY = cy + 626 + archLines.length * 68 + 18;
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
     const tagLines = wrapLines(ctx, member.personality.tagline, contentMaxW, 3);
     tagLines.forEach((line, idx) => {
@@ -928,44 +1037,57 @@ async function renderSlide3Personality(
     });
 
     const divY = cy + 910;
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.58)' : 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(contentX, divY);
     ctx.lineTo(contentX + contentMaxW, divY);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
-    ctx.fillText('THÀNH VIÊN', contentX, divY + 52);
-    ctx.fillText('PHẨM CHẤT 2026', contentX + 286, divY + 52);
+    if (isLeader) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = '800 36px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+      ctx.fillText(member.name, contentX, divY + 58);
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    const frontNameLines = wrapLines(ctx, member.name, 264, 2);
-    frontNameLines.forEach((line, idx) => {
-      ctx.fillText(line, contentX, divY + 104 + idx * 38);
-    });
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '600 22px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(member.department, contentX, divY + 98);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('THÀNH VIÊN', contentX, divY + 52);
+      ctx.fillText('PHẨM CHẤT 2026', contentX + 286, divY + 52);
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-    const badgeLines = wrapLines(ctx, member.personality.badgeText, 276, 2);
-    badgeLines.forEach((line, idx) => {
-      ctx.fillText(line, contentX + 286, divY + 104 + idx * 36);
-    });
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.font = '600 21px "Be Vietnam Pro", sans-serif';
-    ctx.fillText(member.department, contentX + 286, divY + 104 + badgeLines.length * 36 + 8);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+      const frontNameLines = wrapLines(ctx, member.name, 264, 2);
+      frontNameLines.forEach((line, idx) => {
+        ctx.fillText(line, contentX, divY + 104 + idx * 38);
+      });
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+      const badgeLines = wrapLines(ctx, member.personality.badgeText, 276, 2);
+      badgeLines.forEach((line, idx) => {
+        ctx.fillText(line, contentX + 286, divY + 104 + idx * 36);
+      });
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '600 21px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(member.department, contentX + 286, divY + 104 + badgeLines.length * 36 + 8);
+    }
   } else {
     // BACK FACE (Hồ sơ năng lực + 3 thanh chỉ số Unicorn + Quote)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = 'rgba(30, 27, 75, 0.84)';
+    ctx.fillStyle = isLeader ? 'rgba(66, 32, 6, 0.85)' : 'rgba(30, 27, 75, 0.84)';
     ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
     const headerLines = wrapLines(
       ctx,
-      `HỒ SƠ NĂNG LỰC · ${member.name.toUpperCase()}`,
+      isLeader
+        ? `HỒ SƠ THỦ LĨNH · ${member.name.toUpperCase()}`
+        : `HỒ SƠ NĂNG LỰC · ${member.name.toUpperCase()}`,
       contentMaxW,
       2
     );
@@ -986,9 +1108,9 @@ async function renderSlide3Personality(
     const boxH = 420;
     ctx.save();
     drawRoundedRect(ctx, contentX, boxY, contentMaxW, boxH, 36);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.64)';
+    ctx.fillStyle = isLeader ? 'rgba(30, 11, 54, 0.68)' : 'rgba(15, 23, 42, 0.64)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.strokeStyle = isLeader ? 'rgba(254, 240, 138, 0.4)' : 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -1014,8 +1136,8 @@ async function renderSlide3Personality(
       const fillW = Math.max(barH, (barW * Math.min(100, Math.max(1, trait.score))) / 100);
       drawRoundedRect(ctx, barX, barY, fillW, barH, 9);
       const barGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-      barGrad.addColorStop(0, '#FDE68A');
-      barGrad.addColorStop(0.5, '#A7F3D0');
+      barGrad.addColorStop(0, isLeader ? '#FEF9C3' : '#FDE68A');
+      barGrad.addColorStop(0.5, isLeader ? '#F9A8D4' : '#A7F3D0');
       barGrad.addColorStop(1, '#BAE6FD');
       ctx.fillStyle = barGrad;
       ctx.fill();
@@ -1052,15 +1174,19 @@ async function renderSlide3Personality(
   // Crisp 3px border around card frame
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 32);
-  ctx.strokeStyle = 'rgba(255,255,255,0.38)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.78)' : 'rgba(255,255,255,0.38)';
+  ctx.lineWidth = isLeader ? 4 : 3;
   ctx.stroke();
   ctx.restore();
 
   // Foreground iridescent 4-point prism stars overlapping card borders for 3D depth
   drawPrismSparklesCanvas(ctx, PRISM_FG_CARD_STARS, cx, cy, cw, ch, true, 2.45);
 
-  await drawBrandFooter(ctx, '#A5B4FC', `${member.name.toUpperCase()} · ${member.personality.code}`);
+  await drawBrandFooter(
+    ctx,
+    isLeader ? '#FDE68A' : '#A5B4FC',
+    `${member.name.toUpperCase()} · ${member.personality.code}`
+  );
 }
 
 async function renderSlide4Projects(
@@ -1334,11 +1460,16 @@ async function renderSlide5RankCard(
   ctx.restore();
   drawPrismSparklesCanvas(ctx, PRISM_BG_STARS, 0, 0, W, H, false, 2.3);
 
+  const isLeader = isSuongLeader(member);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#A5B4FC';
+  ctx.fillStyle = isLeader ? '#FDE68A' : '#A5B4FC';
   ctx.font = '800 40px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Thẻ Vinh Danh 2026 của bạn', W / 2, 204);
+  ctx.fillText(
+    isLeader ? 'Thẻ Vinh Danh Thủ Lĩnh · 2026' : 'Thẻ Vinh Danh 2026 của bạn',
+    W / 2,
+    204
+  );
 
   // Centered asymmetric card (strictly clipped, no top-left blurry corner halo)
   const cw = 780;
@@ -1349,13 +1480,25 @@ async function renderSlide5RankCard(
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-  cardGrad.addColorStop(0, '#FDE68A');
-  cardGrad.addColorStop(0.22, '#A7F3D0');
-  cardGrad.addColorStop(0.6, '#6366F1');
-  cardGrad.addColorStop(1, '#4C1D95');
+  if (isLeader) {
+    cardGrad.addColorStop(0, '#FEF9C3');
+    cardGrad.addColorStop(0.16, '#FDE047');
+    cardGrad.addColorStop(0.42, '#F9A8D4');
+    cardGrad.addColorStop(0.74, '#9333EA');
+    cardGrad.addColorStop(1, '#3B0764');
+  } else {
+    cardGrad.addColorStop(0, '#FDE68A');
+    cardGrad.addColorStop(0.22, '#A7F3D0');
+    cardGrad.addColorStop(0.6, '#6366F1');
+    cardGrad.addColorStop(1, '#4C1D95');
+  }
   ctx.fillStyle = cardGrad;
   ctx.fill();
   ctx.clip();
+
+  if (isLeader) {
+    drawLeaderCardFoilOverlay(ctx, cx, cy, cw, ch, 190, 36);
+  }
 
   // Contained subtle diagonal metallic sheen inside clipped card
   const sheen5 = ctx.createLinearGradient(cx, cy, cx + cw * 0.85, cy + ch * 0.65);
@@ -1368,16 +1511,22 @@ async function renderSlide5RankCard(
   drawCardStardust(ctx, cx, cy, cw, ch, 64);
 
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.26)';
+  ctx.fillStyle = isLeader ? 'rgba(254,249,195,0.42)' : 'rgba(255,255,255,0.26)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
-  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.55)' : 'rgba(255,255,255,0.32)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx + cw - stripW, cy);
   ctx.lineTo(cx + cw - stripW, cy + ch);
   ctx.stroke();
 
-  await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(10,10,10,0.35)');
+  await drawUnicornBadge(
+    ctx,
+    cx + cw - stripW / 2,
+    cy + 84,
+    40,
+    isLeader ? 'rgba(133,77,14,0.48)' : 'rgba(10,10,10,0.35)'
+  );
 
   ctx.save();
   ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
@@ -1385,8 +1534,14 @@ async function renderSlide5RankCard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0A0A0A';
-  ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('2026 WRAPPED  ·  NHÀ UNICORN', 0, 0);
+  ctx.font = isLeader
+    ? '800 29px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif'
+    : '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  ctx.fillText(
+    isLeader ? '2026 WRAPPED   ·   THỦ LĨNH   ·   VINH DANH' : '2026 WRAPPED  ·  NHÀ UNICORN',
+    0,
+    0
+  );
   ctx.restore();
 
   const contentX = cx + 60;
@@ -1399,15 +1554,38 @@ async function renderSlide5RankCard(
     const py = cy + 68;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#CFFAFE';
+    ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + (isLeader ? 10 : 8), 0, Math.PI * 2);
+    if (isLeader) {
+      const haloGrad = ctx.createLinearGradient(px, py, px + pSize, py + pSize);
+      haloGrad.addColorStop(0, '#FEF9C3');
+      haloGrad.addColorStop(0.5, '#FDE047');
+      haloGrad.addColorStop(1, '#F472B6');
+      ctx.fillStyle = haloGrad;
+    } else {
+      ctx.fillStyle = '#CFFAFE';
+    }
     ctx.fill();
+    if (isLeader) {
+      ctx.beginPath();
+      ctx.arc(px + pSize / 2, py + pSize / 2, pSize / 2 + 20, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.58)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
     ctx.restore();
     await drawMemberPortrait(ctx, member, px, py, pSize, true);
+    if (isLeader) {
+      drawLeaderCrownBadge(ctx, px + pSize / 2, py - 4, 34);
+    }
 
-    // Full member name (single line, Unicorn pink)
+    // Full member name (single line)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
+    if (isLeader) {
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = '800 22px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('NGƯỜI ĐỨNG ĐẦU NHÀ UNICORN', contentX, cy + 516);
+    }
     let nameFontSize = 58;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     while (nameFontSize > 32 && ctx.measureText(member.name).width > contentMaxW) {
@@ -1416,8 +1594,8 @@ async function renderSlide5RankCard(
     }
     const nameStartY = cy + 566;
     ctx.save();
-    ctx.fillStyle = '#FF79C6';
-    ctx.shadowColor = 'rgba(244, 114, 182, 0.55)';
+    ctx.fillStyle = isLeader ? '#FEF08A' : '#FF79C6';
+    ctx.shadowColor = isLeader ? 'rgba(254, 240, 138, 0.48)' : 'rgba(244, 114, 182, 0.55)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 2;
     ctx.fillText(member.name, contentX, nameStartY);
@@ -1425,7 +1603,7 @@ async function renderSlide5RankCard(
 
     // Full "Thành viên trong nhà · Unicorn House 2026"
     const afterNameY = nameStartY;
-    ctx.fillStyle = '#FBCFE8';
+    ctx.fillStyle = isLeader ? 'rgba(255,255,255,0.95)' : '#FBCFE8';
     ctx.font = '600 28px "Be Vietnam Pro", sans-serif';
     const identityLine = `${member.role} · ${member.department}`;
     const identityLines = wrapLines(ctx, identityLine, contentMaxW, 2);
@@ -1434,7 +1612,7 @@ async function renderSlide5RankCard(
     });
 
     const divY = Math.max(cy + 876, afterNameY + 54 + identityLines.length * 38 + 26);
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.58)' : 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(contentX, divY);
@@ -1453,7 +1631,7 @@ async function renderSlide5RankCard(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = '#BE185D';
+    ctx.fillStyle = isLeader ? '#422006' : '#BE185D';
     let nameFontSize = 52;
     ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
     while (nameFontSize > 30 && ctx.measureText(member.name).width > contentMaxW) {
@@ -1467,9 +1645,9 @@ async function renderSlide5RankCard(
     const boxH = boxBottom - boxY;
     ctx.save();
     drawRoundedRect(ctx, contentX, boxY, contentMaxW, boxH, 36);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.64)';
+    ctx.fillStyle = isLeader ? 'rgba(30, 11, 54, 0.68)' : 'rgba(15, 23, 42, 0.64)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.strokeStyle = isLeader ? 'rgba(254, 240, 138, 0.4)' : 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -1536,8 +1714,8 @@ async function renderSlide5RankCard(
   // Crisp 3px border around card frame (no blurry outer glow)
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
-  ctx.strokeStyle = 'rgba(255,255,255,0.38)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = isLeader ? 'rgba(254,240,138,0.78)' : 'rgba(255,255,255,0.38)';
+  ctx.lineWidth = isLeader ? 4 : 3;
   ctx.stroke();
   ctx.restore();
 
@@ -1546,8 +1724,8 @@ async function renderSlide5RankCard(
 
   await drawBrandFooter(
     ctx,
-    '#67E8F9',
-    `${member.name.toUpperCase()} · THẺ VINH DANH 2026`
+    isLeader ? '#FDE68A' : '#67E8F9',
+    `${member.name.toUpperCase()} · ${isLeader ? 'THỦ LĨNH NHÀ UNICORN 2026' : 'THẺ VINH DANH 2026'}`
   );
 }
 
