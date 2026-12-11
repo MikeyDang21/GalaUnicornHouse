@@ -48,13 +48,25 @@ export const STARDUST_PARTICLES: StardustParticleSpec[] = Array.from(
   }
 );
 
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth <= 768 ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
+
 export const StardustOverlay: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const isMobile = isMobileViewport();
+  const particles = isMobile ? STARDUST_PARTICLES.slice(0, 14) : STARDUST_PARTICLES;
+
   return (
     <div
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-[12] overflow-hidden select-none ${className}`}
     >
-      {STARDUST_PARTICLES.map((p) => (
+      {particles.map((p) => (
         <span
           key={p.id}
           className="stardust-drift absolute rounded-full"
@@ -65,7 +77,8 @@ export const StardustOverlay: React.FC<{ className?: string }> = ({ className = 
               width: `${p.size}px`,
               height: `${p.size}px`,
               backgroundColor: p.color,
-              boxShadow: p.size >= 2.5 ? `0 0 ${Math.round(p.size * 2.2)}px ${p.color}` : 'none',
+              boxShadow:
+                !isMobile && p.size >= 2.5 ? `0 0 ${Math.round(p.size * 2.2)}px ${p.color}` : 'none',
               animationDuration: `${p.duration}s`,
               animationDelay: `${p.delay}s`,
               '--dust-op-low': String(p.opLow),

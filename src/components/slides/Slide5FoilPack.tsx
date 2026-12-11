@@ -35,32 +35,38 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
   const packRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768);
+
   // Shimmering holographic stardust particles circulating around the pack
   const orbitParticles = useMemo(() => {
     const colors = ['#CFFAFE', '#06B6D4', '#8B5CF6', '#FBBF24', '#FFFFFF'];
-    return Array.from({ length: 32 }, (_, i) => {
-      const angle = (i / 32) * Math.PI * 2;
+    const count = isMobile ? 12 : 24;
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2;
       const radiusX = 36 + (i % 4) * 6;
       const radiusY = 38 + (i % 3) * 5;
       return {
         id: i,
         x: 50 + Math.cos(angle) * radiusX,
         y: 50 + Math.sin(angle) * radiusY,
-        dx: Math.cos(angle + 1.2) * 14,
-        dy: Math.sin(angle + 1.2) * 14,
+        dx: Math.round(Math.cos(angle + 1.2) * 14),
+        dy: Math.round(Math.sin(angle + 1.2) * 14),
         size: i % 4 === 0 ? 4 : i % 2 === 0 ? 2.5 : 1.8,
         color: colors[i % colors.length],
         duration: 3.4 + (i % 5) * 0.65,
         delay: (i % 7) * 0.3,
       };
     });
-  }, []);
+  }, [isMobile]);
 
   // Holographic confetti pieces erupting when the top crimp tears off
   const confettiBurst = useMemo(() => {
     const colors = ['#CFFAFE', '#FDE68A', '#DDD6FE', '#FCE7F3', '#67E8F9', '#A7F3D0', '#FFFFFF'];
-    return Array.from({ length: 28 }, (_, i) => {
-      const angle = (i / 28) * Math.PI * 2 + (i % 3) * 0.15;
+    const count = isMobile ? 16 : 24;
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.15;
       const dist = 120 + (i % 5) * 38;
       return {
         id: i,
@@ -73,11 +79,12 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
         isDiamond: i % 3 === 0,
       };
     });
-  }, []);
+  }, [isMobile]);
 
   // Fine twinkling micro-glitter sparkles inside the revealed rank card
   const cardGlitter = useMemo(() => {
-    return Array.from({ length: 64 }, (_, i) => {
+    const count = isMobile ? 22 : 42;
+    return Array.from({ length: count }, (_, i) => {
       const s1 = ((i * 71 + 19) % 100) / 100;
       const s2 = ((i * 43 + 53) % 100) / 100;
       return {
@@ -88,7 +95,7 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
         opacity: 0.32 + (i % 4) * 0.17,
       };
     });
-  }, []);
+  }, [isMobile]);
 
   const triggerOpen = () => {
     if (phase !== 'sealed') return;
@@ -213,32 +220,26 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
       {/* Background slender silver 4-point stars */}
       <PrismSparklesLayer layer="background" />
 
-      {/* Circulating shimmering holographic stardust particles */}
+      {/* Circulating shimmering holographic stardust particles (pure CSS animation) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         {orbitParticles.map((p) => (
-          <motion.span
+          <span
             key={p.id}
-            animate={{
-              x: [0, p.dx, 0],
-              y: [0, p.dy, 0],
-              opacity: [0.25, 0.85, 0.25],
-              scale: [0.75, 1.3, 0.75],
-            }}
-            transition={{
-              duration: p.duration,
-              repeat: Infinity,
-              delay: p.delay,
-              ease: 'easeInOut',
-            }}
-            className="absolute rounded-full"
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              backgroundColor: p.color,
-              boxShadow: `0 0 10px ${p.color}`,
-            }}
+            className="orbit-particle-float absolute rounded-full"
+            style={
+              {
+                left: `${p.x}%`,
+                top: `${p.y}%`,
+                width: `${p.size}px`,
+                height: `${p.size}px`,
+                backgroundColor: p.color,
+                boxShadow: isMobile ? 'none' : `0 0 10px ${p.color}`,
+                animationDuration: `${p.duration}s`,
+                animationDelay: `${-p.delay}s`,
+                '--orbit-dx': `${p.dx}px`,
+                '--orbit-dy': `${p.dy}px`,
+              } as React.CSSProperties
+            }
           />
         ))}
       </div>
@@ -538,26 +539,28 @@ export const Slide5FoilPack: React.FC<Slide5FoilPackProps> = ({
                         }}
                       />
 
-                      {/* Animated micro-glitter sparkles inside card */}
+                      {/* Animated micro-glitter sparkles inside card (pure CSS animation) */}
                       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                         {cardGlitter.map((dot, idx) => (
-                          <motion.span
+                          <span
                             key={idx}
-                            animate={{ opacity: [dot.opacity * 0.3, dot.opacity, dot.opacity * 0.3] }}
-                            transition={{
-                              duration: 2.1 + (idx % 4) * 0.45,
-                              repeat: Infinity,
-                              delay: dot.delay,
-                              ease: 'easeInOut',
-                            }}
-                            className="absolute rounded-full bg-white"
-                            style={{
-                              left: `${dot.x}%`,
-                              top: `${dot.y}%`,
-                              width: `${dot.size}px`,
-                              height: `${dot.size}px`,
-                              boxShadow: dot.size > 2 ? '0 0 6px rgba(255,255,255,0.9)' : 'none',
-                            }}
+                            className="glitter-twinkle absolute rounded-full bg-white"
+                            style={
+                              {
+                                left: `${dot.x}%`,
+                                top: `${dot.y}%`,
+                                width: `${dot.size}px`,
+                                height: `${dot.size}px`,
+                                boxShadow:
+                                  !isMobile && dot.size > 2
+                                    ? '0 0 6px rgba(255,255,255,0.9)'
+                                    : 'none',
+                                animationDuration: `${2.1 + (idx % 4) * 0.45}s`,
+                                animationDelay: `${-dot.delay}s`,
+                                '--glitter-low': String((dot.opacity * 0.3).toFixed(2)),
+                                '--glitter-high': String(dot.opacity.toFixed(2)),
+                              } as React.CSSProperties
+                            }
                           />
                         ))}
                       </div>

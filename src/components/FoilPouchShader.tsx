@@ -173,8 +173,6 @@ const FRAGMENT_SHADER = `
   }
 `;
 
-const TARGET_FRAME_INTERVAL_MS = 1000 / 40;
-
 function isMobileViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -201,11 +199,15 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const mobile = isMobileViewport();
+    const frameIntervalMs = mobile ? 1000 / 20 : 1000 / 32;
+
     const gl = canvas.getContext('webgl', {
       alpha: false,
-      antialias: true,
+      antialias: !mobile,
       depth: false,
       stencil: false,
+      preserveDrawingBuffer: false,
       powerPreference: 'low-power',
     });
     if (!gl) return;
@@ -259,7 +261,7 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
     let lastTickNow = performance.now();
 
     const resize = () => {
-      const maxDpr = isMobileViewport() ? 1.25 : 1.5;
+      const maxDpr = isMobileViewport() ? 0.85 : 1.25;
       const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -293,14 +295,14 @@ export const FoilPouchShader: React.FC<FoilPouchShaderProps> = ({
         rafId = 0;
         return;
       }
-      if (lastRenderNow === 0 || now - lastRenderNow >= TARGET_FRAME_INTERVAL_MS) {
+      if (lastRenderNow === 0 || now - lastRenderNow >= frameIntervalMs) {
         const dt = Math.min(0.1, Math.max(0, (now - lastTickNow) * 0.001));
         elapsedSec += dt;
         lastTickNow = now;
         lastRenderNow =
           lastRenderNow === 0
             ? now
-            : now - ((now - lastRenderNow) % TARGET_FRAME_INTERVAL_MS);
+            : now - ((now - lastRenderNow) % frameIntervalMs);
         drawFrame(elapsedSec);
       }
       rafId = requestAnimationFrame(tick);

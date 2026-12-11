@@ -34,6 +34,11 @@ type ThermalCaptureHandler = (
 ) => boolean;
 
 let activeThermalCapture: ThermalCaptureHandler | null = null;
+let activeInteractionSetter: ((interaction: ShaderInteraction) => void) | null = null;
+
+export function updateThermalShaderInteraction(interaction: ShaderInteraction): void {
+  activeInteractionSetter?.(interaction);
+}
 
 /**
  * Captures the live rendered shader frame directly from ThermalShaderCanvas
@@ -108,7 +113,7 @@ const FRAGMENT_SHADER = `
     float v = 0.0;
     float a = 0.5;
     mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p = rot * p * 2.02;
       a *= 0.5;
@@ -412,12 +417,16 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    activeInteractionSetter = (next) => {
+      interactionRef.current = next;
+    };
+
     const gl = canvas.getContext('webgl', {
       alpha: false,
       antialias: false,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: 'low-power',
     });
 
@@ -477,7 +486,8 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
 
     const resize = () => {
       const mobile = isMobileViewport();
-      const maxDpr = mobile ? 1.0 : 1.5;
+      // Smooth thermal contours scale cleanly via GPU bilinear filtering at 0.55 DPR on mobile (~70% less fragment shading)
+      const maxDpr = mobile ? 0.55 : 1.25;
       const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -533,8 +543,16 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
         return;
       }
 
-      // Strictly cap at 30fps on mobile to stay cool and preserve battery
-      const frameIntervalMs = isMobileViewport() ? 1000 / 30 : 1000 / 36;
+      const mobile = isMobileViewport();
+      const isTransitioning = transitionRef.current.mix < 1;
+      // 18fps steady / 26fps during transitions on mobile keeps phone cool while smooth
+      const frameIntervalMs = mobile
+        ? isTransitioning
+          ? 1000 / 26
+          : 1000 / 18
+        : isTransitioning
+          ? 1000 / 36
+          : 1000 / 30;
       if (lastRenderNow === 0 || now - lastRenderNow >= frameIntervalMs) {
         const dt = Math.min(0.1, Math.max(0, (now - lastTickNow) * 0.001));
         activeElapsedSec += dt;
@@ -604,6 +622,7 @@ export const ThermalShaderCanvas: React.FC<ThermalShaderCanvasProps> = ({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       activeThermalCapture = null;
+      activeInteractionSetter = null;
       syncLoopRef.current = null;
       drawOnceRef.current = null;
       document.removeEventListener('visibilitychange', syncLoop);

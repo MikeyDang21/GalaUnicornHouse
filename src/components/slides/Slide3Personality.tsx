@@ -28,11 +28,15 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
   const cardRef = useRef<HTMLDivElement | null>(null);
 
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768);
+
   // Deterministic twinkling stardust specks matching the Spotify Wrapped 2026 card surface
   const stardust = useMemo(() => {
     const dots: { x: number; y: number; size: number; delay: number; opacity: number }[] = [];
-    for (let i = 0; i < 68; i++) {
-      // Concentrate stardust across diagonal & lower half of card
+    const count = isMobile ? 24 : 44;
+    for (let i = 0; i < count; i++) {
       const seed1 = ((i * 73 + 17) % 100) / 100;
       const seed2 = ((i * 41 + 59) % 100) / 100;
       const y = 24 + seed2 * 73;
@@ -46,7 +50,7 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
       });
     }
     return dots;
-  }, []);
+  }, [isMobile]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = cardRef.current;
@@ -197,26 +201,26 @@ export const Slide3Personality: React.FC<Slide3PersonalityProps> = ({
               }}
             />
 
-            {/* Fine twinkling stardust/glitter particles */}
+            {/* Fine twinkling stardust/glitter particles (pure CSS animation) */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               {stardust.map((dot, idx) => (
-                <motion.span
+                <span
                   key={idx}
-                  animate={{ opacity: [dot.opacity * 0.35, dot.opacity, dot.opacity * 0.35] }}
-                  transition={{
-                    duration: 2.2 + (idx % 4) * 0.5,
-                    repeat: Infinity,
-                    delay: dot.delay,
-                    ease: 'easeInOut',
-                  }}
-                  className="absolute rounded-full bg-white"
-                  style={{
-                    left: `${dot.x}%`,
-                    top: `${dot.y}%`,
-                    width: `${dot.size}px`,
-                    height: `${dot.size}px`,
-                    boxShadow: dot.size > 2 ? '0 0 6px rgba(255,255,255,0.9)' : 'none',
-                  }}
+                  className="glitter-twinkle absolute rounded-full bg-white"
+                  style={
+                    {
+                      left: `${dot.x}%`,
+                      top: `${dot.y}%`,
+                      width: `${dot.size}px`,
+                      height: `${dot.size}px`,
+                      boxShadow:
+                        !isMobile && dot.size > 2 ? '0 0 6px rgba(255,255,255,0.9)' : 'none',
+                      animationDuration: `${2.2 + (idx % 4) * 0.5}s`,
+                      animationDelay: `${-dot.delay}s`,
+                      '--glitter-low': String((dot.opacity * 0.35).toFixed(2)),
+                      '--glitter-high': String(dot.opacity.toFixed(2)),
+                    } as React.CSSProperties
+                  }
                 />
               ))}
             </div>

@@ -435,24 +435,25 @@ export const StoryStage: React.FC<StoryStageProps> = ({
                 >
                   <span className="flex h-3 shrink-0 items-center gap-[2px]" aria-hidden="true">
                     {[
-                      { min: 3, max: 10, dur: 0.68, delay: 0 },
-                      { min: 4, max: 11, dur: 0.82, delay: 0.14 },
-                      { min: 3, max: 9, dur: 0.74, delay: 0.26 },
-                      { min: 4, max: 10, dur: 0.88, delay: 0.1 },
+                      { h: 10, dur: 0.68, delay: 0 },
+                      { h: 11, dur: 0.82, delay: 0.14 },
+                      { h: 9, dur: 0.74, delay: 0.26 },
+                      { h: 10, dur: 0.88, delay: 0.1 },
                     ].map((b, i) => (
-                      <motion.span
+                      <span
                         key={i}
-                        animate={waveActive ? { height: [b.min, b.max, b.min] } : { height: 2.5 }}
-                        transition={
+                        style={
                           waveActive
-                            ? { duration: b.dur, repeat: Infinity, delay: b.delay, ease: 'easeInOut' }
-                            : { duration: 0.2 }
+                            ? {
+                                height: `${b.h}px`,
+                                animationDuration: `${b.dur}s`,
+                                animationDelay: `${b.delay}s`,
+                              }
+                            : { height: '2.5px' }
                         }
                         className={`w-[2px] rounded-full ${
                           waveActive
-                            ? i % 2 === 0
-                              ? 'bg-[#D9F99D]'
-                              : 'bg-[#22D3EE]'
+                            ? `eq-wave-bar ${i % 2 === 0 ? 'bg-[#D9F99D]' : 'bg-[#22D3EE]'}`
                             : 'bg-white/40'
                         }`}
                       />
@@ -588,12 +589,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               disabled={downloadState === 'saving'}
               aria-label="Lưu ảnh slide này"
               style={{
-                background: 'rgba(15, 15, 20, 0.82)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
+                background: 'rgba(15, 15, 20, 0.86)',
                 border: '1px solid rgba(255, 255, 255, 0.22)',
               }}
-              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               {downloadState === 'saved' ? (
                 <>
@@ -657,12 +656,10 @@ export const StoryStage: React.FC<StoryStageProps> = ({
               }}
               aria-label="Chia sẻ slide này"
               style={{
-                background: 'rgba(15, 15, 20, 0.82)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
+                background: 'rgba(15, 15, 20, 0.86)',
                 border: '1px solid rgba(255, 255, 255, 0.22)',
               }}
-              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Chia sẻ</span>
@@ -720,42 +717,30 @@ export const StoryStage: React.FC<StoryStageProps> = ({
 };
 
 const WAVE_BARS = [
-  { min: 4, max: 11, duration: 0.78, delay: 0 },
-  { min: 6, max: 16, duration: 0.92, delay: 0.14 },
-  { min: 5, max: 18, duration: 0.84, delay: 0.28 },
-  { min: 6, max: 15, duration: 0.96, delay: 0.18 },
-  { min: 4, max: 10, duration: 0.8, delay: 0.06 },
+  { max: 11, duration: 0.78, delay: 0 },
+  { max: 16, duration: 0.92, delay: 0.14 },
+  { max: 18, duration: 0.84, delay: 0.28 },
+  { max: 15, duration: 0.96, delay: 0.18 },
+  { max: 10, duration: 0.8, delay: 0.06 },
 ];
 
 const MusicWaveIcon: React.FC<{ active: boolean }> = ({ active }) => (
   <span className="flex h-[18px] items-center justify-center gap-[2.5px]" aria-hidden="true">
     {WAVE_BARS.map((bar, i) => (
-      <motion.span
+      <span
         key={i}
-        animate={
+        style={
           active
             ? {
-                height: [
-                  bar.min,
-                  bar.max,
-                  Math.round((bar.min + bar.max) * 0.55),
-                  bar.max - 2,
-                  bar.min,
-                ],
+                height: `${bar.max}px`,
+                animationDuration: `${bar.duration}s`,
+                animationDelay: `${bar.delay}s`,
               }
-            : { height: 3 }
+            : { height: '3px' }
         }
-        transition={
-          active
-            ? {
-                duration: bar.duration,
-                repeat: Infinity,
-                delay: bar.delay,
-                ease: 'easeInOut',
-              }
-            : { duration: 0.2 }
-        }
-        className={`w-[2.5px] rounded-full ${active ? 'bg-[#D9F99D]' : 'bg-white/45'}`}
+        className={`w-[2.5px] rounded-full ${
+          active ? 'eq-wave-bar bg-[#D9F99D]' : 'bg-white/45'
+        }`}
       />
     ))}
   </span>

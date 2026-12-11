@@ -230,6 +230,60 @@
   animation-iteration-count: infinite;
 }
 
+/* Orbiting Foil Pack Particles (pure CSS transform + opacity, zero JS RAF overhead) */
+@keyframes orbitParticleFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(var(--orbit-dx, 8px), var(--orbit-dy, -8px), 0) scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+.orbit-particle-float {
+  animation-name: orbitParticleFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Card Micro-Glitter Twinkle (pure CSS opacity, zero JS RAF overhead) */
+@keyframes glitterTwinkle {
+  0%,
+  100% {
+    opacity: var(--glitter-low, 0.15);
+  }
+  50% {
+    opacity: var(--glitter-high, 0.75);
+  }
+}
+
+.glitter-twinkle {
+  animation-name: glitterTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Now-Playing Equalizer Wave Bar (pure CSS transform scaleY, GPU composited) */
+@keyframes eqWaveBounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-wave-bar {
+  transform-origin: center center;
+  animation-name: eqWaveBounce;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 /* Vintage CRT / Analog TV Static Noise Motion (GPU translate3d steps) */
 @keyframes tvStaticJitter {
   0% {
@@ -260,9 +314,31 @@
   animation: tvStaticJitter 0.42s steps(1, end) infinite;
 }
 
+/* Mobile GPU & Thermal Optimizations: avoid excessive compositor layer promotion & full-frame Gaussian blurs */
+@media (pointer: coarse), (max-width: 768px) {
+  .stardust-drift,
+  .prism-star-float {
+    will-change: auto;
+  }
+
+  .tv-static-grain {
+    animation-duration: 0.78s;
+  }
+
+  .backdrop-blur-md,
+  .backdrop-blur-xl {
+    --tw-backdrop-blur: blur(4px);
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .prism-star-float,
   .stardust-drift,
+  .orbit-particle-float,
+  .glitter-twinkle,
+  .eq-wave-bar,
   .tv-static-grain {
     animation: none !important;
   }

@@ -37,6 +37,7 @@ import {
   ShaderInteraction,
   ThermalShaderCanvas,
   ThermalVariant,
+  updateThermalShaderInteraction,
 } from './components/ThermalShaderCanvas';
 import { FilmGrainOverlay } from './components/FilmGrainOverlay';
 import { StardustOverlay } from './components/StardustOverlay';
@@ -116,11 +117,9 @@ export default function App() {
     return '';
   });
   const [thermalVariant, setThermalVariant] = useState<ThermalVariant>('selector');
-  const [shaderInteraction, setShaderInteraction] = useState<ShaderInteraction>({
-    nx: 0,
-    ny: 0,
-    impulse: 0,
-  });
+  const handleShaderInteraction = useCallback((next: ShaderInteraction) => {
+    updateThermalShaderInteraction(next);
+  }, []);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [activeProjectTrack, setActiveProjectTrack] = useState<WrappedMusicTrack | null>(null);
@@ -841,7 +840,6 @@ export default function App() {
                 ? thermalVariant
                 : 'selector'
           }
-          interaction={shaderInteraction}
           paused={
             route === 'admin' ||
             ((route === 'story' || route === 'alumni-story') && isShareModalOpen)
@@ -874,7 +872,7 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onBackHome={handleExitStory}
             onVariantChange={setIntroThermalVariant}
-            onShaderInteraction={setShaderInteraction}
+            onShaderInteraction={handleShaderInteraction}
             onComplete={() => setShowIntroSting(false)}
           />
         )}
@@ -900,7 +898,7 @@ export default function App() {
               setShowIntroSting(true);
             }}
             onVariantChange={setThermalVariant}
-            onShaderInteraction={setShaderInteraction}
+            onShaderInteraction={handleShaderInteraction}
             onShareOpenChange={setIsShareModalOpen}
           />
         )}
@@ -925,7 +923,7 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onExit={handleExitStory}
             onVariantChange={setThermalVariant}
-            onShaderInteraction={setShaderInteraction}
+            onShaderInteraction={handleShaderInteraction}
             onShareOpenChange={setIsShareModalOpen}
           />
         )}

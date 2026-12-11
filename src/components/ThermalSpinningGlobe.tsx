@@ -478,7 +478,12 @@ export const ThermalSpinningGlobe: React.FC = () => {
     let rafId = 0;
     let lastRenderNow = 0;
     let lastTickNow = performance.now();
-    const frameIntervalMs = 1000 / 30;
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches ||
+        window.innerWidth <= 768 ||
+        /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+    const frameIntervalMs = isMobile ? 1000 / 18 : 1000 / 28;
 
     const tick = (now: number) => {
       if (document.hidden) {

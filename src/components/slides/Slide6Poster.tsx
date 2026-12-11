@@ -212,12 +212,10 @@ export const Slide6Poster: React.FC<Slide6PosterProps> = ({
                   onOpenShare();
                 }}
                 style={{
-                  background: 'rgba(15, 15, 20, 0.82)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
+                  background: 'rgba(15, 15, 20, 0.86)',
                   border: '1px solid rgba(255, 255, 255, 0.22)',
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-extrabold text-white transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-extrabold text-white backdrop-blur-md transition-transform hover:brightness-110 active:scale-[0.97] cursor-pointer whitespace-nowrap"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>Chia sẻ</span>

@@ -122,11 +122,9 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
               autoComplete="name"
               style={{
                 background: 'rgba(255, 255, 255, 0.1)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
                 border: '1px solid rgba(255, 255, 255, 0.25)',
               }}
-              className="h-12 w-full rounded-xl px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/55 transition-colors focus:!border-[#D9F99D] focus:outline-none"
+              className="h-12 w-full rounded-xl px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/55 backdrop-blur-md transition-colors focus:!border-[#D9F99D] focus:outline-none"
             />
           </div>
 
@@ -148,11 +146,9 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
                 autoFocus
                 style={{
                   background: 'rgba(255, 255, 255, 0.08)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
                   border: '1px solid rgba(253, 230, 138, 0.5)',
                 }}
-                className="h-12 w-full rounded-xl px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/50 transition-colors focus:!border-[#FDE68A] focus:outline-none"
+                className="h-12 w-full rounded-xl px-4 text-[15px] font-semibold text-white placeholder:font-normal placeholder:text-white/50 backdrop-blur-md transition-colors focus:!border-[#FDE68A] focus:outline-none"
               />
             </motion.div>
           )}
@@ -183,11 +179,9 @@ export const HomeEntry: React.FC<HomeEntryProps> = ({
             onClick={onPlayDemo}
             style={{
               background: 'rgba(255, 255, 255, 0.08)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
               border: '1px solid rgba(255, 255, 255, 0.18)',
             }}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-[13.5px] font-bold text-[#F4F4F5] transition-colors hover:bg-white/15 active:scale-[0.98] cursor-pointer"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-[13.5px] font-bold text-[#F4F4F5] backdrop-blur-md transition-colors hover:bg-white/15 active:scale-[0.98] cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 fill-current text-[#D9F99D]" />
             <span>Xem Demo Wrapped</span>
