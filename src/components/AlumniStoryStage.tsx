@@ -832,28 +832,38 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       initial={{ opacity: 0, scale: 0.92, y: 18 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                      className="relative z-10 mb-[clamp(14px,2.4dvh,24px)] flex max-h-[clamp(172px,25dvh,240px)] max-w-[84%] items-center justify-center overflow-hidden rounded-2xl ring-2 ring-[#F9A8D4]/65 bg-[#141418]/45 shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+                      className="relative z-10 mb-[clamp(14px,2.4dvh,24px)] flex max-h-[clamp(176px,25.5dvh,244px)] max-w-[85%] items-center justify-center rounded-[18px] p-[3.5px] shadow-[0_24px_60px_rgba(236,72,153,0.48),0_0_28px_rgba(34,211,238,0.34)]"
+                      style={{
+                        background:
+                          'linear-gradient(135deg, #FDE047 0%, #FB7185 28%, #EC4899 52%, #8B5CF6 76%, #22D3EE 100%)',
+                      }}
                     >
-                      <img
-                        src={alumni.portraitUrl}
-                        alt={founderDisplayName}
-                        referrerPolicy="no-referrer"
-                        decoding="async"
-                        onError={() => setFailedFounderUrl(alumni.portraitUrl)}
-                        className="block h-auto w-auto max-h-[clamp(172px,25dvh,240px)] max-w-full object-contain"
-                      />
+                      <div className="flex max-h-[clamp(168px,24.5dvh,236px)] max-w-full items-center justify-center overflow-hidden rounded-[14.5px] bg-[#141418]/55">
+                        <img
+                          src={alumni.portraitUrl}
+                          alt={founderDisplayName}
+                          referrerPolicy="no-referrer"
+                          decoding="async"
+                          onError={() => setFailedFounderUrl(alumni.portraitUrl)}
+                          className="block h-auto w-auto max-h-[clamp(168px,24.5dvh,236px)] max-w-full object-contain"
+                        />
+                      </div>
                     </motion.div>
                   ) : (
                     <motion.div
                       initial={{ opacity: 0, scale: 0.92, y: 18 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                      className="relative z-10 mb-[clamp(14px,2.4dvh,24px)] h-[clamp(150px,22dvh,212px)] w-[clamp(150px,22dvh,212px)] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+                      className="relative z-10 mb-[clamp(14px,2.4dvh,24px)] h-[clamp(150px,22dvh,212px)] w-[clamp(150px,22dvh,212px)] rounded-[18px] p-[3.5px] shadow-[0_24px_60px_rgba(236,72,153,0.48),0_0_28px_rgba(34,211,238,0.34)]"
+                      style={{
+                        background:
+                          'linear-gradient(135deg, #FDE047 0%, #FB7185 28%, #EC4899 52%, #8B5CF6 76%, #22D3EE 100%)',
+                      }}
                     >
                       <MemberPortrait
                         member={{ ...alumni, name: founderDisplayName }}
-                        className="h-full w-full ring-2 ring-[#F9A8D4]/60"
-                        roundedClass="rounded-2xl"
+                        className="h-full w-full"
+                        roundedClass="rounded-[14.5px]"
                         fit="contain"
                         alt={founderDisplayName}
                       />
@@ -1260,16 +1270,21 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             borderTopRightRadius: '14px',
                             borderBottomRightRadius: '14px',
                             borderBottomLeftRadius: '14px',
-                            border: '1px solid rgba(255, 255, 255, 0.35)',
-                            background:
-                              'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                            border: isFounder
+                              ? '1.5px solid rgba(254, 240, 138, 0.72)'
+                              : '1px solid rgba(255, 255, 255, 0.35)',
+                            background: isFounder
+                              ? 'linear-gradient(135deg, #FDE047 0%, #FB7185 24%, #EC4899 48%, #8B5CF6 74%, #06B6D4 100%)'
+                              : 'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                           }}
                         >
                           <div
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                             style={{
-                              background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
+                              background: isFounder
+                                ? `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(254,240,138,0.58) 0%, rgba(236,72,153,0.24) 34%, rgba(34,211,238,0.16) 56%, transparent 72%)`
+                                : `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                             }}
                           />
 
@@ -1280,7 +1295,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             {cardGlitter.map((dot, idx) => (
                               <span
                                 key={idx}
-                                className="glitter-twinkle absolute rounded-full bg-white"
+                                className={`glitter-twinkle absolute rounded-full ${
+                                  isFounder && idx % 3 === 0
+                                    ? 'bg-[#FEF08A]'
+                                    : isFounder && idx % 3 === 1
+                                      ? 'bg-[#67E8F9]'
+                                      : 'bg-white'
+                                }`}
                                 style={
                                   {
                                     left: `${dot.x}%`,
@@ -1301,26 +1322,32 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                             ))}
                           </div>
 
-                          <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/35 border-l border-[#F9A8D4]/35 flex flex-col items-center justify-between py-4 text-[#831843] z-20">
-                            <div className="flex flex-col items-center gap-1.5">
-                              <UnicornMark className="w-10 h-10 ring-1 ring-[#831843]/35 shadow-sm" />
+                          <div
+                            className={`absolute top-0 right-0 bottom-0 w-[48px] flex flex-col items-center justify-between py-3 z-20 ${
+                              isFounder
+                                ? 'bg-[#FFFDF5]/50 border-l border-[#FDE047]/65 text-[#701A75]'
+                                : 'bg-white/35 border-l border-[#F9A8D4]/35 text-[#831843]'
+                            }`}
+                          >
+                            <div className="flex flex-col items-center gap-1.5 shrink-0">
+                              <UnicornMark className="w-9 h-9 ring-1 ring-[#831843]/35 shadow-sm" />
                               <div
-                                className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
+                                className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[15.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
                                 style={{ writingMode: 'vertical-rl' }}
                               >
                                 2026 WRAPPED
                               </div>
                             </div>
-                            <div className="w-5 h-[1px] bg-[#831843]/30" />
+                            <div className="w-5 h-[1px] shrink-0 bg-[#831843]/30" />
                             <div
-                              className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#831843]/85"
+                              className="whitespace-nowrap shrink-0 text-[9px] font-extrabold tracking-[0.1em] uppercase opacity-85"
                               style={{ writingMode: 'vertical-rl' }}
                             >
                               KHOẢNH KHẮC
                             </div>
-                            <div className="w-5 h-[1px] bg-[#831843]/30" />
+                            <div className="w-5 h-[1px] shrink-0 bg-[#831843]/30" />
                             <div
-                              className="text-[12px] font-extrabold tabular-nums"
+                              className="whitespace-nowrap shrink-0 text-[11px] font-extrabold tabular-nums"
                               style={{ writingMode: 'vertical-rl' }}
                             >
                               {galleryPhotos.length > 0
@@ -1341,12 +1368,29 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                     transition={{ duration: 0.22, ease: 'easeOut' }}
                                     className="flex h-full w-full items-center justify-center"
                                   >
-                                    <img
-                                      src={activePhoto.src}
-                                      alt={`Khoảnh khắc cùng ${fullName} số ${activePhoto.order}`}
-                                      draggable={false}
-                                      className="h-auto w-auto max-h-full max-w-full rounded-2xl object-contain shadow-[0_12px_28px_rgba(15,23,42,0.38)] select-none"
-                                    />
+                                    {isFounder ? (
+                                      <div
+                                        className="flex max-h-full max-w-full items-center justify-center rounded-[18px] p-[3px] shadow-[0_14px_34px_rgba(236,72,153,0.42),0_0_20px_rgba(34,211,238,0.28)]"
+                                        style={{
+                                          background:
+                                            'linear-gradient(135deg, #FDE047 0%, #FF4DA6 36%, #22D3EE 72%, #A855F7 100%)',
+                                        }}
+                                      >
+                                        <img
+                                          src={activePhoto.src}
+                                          alt={`Khoảnh khắc cùng ${fullName} số ${activePhoto.order}`}
+                                          draggable={false}
+                                          className="h-auto w-auto max-h-full max-w-full rounded-[15px] object-contain select-none"
+                                        />
+                                      </div>
+                                    ) : (
+                                      <img
+                                        src={activePhoto.src}
+                                        alt={`Khoảnh khắc cùng ${fullName} số ${activePhoto.order}`}
+                                        draggable={false}
+                                        className="h-auto w-auto max-h-full max-w-full rounded-2xl object-contain shadow-[0_12px_28px_rgba(15,23,42,0.38)] select-none"
+                                      />
+                                    )}
                                   </motion.div>
                                 </AnimatePresence>
 
@@ -1371,26 +1415,39 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                               </div>
 
                               <div className="pt-2.5">
-                                <div className="mb-1 inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
+                                <div
+                                  className={`mb-1 inline-flex items-center rounded-md px-2.5 py-1 text-[11.5px] leading-none font-black tabular-nums ring-1 ${
+                                    isFounder
+                                      ? 'bg-[#2E1065]/70 text-[#FEF08A] ring-[#FDE047]/45'
+                                      : 'bg-[#0F172A]/45 text-[#F9A8D4] ring-[#F9A8D4]/30'
+                                  }`}
+                                >
                                   ẢNH {String(photoIdx + 1).padStart(2, '0')} /{' '}
                                   {galleryPhotos.length}
                                 </div>
                                 <h3
-                                  className="font-condensed-wrapped font-extrabold text-[#FBCFE8] leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                                  className={`font-condensed-wrapped font-extrabold leading-[1.15] drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] ${
+                                    isFounder ? 'text-white' : 'text-[#FBCFE8]'
+                                  }`}
                                   style={{ fontSize: 'clamp(1.3rem, 5.2vw, 1.72rem)' }}
                                 >
                                   Ký ức Nhà{' '}
                                   <span
-                                    className="text-[#FF79C6]"
+                                    className={isFounder ? 'text-[#FEF08A]' : 'text-[#FF79C6]'}
                                     style={{
-                                      textShadow:
-                                        '0 2px 14px rgba(244, 114, 182, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
+                                      textShadow: isFounder
+                                        ? '0 2px 14px rgba(253, 224, 71, 0.55), 0 2px 8px rgba(0, 0, 0, 0.45)'
+                                        : '0 2px 14px rgba(244, 114, 182, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
                                     }}
                                   >
                                     Unicorn
                                   </span>
                                 </h3>
-                                <p className="mt-0.5 text-[12px] leading-[1.35] font-semibold text-[#F9A8D4]">
+                                <p
+                                  className={`mt-0.5 text-[12px] leading-[1.35] font-semibold ${
+                                    isFounder ? 'text-white/95' : 'text-[#F9A8D4]'
+                                  }`}
+                                >
                                   Cùng {isFounder ? founderDisplayName : fullName} · Chạm ảnh để xem tiếp
                                 </p>
                               </div>
@@ -1628,16 +1685,21 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         borderTopRightRadius: '14px',
                         borderBottomRightRadius: '14px',
                         borderBottomLeftRadius: '14px',
-                        border: '1px solid rgba(255, 255, 255, 0.35)',
-                        background:
-                          'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
+                        border: isFounder
+                          ? '1.5px solid rgba(254, 240, 138, 0.72)'
+                          : '1px solid rgba(255, 255, 255, 0.35)',
+                        background: isFounder
+                          ? 'linear-gradient(135deg, #FDE047 0%, #FB7185 24%, #EC4899 48%, #8B5CF6 74%, #06B6D4 100%)'
+                          : 'linear-gradient(150deg, #FDE68A 0%, #A7F3D0 22%, #6366F1 60%, #4C1D95 100%)',
                       }}
                     >
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 opacity-28 mix-blend-screen transition-opacity duration-150"
                         style={{
-                          background: `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
+                          background: isFounder
+                            ? `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(254,240,138,0.58) 0%, rgba(236,72,153,0.24) 34%, rgba(34,211,238,0.16) 56%, transparent 72%)`
+                            : `radial-gradient(circle at ${cardTilt.gx}% ${cardTilt.gy}%, rgba(255,255,255,0.48) 0%, rgba(167,243,208,0.16) 32%, transparent 62%)`,
                         }}
                       />
 
@@ -1648,7 +1710,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         {cardGlitter.map((dot, idx) => (
                           <span
                             key={idx}
-                            className="glitter-twinkle absolute rounded-full bg-white"
+                            className={`glitter-twinkle absolute rounded-full ${
+                              isFounder && idx % 3 === 0
+                                ? 'bg-[#FEF08A]'
+                                : isFounder && idx % 3 === 1
+                                  ? 'bg-[#67E8F9]'
+                                  : 'bg-white'
+                            }`}
                             style={
                               {
                                 left: `${dot.x}%`,
@@ -1670,26 +1738,42 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       </div>
 
                       {/* Right Vertical Strip (No Rank #1-50) */}
-                      <div className="absolute top-0 right-0 bottom-0 w-[48px] bg-white/35 border-l border-[#F9A8D4]/35 flex flex-col items-center justify-between py-4 text-[#831843]">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <UnicornMark className="w-10 h-10 ring-1 ring-[#831843]/35 shadow-sm" />
+                      <div
+                        className={`absolute top-0 right-0 bottom-0 w-[48px] flex flex-col items-center justify-between ${
+                          isFounder
+                            ? 'py-2.5 bg-[#FFFDF5]/52 border-l border-[#FDE047]/70 text-[#701A75]'
+                            : 'py-3 bg-white/35 border-l border-[#F9A8D4]/35 text-[#831843]'
+                        }`}
+                      >
+                        <div className="flex flex-col items-center gap-1 shrink-0">
+                          <UnicornMark
+                            className={`${
+                              isFounder ? 'w-8 h-8 ring-1 ring-[#701A75]/40' : 'w-9 h-9 ring-1 ring-[#831843]/35'
+                            } shadow-sm`}
+                          />
                           <div
-                            className="font-condensed-wrapped whitespace-nowrap shrink-0 text-[17.5px] leading-none font-extrabold tracking-[-0.025em] uppercase"
+                            className={`font-condensed-wrapped whitespace-nowrap shrink-0 leading-none font-extrabold tracking-[-0.025em] uppercase ${
+                              isFounder ? 'text-[13.5px]' : 'text-[15.5px]'
+                            }`}
                             style={{ writingMode: 'vertical-rl' }}
                           >
                             2026 WRAPPED
                           </div>
                         </div>
-                        <div className="w-5 h-[1px] bg-[#831843]/30" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#831843]/30" />
                         <div
-                          className="whitespace-nowrap text-[9.5px] font-extrabold tracking-[0.12em] uppercase text-[#831843]/85"
+                          className={`whitespace-nowrap shrink-0 font-extrabold tracking-[0.1em] uppercase opacity-85 ${
+                            isFounder ? 'text-[8.5px]' : 'text-[9.5px]'
+                          }`}
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           VINH DANH
                         </div>
-                        <div className="w-5 h-[1px] bg-[#831843]/30" />
+                        <div className="w-5 h-[1px] shrink-0 bg-[#831843]/30" />
                         <div
-                          className="text-[11px] font-extrabold uppercase tracking-wider text-[#831843]"
+                          className={`whitespace-nowrap shrink-0 font-extrabold uppercase tracking-wider ${
+                            isFounder ? 'text-[9.5px]' : 'text-[10.5px]'
+                          }`}
                           style={{ writingMode: 'vertical-rl' }}
                         >
                           UNICORN
@@ -1704,22 +1788,36 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                       >
                         {isFounder ? (
                           alumni.portraitUrl && failedFounderUrl !== alumni.portraitUrl ? (
-                            <div className="relative flex max-h-[clamp(74px,11dvh,104px)] max-w-[196px] items-center justify-center overflow-hidden rounded-xl border-2 border-[#F9A8D4]/75 bg-[#0F172A]/40 shadow-[0_12px_28px_rgba(15,23,42,0.42)]">
-                              <img
-                                src={alumni.portraitUrl}
-                                alt={founderDisplayName}
-                                referrerPolicy="no-referrer"
-                                decoding="async"
-                                onError={() => setFailedFounderUrl(alumni.portraitUrl)}
-                                className="block h-auto w-auto max-h-[clamp(70px,10.5dvh,100px)] max-w-[192px] object-contain"
-                              />
+                            <div
+                              className="relative flex max-h-[clamp(76px,11.2dvh,106px)] max-w-[198px] items-center justify-center rounded-[14px] p-[3px] shadow-[0_12px_30px_rgba(236,72,153,0.5),0_0_20px_rgba(34,211,238,0.34)]"
+                              style={{
+                                background:
+                                  'linear-gradient(135deg, #FDE047 0%, #FB7185 28%, #EC4899 52%, #8B5CF6 76%, #22D3EE 100%)',
+                              }}
+                            >
+                              <div className="flex max-h-[clamp(70px,10.5dvh,100px)] max-w-[192px] items-center justify-center overflow-hidden rounded-[11px] bg-[#141418]/55">
+                                <img
+                                  src={alumni.portraitUrl}
+                                  alt={founderDisplayName}
+                                  referrerPolicy="no-referrer"
+                                  decoding="async"
+                                  onError={() => setFailedFounderUrl(alumni.portraitUrl)}
+                                  className="block h-auto w-auto max-h-[clamp(70px,10.5dvh,100px)] max-w-[192px] object-contain"
+                                />
+                              </div>
                             </div>
                           ) : (
-                            <div className="relative h-[clamp(64px,9.4dvh,90px)] w-[clamp(64px,9.4dvh,90px)] rounded-xl p-[2.5px] bg-gradient-to-br from-[#FFE4F3] via-[#F9A8D4] to-[#FF79C6] shadow-[0_14px_34px_rgba(15,23,42,0.38)]">
+                            <div
+                              className="relative h-[clamp(66px,9.6dvh,92px)] w-[clamp(66px,9.6dvh,92px)] rounded-[14px] p-[3px] shadow-[0_14px_34px_rgba(236,72,153,0.48),0_0_20px_rgba(34,211,238,0.32)]"
+                              style={{
+                                background:
+                                  'linear-gradient(135deg, #FDE047 0%, #FB7185 28%, #EC4899 52%, #8B5CF6 76%, #22D3EE 100%)',
+                              }}
+                            >
                               <MemberPortrait
                                 member={{ ...alumni, name: founderDisplayName }}
                                 className="h-full w-full"
-                                roundedClass="rounded-[10px]"
+                                roundedClass="rounded-[11px]"
                                 fit="contain"
                                 alt={founderDisplayName}
                               />
@@ -1737,7 +1835,13 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                         )}
 
                         <div className="w-full space-y-1.5">
-                          <div className="inline-flex items-center rounded-md bg-[#0F172A]/45 px-2.5 py-1 text-[10px] leading-none font-extrabold uppercase tracking-[0.08em] text-[#F9A8D4] ring-1 ring-[#F9A8D4]/30">
+                          <div
+                            className={`inline-flex items-center rounded-md px-2.5 py-1 text-[10px] leading-none font-extrabold uppercase tracking-[0.08em] ring-1 ${
+                              isFounder
+                                ? 'bg-[#2E1065]/74 text-[#FEF08A] ring-[#FDE047]/65'
+                                : 'bg-[#0F172A]/45 text-[#F9A8D4] ring-[#F9A8D4]/30'
+                            }`}
+                          >
                             {isFounder ? 'Khách mời đặc biệt' : 'Vinh danh nhà Unicorn'}
                           </div>
 
@@ -1755,7 +1859,11 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                                     : 'clamp(1.28rem, 5vw, 1.66rem)';
                             return (
                               <h3
-                                className="font-condensed-wrapped whitespace-nowrap font-extrabold text-[#FCE7F3] leading-[1.15] drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]"
+                                className={`font-condensed-wrapped whitespace-nowrap font-extrabold leading-[1.15] ${
+                                  isFounder
+                                    ? 'text-white drop-shadow-[0_2px_12px_rgba(88,28,135,0.75)]'
+                                    : 'text-[#FCE7F3] drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]'
+                                }`}
                                 style={{ fontSize: cardNameSize }}
                               >
                                 {cardDisplayName}
@@ -1764,15 +1872,17 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           })()}
 
                           <div
-                            className={`mx-auto w-full rounded-xl border border-[#F9A8D4]/50 bg-[#0F172A]/58 backdrop-blur-md ${
-                              isFounder ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
+                            className={`mx-auto w-full rounded-xl border backdrop-blur-md ${
+                              isFounder
+                                ? 'border-[#FDE047]/65 bg-[#2E1065]/72 px-2 py-1.5'
+                                : 'border-[#F9A8D4]/50 bg-[#0F172A]/58 px-2.5 py-1.5'
                             }`}
                           >
                             <div
-                              className={`font-display-wrapped font-extrabold leading-[1.25] text-balance text-[#FF9ED8] ${
+                              className={`font-display-wrapped font-extrabold leading-[1.25] text-balance ${
                                 isFounder
-                                  ? 'text-[clamp(11px,1.6dvh,13.5px)]'
-                                  : 'text-[clamp(13px,1.95dvh,16px)]'
+                                  ? 'text-[clamp(11px,1.6dvh,13.5px)] text-[#FEF08A]'
+                                  : 'text-[clamp(13px,1.95dvh,16px)] text-[#FF9ED8]'
                               }`}
                             >
                               {alumni.cardTitle}
@@ -1786,13 +1896,21 @@ export const AlumniStoryStage: React.FC<AlumniStoryStageProps> = ({
                           )}
                         </div>
 
-                        <div className="w-full border-t border-[#F9A8D4]/45 pt-2">
-                          <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#F9A8D4]">
+                        <div
+                          className={`w-full border-t pt-2 ${
+                            isFounder ? 'border-[#FEF08A]/55' : 'border-[#F9A8D4]/45'
+                          }`}
+                        >
+                          <div
+                            className={`text-[9.5px] font-bold uppercase tracking-[0.08em] ${
+                              isFounder ? 'text-[#FEF08A]' : 'text-[#F9A8D4]'
+                            }`}
+                          >
                             Thời gian đồng hành
                           </div>
                           <div
-                            className={`mt-0.5 font-condensed-wrapped tabular-nums leading-none font-extrabold text-[#FBCFE8] ${
-                              isFounder ? 'text-[21px]' : 'text-[22px]'
+                            className={`mt-0.5 font-condensed-wrapped tabular-nums leading-none font-extrabold ${
+                              isFounder ? 'text-[21px] text-white' : 'text-[22px] text-[#FBCFE8]'
                             }`}
                           >
                             {formattedMinutes} phút

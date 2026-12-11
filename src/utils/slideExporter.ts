@@ -444,8 +444,28 @@ async function drawFullPortraitContain(
   maxW: number,
   maxH: number,
   cornerRadius = 24,
-  borderColor = 'rgba(249,168,212,0.55)'
+  borderColor: string | 'rainbow' = 'rgba(249,168,212,0.55)'
 ) {
+  const strokePortraitBorder = (rx: number, ry: number, rw: number, rh: number) => {
+    ctx.save();
+    drawRoundedRect(ctx, rx, ry, rw, rh, cornerRadius);
+    if (borderColor === 'rainbow') {
+      const grad = ctx.createLinearGradient(rx, ry, rx + rw, ry + rh);
+      grad.addColorStop(0, '#FDE047');
+      grad.addColorStop(0.28, '#FB7185');
+      grad.addColorStop(0.52, '#EC4899');
+      grad.addColorStop(0.76, '#8B5CF6');
+      grad.addColorStop(1, '#22D3EE');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 8;
+    } else {
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 4;
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
   if (member.portraitUrl) {
     try {
       const img = await loadImage(member.portraitUrl);
@@ -456,9 +476,10 @@ async function drawFullPortraitContain(
       const dy = Math.round(topY + (maxH - dh) / 2);
 
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.72)';
+      ctx.shadowColor =
+        borderColor === 'rainbow' ? 'rgba(236, 72, 153, 0.55)' : 'rgba(0,0,0,0.72)';
       ctx.shadowBlur = 40;
-      ctx.shadowOffsetY = 18;
+      ctx.shadowOffsetY = 16;
       drawRoundedRect(ctx, dx, dy, dw, dh, cornerRadius);
       ctx.fillStyle = 'rgba(20, 20, 24, 0.55)';
       ctx.fill();
@@ -470,12 +491,7 @@ async function drawFullPortraitContain(
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
 
-      ctx.save();
-      drawRoundedRect(ctx, dx, dy, dw, dh, cornerRadius);
-      ctx.strokeStyle = borderColor;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.restore();
+      strokePortraitBorder(dx, dy, dw, dh);
       return;
     } catch {
       // fall through to generated portrait
@@ -486,12 +502,7 @@ async function drawFullPortraitContain(
   const fx = Math.round(centerX - fallbackSize / 2);
   const fy = Math.round(topY + (maxH - fallbackSize) / 2);
   await drawMemberPortrait(ctx, member, fx, fy, fallbackSize, false, cornerRadius);
-  ctx.save();
-  drawRoundedRect(ctx, fx, fy, fallbackSize, fallbackSize, cornerRadius);
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.restore();
+  strokePortraitBorder(fx, fy, fallbackSize, fallbackSize);
 }
 
 async function drawUnicornBadge(
@@ -1838,7 +1849,7 @@ async function renderAlumniPage1Welcome(
       740,
       480,
       28,
-      'rgba(249,168,212,0.55)'
+      'rainbow'
     );
   } else {
     const pSize = 460;
@@ -2028,10 +2039,18 @@ async function renderAlumniPage3Memories(
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-  cardGrad.addColorStop(0, '#FDE68A');
-  cardGrad.addColorStop(0.22, '#A7F3D0');
-  cardGrad.addColorStop(0.6, '#6366F1');
-  cardGrad.addColorStop(1, '#4C1D95');
+  if (isFounder) {
+    cardGrad.addColorStop(0, '#FDE047');
+    cardGrad.addColorStop(0.24, '#FB7185');
+    cardGrad.addColorStop(0.48, '#EC4899');
+    cardGrad.addColorStop(0.74, '#8B5CF6');
+    cardGrad.addColorStop(1, '#06B6D4');
+  } else {
+    cardGrad.addColorStop(0, '#FDE68A');
+    cardGrad.addColorStop(0.22, '#A7F3D0');
+    cardGrad.addColorStop(0.6, '#6366F1');
+    cardGrad.addColorStop(1, '#4C1D95');
+  }
   ctx.fillStyle = cardGrad;
   ctx.fill();
   ctx.clip();
@@ -2039,23 +2058,29 @@ async function renderAlumniPage3Memories(
   drawCardStardust(ctx, cx, cy, cw, ch, 64);
 
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.fillStyle = isFounder ? 'rgba(255,253,245,0.52)' : 'rgba(255,255,255,0.34)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
-  ctx.strokeStyle = 'rgba(249,168,212,0.4)';
+  ctx.strokeStyle = isFounder ? 'rgba(253,224,71,0.72)' : 'rgba(249,168,212,0.4)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx + cw - stripW, cy);
   ctx.lineTo(cx + cw - stripW, cy + ch);
   ctx.stroke();
 
-  await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(131,24,67,0.35)');
+  await drawUnicornBadge(
+    ctx,
+    cx + cw - stripW / 2,
+    cy + 84,
+    40,
+    isFounder ? 'rgba(112,26,117,0.42)' : 'rgba(131,24,67,0.35)'
+  );
 
   ctx.save();
   ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
   ctx.rotate(Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#831843';
+  ctx.fillStyle = isFounder ? '#701A75' : '#831843';
   ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
   ctx.fillText(
     hasPhotos
@@ -2085,6 +2110,20 @@ async function renderAlumniPage3Memories(
       ctx.clip();
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
+
+      if (isFounder) {
+        ctx.save();
+        drawRoundedRect(ctx, dx, dy, dw, dh, 28);
+        const pGrad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
+        pGrad.addColorStop(0, '#FDE047');
+        pGrad.addColorStop(0.36, '#FF4DA6');
+        pGrad.addColorStop(0.72, '#22D3EE');
+        pGrad.addColorStop(1, '#A855F7');
+        ctx.strokeStyle = pGrad;
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.restore();
+      }
     } catch {
       ctx.save();
       drawRoundedRect(ctx, contentX, frameY, contentMaxW, frameH, 28);
@@ -2098,37 +2137,37 @@ async function renderAlumniPage3Memories(
     const bw = ctx.measureText(badgeText).width + 32;
     ctx.save();
     drawRoundedRect(ctx, contentX, cy + 748, bw, 42, 12);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.fillStyle = isFounder ? 'rgba(46, 16, 101, 0.72)' : 'rgba(15, 23, 42, 0.45)';
     ctx.fill();
     ctx.restore();
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#F9A8D4';
+    ctx.fillStyle = isFounder ? '#FEF08A' : '#F9A8D4';
     ctx.fillText(badgeText, contentX + 16, cy + 769);
 
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#FBCFE8';
+    ctx.fillStyle = isFounder ? '#FFFFFF' : '#FBCFE8';
     ctx.font = '800 54px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText('Ký ức Nhà Unicorn', contentX, cy + 858);
 
-    ctx.fillStyle = '#F9A8D4';
+    ctx.fillStyle = isFounder ? 'rgba(255,255,255,0.94)' : '#F9A8D4';
     ctx.font = '600 26px "Be Vietnam Pro", sans-serif';
     ctx.fillText(`Cùng ${fullName}`, contentX, cy + 908);
 
-    ctx.strokeStyle = 'rgba(249,168,212,0.5)';
+    ctx.strokeStyle = isFounder ? 'rgba(254,240,138,0.55)' : 'rgba(249,168,212,0.5)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(contentX, cy + 950);
     ctx.lineTo(contentX + contentMaxW, cy + 950);
     ctx.stroke();
 
-    ctx.fillStyle = '#F9A8D4';
+    ctx.fillStyle = isFounder ? '#FEF08A' : '#F9A8D4';
     ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
     ctx.fillText('THỨ TỰ ẢNH', contentX, cy + 1002);
     ctx.fillText('ĐỒNG HÀNH', contentX + 286, cy + 1002);
 
-    ctx.fillStyle = '#FBCFE8';
+    ctx.fillStyle = isFounder ? '#FFFFFF' : '#FBCFE8';
     ctx.font = '800 46px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
     ctx.fillText(`#${safeIdx + 1} / ${gallery.length}`, contentX, cy + 1068);
     ctx.font = '800 36px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
@@ -2346,10 +2385,18 @@ async function renderAlumniPage5HonorCard(
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
   const cardGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-  cardGrad.addColorStop(0, '#FDE68A');
-  cardGrad.addColorStop(0.22, '#A7F3D0');
-  cardGrad.addColorStop(0.6, '#6366F1');
-  cardGrad.addColorStop(1, '#4C1D95');
+  if (isFounder) {
+    cardGrad.addColorStop(0, '#FDE047');
+    cardGrad.addColorStop(0.24, '#FB7185');
+    cardGrad.addColorStop(0.48, '#EC4899');
+    cardGrad.addColorStop(0.74, '#8B5CF6');
+    cardGrad.addColorStop(1, '#06B6D4');
+  } else {
+    cardGrad.addColorStop(0, '#FDE68A');
+    cardGrad.addColorStop(0.22, '#A7F3D0');
+    cardGrad.addColorStop(0.6, '#6366F1');
+    cardGrad.addColorStop(1, '#4C1D95');
+  }
   ctx.fillStyle = cardGrad;
   ctx.fill();
   ctx.clip();
@@ -2364,25 +2411,31 @@ async function renderAlumniPage5HonorCard(
   drawCardStardust(ctx, cx, cy, cw, ch, 64);
 
   const stripW = 110;
-  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.fillStyle = isFounder ? 'rgba(255,253,245,0.52)' : 'rgba(255,255,255,0.34)';
   ctx.fillRect(cx + cw - stripW, cy, stripW, ch);
-  ctx.strokeStyle = 'rgba(249,168,212,0.4)';
+  ctx.strokeStyle = isFounder ? 'rgba(253,224,71,0.72)' : 'rgba(249,168,212,0.4)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx + cw - stripW, cy);
   ctx.lineTo(cx + cw - stripW, cy + ch);
   ctx.stroke();
 
-  await drawUnicornBadge(ctx, cx + cw - stripW / 2, cy + 84, 40, 'rgba(131,24,67,0.35)');
+  await drawUnicornBadge(
+    ctx,
+    cx + cw - stripW / 2,
+    cy + 84,
+    40,
+    isFounder ? 'rgba(112,26,117,0.42)' : 'rgba(131,24,67,0.35)'
+  );
 
   ctx.save();
   ctx.translate(cx + cw - stripW / 2, cy + ch / 2 + 40);
   ctx.rotate(Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#831843';
-  ctx.font = '800 32px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
-  ctx.fillText('2026 WRAPPED  ·  VINH DANH', 0, 0);
+  ctx.fillStyle = isFounder ? '#701A75' : '#831843';
+  ctx.font = '800 30px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif';
+  ctx.fillText('2026 WRAPPED   ·   VINH DANH', 0, 0);
   ctx.restore();
 
   const contentX = cx + 60;
@@ -2399,7 +2452,7 @@ async function renderAlumniPage5HonorCard(
       Math.min(380, contentMaxW),
       230,
       20,
-      '#F9A8D4'
+      'rainbow'
     );
   } else {
     const pSize = 276;
@@ -2428,21 +2481,21 @@ async function renderAlumniPage5HonorCard(
   const pillW = ctx.measureText(pillText).width + 40;
   ctx.save();
   drawRoundedRect(ctx, contentCenterX - pillW / 2, pillY, pillW, 44, 12);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+  ctx.fillStyle = isFounder ? 'rgba(46, 16, 101, 0.74)' : 'rgba(15, 23, 42, 0.45)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(249, 168, 212, 0.35)';
+  ctx.strokeStyle = isFounder ? 'rgba(253, 224, 71, 0.65)' : 'rgba(249, 168, 212, 0.35)';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#F9A8D4';
+  ctx.fillStyle = isFounder ? '#FEF08A' : '#F9A8D4';
   ctx.fillText(pillText, contentCenterX, pillY + 23);
 
   // Name on Honor Card (strictly 1 single unbroken line)
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#FCE7F3';
+  ctx.fillStyle = isFounder ? '#FFFFFF' : '#FCE7F3';
   let nameFontSize = isFounder ? 52 : 56;
   ctx.font = `800 ${nameFontSize}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   while (nameFontSize > 26 && ctx.measureText(cardName).width > contentMaxW) {
@@ -2451,7 +2504,7 @@ async function renderAlumniPage5HonorCard(
   }
   const nameStartY = isFounder ? cy + 422 : cy + 492;
   ctx.save();
-  ctx.shadowColor = 'rgba(244, 114, 182, 0.45)';
+  ctx.shadowColor = isFounder ? 'rgba(88, 28, 135, 0.72)' : 'rgba(244, 114, 182, 0.45)';
   ctx.shadowBlur = 16;
   ctx.fillText(cardName, contentCenterX, nameStartY);
   ctx.restore();
@@ -2465,14 +2518,14 @@ async function renderAlumniPage5HonorCard(
   const titleBoxH = Math.max(isFounder ? 86 : 88, titleLines.length * titleLineH + 34);
   ctx.save();
   drawRoundedRect(ctx, contentX, titleBoxY, contentMaxW, titleBoxH, 24);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+  ctx.fillStyle = isFounder ? 'rgba(46, 16, 101, 0.72)' : 'rgba(15, 23, 42, 0.58)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(249, 168, 212, 0.52)';
+  ctx.strokeStyle = isFounder ? 'rgba(253, 224, 71, 0.65)' : 'rgba(249, 168, 212, 0.52)';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = '#FF9ED8';
+  ctx.fillStyle = isFounder ? '#FEF08A' : '#FF9ED8';
   ctx.textBaseline = 'middle';
   const firstTitleY =
     titleBoxY + titleBoxH / 2 - ((titleLines.length - 1) * titleLineH) / 2;
@@ -2503,7 +2556,7 @@ async function renderAlumniPage5HonorCard(
 
   // Divider + Time Together (no score, no rank)
   const divY = Math.max(isFounder ? cy + 728 : cy + 1040, gratitudeEndY + 28);
-  ctx.strokeStyle = 'rgba(249, 168, 212, 0.48)';
+  ctx.strokeStyle = isFounder ? 'rgba(254, 240, 138, 0.55)' : 'rgba(249, 168, 212, 0.48)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(contentX, divY);
@@ -2511,11 +2564,11 @@ async function renderAlumniPage5HonorCard(
   ctx.stroke();
 
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#F9A8D4';
+  ctx.fillStyle = isFounder ? '#FEF08A' : '#F9A8D4';
   ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
   ctx.fillText('THỜI GIAN ĐỒNG HÀNH', contentCenterX, divY + (isFounder ? 48 : 52));
 
-  ctx.fillStyle = '#FBCFE8';
+  ctx.fillStyle = isFounder ? '#FFFFFF' : '#FBCFE8';
   ctx.font = `800 ${isFounder ? 46 : 48}px "Bricolage Grotesque", "Be Vietnam Pro", sans-serif`;
   ctx.fillText(
     `${formattedMinutes} phút`,
@@ -2527,7 +2580,7 @@ async function renderAlumniPage5HonorCard(
 
   ctx.save();
   drawAsymmetricCardPath(ctx, cx, cy, cw, ch, 190, 36);
-  ctx.strokeStyle = 'rgba(249,168,212,0.45)';
+  ctx.strokeStyle = isFounder ? 'rgba(254, 240, 138, 0.72)' : 'rgba(249,168,212,0.45)';
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
